@@ -5,13 +5,13 @@
 This project is built **one step per session**. Between steps the user runs `/clear`, so this file is the only memory carried over. To stay on track:
 
 1. At the start of a session, read this file, then the **Progress** section at the bottom. Do **only** the step marked `NEXT`.
-2. Before writing code, give a short plan for the step (files to create or change, approach) and wait for the user's OK.
+2. Before writing code, give a short plan for the step (files to create or change, approach) and wait for the user's OK. Then create the step branch (see **Git workflow**).
 3. If a step turns out too big for one session, stop at a clean point, split it into `Na` / `Nb` in the Progress section, and hand off.
 4. At the end of the step, **update the Progress section** before stopping:
    - mark the step `DONE` and the following one `NEXT`
    - write a short handoff note: what was built, key files, how to run or test it, decisions made, known issues or TODOs
    - add any new commands to the **Commands** section
-5. Then tell the user: "Step N done. Next is step N+1: <title>. Run /clear and start a new session."
+5. Ask the user to approve the step. Once they approve, merge and push as in **Git workflow**. Then tell the user: "Step N done. Next is step N+1: <title>. Run /clear and start a new session."
 
 Never start the next step in the same session. Never redo a `DONE` step unless the user asks.
 
@@ -36,6 +36,12 @@ _The professor's requirements document (cahier des charges) hasn't arrived yet. 
 - **Never commit secrets.** Keys go in `.env` (git-ignored). Keep `.env.example` up to date. If you find a key in the code or git history, stop and tell the user.
 - Before using a library API you're unsure about (LangGraph, FastMCP, langchain-mcp-adapters, Langfuse), check the current docs. These libraries change fast, so don't guess signatures.
 - Small commits, short imperative messages ("Add SQL tool").
+
+### Git workflow
+The user decided this workflow (2026-12-12). Follow it without asking for permission at each stage:
+- **Start of a step:** from an up-to-date `main`, create the branch `step-N-<short-name>` (e.g. `step-1-rag-module`) and commit the step's work there.
+- **End of a step, after the user approves it:** `git switch main`, `git merge --ff-only step-N-<short-name>`, `git push origin main`, `git branch -d step-N-<short-name>`.
+- If the fast-forward or the push is refused (`main` moved), stop and ask the user. Never create a merge commit or force-push.
 
 ## Target architecture
 
