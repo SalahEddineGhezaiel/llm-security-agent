@@ -1,0 +1,27 @@
+"""Settings that change per environment (keys, model names), read from .env or environment variables.
+
+The RAG tuning constants stay in src/config.py: they are measured values, not deployment settings (docs/decisions.md).
+"""
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    # env_ignore_empty: a blank "KEY=" line copied from .env.example counts as unset, not as ""
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", env_ignore_empty=True, extra="ignore")
+
+    # Optional so tests and ingest run without keys; the Groq / Langfuse call is where a missing key is reported.
+    groq_api_key: SecretStr | None = None
+    llm_model: str = "openai/gpt-oss-120b"  # generation: the strongest general chat model on Groq
+    fast_model: str = "openai/gpt-oss-20b"  # routing, grading, rewriting: easy tasks, cheaper and faster
+
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"  # EU cloud; LANGFUSE_HOST is the deprecated name
+
+
+settings = Settings()

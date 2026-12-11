@@ -7,7 +7,7 @@ the current version.
 import hashlib
 import json
 import re
-from functools import lru_cache
+from functools import cache
 
 from src import config
 
@@ -21,14 +21,14 @@ def _key(text):
     return " ".join(sorted(identifiers(text)))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _collection():
     import chromadb
     return chromadb.PersistentClient(path=str(config.CACHE_DIR)).get_or_create_collection(
         "answers", metadata={"hnsw:space": "cosine"}, embedding_function=None)  # vectors are always passed in
 
 
-@lru_cache(maxsize=None)
+@cache
 def _corpus_version():
     return json.loads((config.INDEX_DIR / "manifest.json").read_text(encoding="utf-8"))["corpus_version"]
 

@@ -93,13 +93,12 @@ The 8 mandatory pipeline steps, and where each one lives:
 
 ## Run it
 
-Requires Python 3.13 (tested on Windows 11) and a free [Groq API key](https://console.groq.com). The first install downloads PyTorch and the models, which takes a few minutes.
+Requires Python 3.13 (tested on Windows 11), [uv](https://docs.astral.sh/uv/) and a free [Groq API key](https://console.groq.com). The first install downloads PyTorch and the models, which takes a few minutes.
 
 ```powershell
-git clone https://github.com/SalahEddineGhezaiel/LLM-Security-RAG.git
-cd LLM-Security-RAG
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+git clone https://github.com/SalahEddineGhezaiel/llm-security-agent.git
+cd llm-security-agent
+uv sync                       # creates .venv from uv.lock
 copy .env.example .env        # then put your key in .env: GROQ_API_KEY=...
 .venv\Scripts\python -m src.ingest
 .venv\Scripts\python -m streamlit run app.py

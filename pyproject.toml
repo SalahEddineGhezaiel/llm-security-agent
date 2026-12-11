@@ -1,0 +1,46 @@
+[project]
+name = "llm-security-agent"
+version = "0.1.0"
+description = "Agentic AI system that answers LLM-security questions and writes security reports."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "chromadb==1.5.9",
+    "groq==1.7.0",
+    "langchain-text-splitters==1.2.0",
+    "pydantic-settings>=2.16.4",
+    "pymupdf==2.1",
+    "python-dotenv==1.2.4",
+    "rank-bm25==0.2.2",
+    "sentence-transformers==6.3.0",
+    "streamlit==1.67.0",
+    "torch==2.15.0", # listed only so uv can take the CPU-only build on Linux, see [tool.uv.sources]
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.uv.sources]
+# Linux (Docker, CI): the default PyPI torch pulls GBs of CUDA libraries. Windows/macOS PyPI wheels are CPU-only already.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint.per-file-ignores]
+# old RAG UI and eval: kept unchanged until steps 8 and 10 replace them (docs/decisions.md)
+"app.py" = ["BLE001"] # catch-all on purpose: one failed question shows an error instead of crashing the app
+"eval/run_eval.py" = ["ISC004", "RUF007", "UP017"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."] # `from src import ...` works under `uv run pytest`, not only `python -m pytest`

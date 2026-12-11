@@ -7,7 +7,7 @@ USE_HYBRID / USE_RERANK / RERANK_REORDER are read from config on every call so t
 import json
 import re
 import time
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 
@@ -23,30 +23,30 @@ def with_section(text, meta):
     return f"{meta['section']}\n{text}" if meta.get("section") else text
 
 
-@lru_cache(maxsize=None)
+@cache
 def _embedder():
     from sentence_transformers import SentenceTransformer  # heavy import, keep pure functions importable fast
     return SentenceTransformer(config.EMBED_MODEL)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _reranker():
     from sentence_transformers import CrossEncoder
     return CrossEncoder(config.RERANK_MODEL)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _collection():
     import chromadb
     return chromadb.PersistentClient(path=str(config.INDEX_DIR / "chroma")).get_collection("children")
 
 
-@lru_cache(maxsize=None)
+@cache
 def _parents():
     return json.loads((config.INDEX_DIR / "parents.json").read_text(encoding="utf-8"))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _corpus():
     # shortcut: whole corpus + BM25 index in memory (625 children), move BM25 to a search engine at ~100k chunks
     from rank_bm25 import BM25Okapi
