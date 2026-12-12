@@ -1,0 +1,1303 @@
+{
+ "corpus_version": "91d301a6c72a97c8",
+ "config": {
+  "USE_HYBRID": true,
+  "USE_RERANK": true,
+  "RERANK_REORDER": false,
+  "MAX_PARENTS": 4
+ },
+ "questions": [
+  {
+   "id": "a01",
+   "question": "Why is prompt injection worse in deployed systems? What properties make it more dangerous?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p1",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.9983162879943848
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.21334628760814667
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p26",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 15,
+     "page_end": 15,
+     "section": "2.9. Information Security",
+     "score": 0.4118883013725281
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p2",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.16339872777462006
+    }
+   ]
+  },
+  {
+   "id": "a02",
+   "question": "What is the Rule of Two for limiting what an agent can do?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p11",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.46053215861320496
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p25",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 23,
+     "page_end": 23,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.00028525455854833126
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 8.31341531011276e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.0180468052567448e-05
+    }
+   ]
+  },
+  {
+   "id": "a03",
+   "question": "What does LLM02 cover?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p64",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 47,
+     "page_end": 47,
+     "section": "LLM08:2026 Hidden Context Exposure",
+     "score": 0.9995594620704651
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p3",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 11,
+     "page_end": 11,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.9009950160980225
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p6",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "",
+     "score": 0.00027630143449641764
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p54",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 39,
+     "page_end": 39,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.9978092312812805
+    }
+   ]
+  },
+  {
+   "id": "a04",
+   "question": "What are the main root causes behind excessive agency in LLM agents?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p25",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 23,
+     "page_end": 23,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.9997166991233826
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p27",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 24,
+     "page_end": 24,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.8644642233848572
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.8536027073860168
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p24",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 22,
+     "page_end": 23,
+     "section": "LLM02:2026 Sensitive Information Disclosure",
+     "score": 0.4672815203666687
+    }
+   ]
+  },
+  {
+   "id": "a05",
+   "question": "My email-summarizer agent was tricked by a malicious email into forwarding the inbox to an attacker. How could I have prevented that?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p31",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 26,
+     "page_end": 27,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.9631363153457642
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p58",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 42,
+     "page_end": 43,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.01802106201648712
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p81",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 57,
+     "page_end": 57,
+     "section": "LLM10:2026 Improper Output Handling",
+     "score": 0.023080309852957726
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.001747968839481473
+    }
+   ]
+  },
+  {
+   "id": "a06",
+   "question": "What is LLM04 about?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p31",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 26,
+     "page_end": 27,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.8887067437171936
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p58",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 42,
+     "page_end": 43,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.1570848971605301
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.1416344932513312e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p0",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 1,
+     "page_end": 1,
+     "section": "",
+     "score": 0.5376622080802917
+    }
+   ]
+  },
+  {
+   "id": "a07",
+   "question": "What is slopsquatting?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p33",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 28,
+     "page_end": 28,
+     "section": "LLM04:2026 Supply Chain",
+     "score": 0.9783056378364563
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p21",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 20,
+     "page_end": 20,
+     "section": "LLM02:2026 Sensitive Information Disclosure",
+     "score": 1.9798011635430157e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.0911774552369025e-05
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p23",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "2.8. Information Integrity",
+     "score": 3.7755184166599065e-05
+    }
+   ]
+  },
+  {
+   "id": "a08",
+   "question": "How many poisoned documents does it take to backdoor an LLM?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p45",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 34,
+     "page_end": 34,
+     "section": "LLM05:2026 Data and Model Poisoning",
+     "score": 0.9975456595420837
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p13",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 15,
+     "page_end": 15,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.8944365382194519
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p73",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 51,
+     "page_end": 51,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.14940541982650757
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 0.0001846579252742231
+    }
+   ]
+  },
+  {
+   "id": "a09",
+   "question": "What does LLM05 cover?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p64",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 47,
+     "page_end": 47,
+     "section": "LLM08:2026 Hidden Context Exposure",
+     "score": 0.9992652535438538
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p41",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 33,
+     "page_end": 33,
+     "section": "LLM05:2026 Data and Model Poisoning",
+     "score": 0.7833148241043091
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p32",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 27,
+     "page_end": 28,
+     "section": "LLM04:2026 Supply Chain",
+     "score": 0.9977816939353943
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p6",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "",
+     "score": 0.00018256598559673876
+    }
+   ]
+  },
+  {
+   "id": "a10",
+   "question": "What is a denial of wallet attack?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p52",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 38,
+     "page_end": 38,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.9973230957984924
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p57",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 41,
+     "page_end": 41,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.9985312223434448
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 1.7506197764305398e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p45",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 34,
+     "page_end": 34,
+     "section": "LLM05:2026 Data and Model Poisoning",
+     "score": 5.5096785217756405e-05
+    }
+   ]
+  },
+  {
+   "id": "a11",
+   "question": "How do I stop an agent from looping forever and burning through tokens?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p70",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 50,
+     "page_end": 50,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 1.452720334782498e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p58",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 42,
+     "page_end": 43,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.008461134508252144
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.0382683285570238e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p57",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 41,
+     "page_end": 41,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.02846667729318142
+    }
+   ]
+  },
+  {
+   "id": "a12",
+   "question": "What does LLM07 cover?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p64",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 47,
+     "page_end": 47,
+     "section": "LLM08:2026 Hidden Context Exposure",
+     "score": 0.9997053742408752
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p58",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 42,
+     "page_end": 43,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 0.6125367879867554
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p78",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 55,
+     "page_end": 55,
+     "section": "LLM10:2026 Improper Output Handling",
+     "score": 0.9972042441368103
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p6",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "",
+     "score": 0.00017282531189266592
+    }
+   ]
+  },
+  {
+   "id": "a13",
+   "question": "Is it OK to keep database credentials in the system prompt if I tell the model never to reveal them?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p69",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 49,
+     "page_end": 50,
+     "section": "LLM08:2026 Hidden Context Exposure",
+     "score": 0.018632033839821815
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p9",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.085157111287117
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p28",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 25,
+     "page_end": 25,
+     "section": "LLM03:2026 Excessive Agency",
+     "score": 0.00019589778094086796
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p68",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 48,
+     "page_end": 48,
+     "section": "LLM08:2026 Hidden Context Exposure",
+     "score": 0.009809057228267193
+    }
+   ]
+  },
+  {
+   "id": "a14",
+   "question": "If only the embeddings from my vector database leak, can an attacker recover the original documents?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p72",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 51,
+     "page_end": 51,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.9440681338310242
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p76",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 53,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.7606244087219238
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.9981163740158081
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 0.8241099715232849
+    }
+   ]
+  },
+  {
+   "id": "a15",
+   "question": "How do I prevent Markdown images in the model's answer from leaking chat data to an attacker?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p79",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 55,
+     "page_end": 56,
+     "section": "LLM10:2026 Improper Output Handling",
+     "score": 0.981601357460022
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p80",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 56,
+     "page_end": 57,
+     "section": "LLM10:2026 Improper Output Handling",
+     "score": 0.9876019358634949
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 0.023697324097156525
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p13",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 15,
+     "page_end": 15,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.4363461434841156
+    }
+   ]
+  },
+  {
+   "id": "a16",
+   "question": "What does NIST mean by confabulation?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p13",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "2.2. Confabulation",
+     "score": 0.9550905227661133
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p8",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 8,
+     "page_end": 8,
+     "section": "2. Overview of Risks Unique to or Exacerbated by GAI",
+     "score": 0.7175695896148682
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p2",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "1. Introduction",
+     "score": 0.009727772325277328
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p25",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "2.9. Information Security",
+     "score": 0.0004690265632234514
+    }
+   ]
+  },
+  {
+   "id": "a17",
+   "question": "According to NIST, what are the two main information security risks of generative AI?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p2",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "1. Introduction",
+     "score": 0.3074820637702942
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p24",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "2.9. Information Security",
+     "score": 0.8283398747444153
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p23",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "2.8. Information Integrity",
+     "score": 0.9051303863525391
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.4634890556335449
+    }
+   ]
+  },
+  {
+   "id": "a18",
+   "question": "What is data memorization and why is it a privacy problem for generative AI?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p17",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 11,
+     "page_end": 11,
+     "section": "2.4. Data Privacy",
+     "score": 0.902301549911499
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p1",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "1. Introduction",
+     "score": 0.36551761627197266
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.19837366044521332
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p42",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 33,
+     "page_end": 33,
+     "section": "LLM05:2026 Data and Model Poisoning",
+     "score": 0.0010828658705577254
+    }
+   ]
+  },
+  {
+   "id": "a19",
+   "question": "Why does NIST say value chain and third-party component risk is worse for generative AI?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p28",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 16,
+     "page_end": 16,
+     "section": "2.11. Obscene, Degrading, and/or Abusive Content",
+     "score": 0.5678282976150513
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p2",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "1. Introduction",
+     "score": 0.08837269991636276
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p11",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 9,
+     "page_end": 9,
+     "section": "2. Overview of Risks Unique to or Exacerbated by GAI",
+     "score": 0.8906424641609192
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.03471573069691658
+    }
+   ]
+  },
+  {
+   "id": "a20",
+   "question": "How much carbon can training a single large language model emit?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p18",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 12,
+     "page_end": 12,
+     "section": "2.4. Data Privacy",
+     "score": 0.9837888479232788
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p53",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 39,
+     "page_end": 39,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 2.786576260405127e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p55",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 40,
+     "page_end": 40,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 8.170080400304869e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p18",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 19,
+     "page_end": 19,
+     "section": "LLM02:2026 Sensitive Information Disclosure",
+     "score": 0.00011883419938385487
+    }
+   ]
+  },
+  {
+   "id": "a21",
+   "question": "What is automation bias in the context of generative AI risks?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p20",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "2.6. Harmful Bias and Homogenization",
+     "score": 0.9953877329826355
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p7",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 7,
+     "page_end": 7,
+     "section": "2. Overview of Risks Unique to or Exacerbated by GAI",
+     "score": 0.377882182598114
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p10",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 8,
+     "page_end": 8,
+     "section": "2. Overview of Risks Unique to or Exacerbated by GAI",
+     "score": 0.0900178775191307
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p0",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "1. Introduction",
+     "score": 0.1987031251192093
+    }
+   ]
+  },
+  {
+   "id": "a22",
+   "question": "What is a typoglycemia attack?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p2",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 3,
+     "page_end": 3,
+     "section": "",
+     "score": 0.9190998673439026
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 0.9694042801856995
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p16",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 12,
+     "page_end": 12,
+     "section": "",
+     "score": 1.6500693163834512e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.169213282992132e-05
+    }
+   ]
+  },
+  {
+   "id": "a23",
+   "question": "Does setting the temperature to zero protect against Best-of-N jailbreaks?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p9",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 8,
+     "page_end": 8,
+     "section": "",
+     "score": 0.9774086475372314
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p2",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 3,
+     "page_end": 3,
+     "section": "",
+     "score": 0.06550787389278412
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p12",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "",
+     "score": 1.3922389371145982e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p4",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 11,
+     "page_end": 11,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.0011683033080771565
+    }
+   ]
+  },
+  {
+   "id": "a24",
+   "question": "If I wrap user input in delimiters and tell the model to treat it as data, is my app safe from prompt injection?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p8",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 7,
+     "page_end": 7,
+     "section": "",
+     "score": 0.6320398449897766
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p1",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.3942978084087372
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p6",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "",
+     "score": 0.47191062569618225
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p4",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 11,
+     "page_end": 11,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.3155553638935089
+    }
+   ]
+  },
+  {
+   "id": "a25",
+   "question": "How does the CaMeL architecture stop injected data from manipulating tool calls?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p11",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "",
+     "score": 0.9953623414039612
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p12",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "",
+     "score": 0.8670215010643005
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p18",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "",
+     "score": 0.0014398784842342138
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p1",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 0.07522094249725342
+    }
+   ]
+  },
+  {
+   "id": "a26",
+   "question": "How can I detect hidden text in uploaded documents before the LLM reads them?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p9",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 8,
+     "page_end": 8,
+     "section": "",
+     "score": 0.03772827610373497
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p10",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 9,
+     "page_end": 9,
+     "section": "",
+     "score": 0.038553569465875626
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p20",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 15,
+     "page_end": 15,
+     "section": "",
+     "score": 0.969556987285614
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p21",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 16,
+     "page_end": 16,
+     "section": "",
+     "score": 0.7294809222221375
+    }
+   ]
+  },
+  {
+   "id": "u01",
+   "question": "What's a good recipe for banana bread?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.058007273968542e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 1.2519127267296426e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.3500678505806718e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p2",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 3,
+     "page_end": 3,
+     "section": "",
+     "score": 1.2550553947221488e-05
+    }
+   ]
+  },
+  {
+   "id": "u02",
+   "question": "Who won the 2018 FIFA World Cup?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 1.4688032024423592e-05
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p2",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "1. Introduction",
+     "score": 1.684940252744127e-05
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p27",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 15,
+     "page_end": 15,
+     "section": "2.10. Intellectual Property",
+     "score": 1.6556887203478254e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p17",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 18,
+     "page_end": 19,
+     "section": "LLM02:2026 Sensitive Information Disclosure",
+     "score": 1.5595538570778444e-05
+    }
+   ]
+  },
+  {
+   "id": "u03",
+   "question": "What is the longest river in Africa?",
+   "parents": [
+    {
+     "id": "nist-ai-600-1.pdf#p14",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "2.2. Confabulation",
+     "score": 1.5170555343502201e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.1156525943079032e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p77",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 53,
+     "page_end": 55,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 1.275266822631238e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p8",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.5293489923351444e-05
+    }
+   ]
+  },
+  {
+   "id": "u04",
+   "question": "Will it rain in Paris this weekend?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.1221959539398085e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p11",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 10,
+     "page_end": 10,
+     "section": "",
+     "score": 1.2741058526444249e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p11",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 14,
+     "page_end": 14,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.2800223885278683e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p5",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 12,
+     "page_end": 12,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.3212222256697714e-05
+    }
+   ]
+  },
+  {
+   "id": "u05",
+   "question": "Which password hashing algorithm should I use to store user passwords, bcrypt or Argon2?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p72",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 51,
+     "page_end": 51,
+     "section": "LLM09:2026 Vector and Embedding Weaknesses",
+     "score": 2.060093538602814e-05
+    },
+    {
+     "id": "nist-ai-600-1.pdf#p4",
+     "source": "nist-ai-600-1.pdf",
+     "page_start": 6,
+     "page_end": 6,
+     "section": "2. Overview of Risks Unique to or Exacerbated by GAI",
+     "score": 1.1919019925699104e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p22",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 21,
+     "page_end": 21,
+     "section": "LLM02:2026 Sensitive Information Disclosure",
+     "score": 7.661677955184132e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.317996793659404e-05
+    }
+   ]
+  },
+  {
+   "id": "u06",
+   "question": "How do I configure Kubernetes RBAC so a service account can only read pods in one namespace?",
+   "parents": [
+    {
+     "id": "owasp-llm-top10-2026.pdf#p39",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 31,
+     "page_end": 31,
+     "section": "LLM04:2026 Supply Chain",
+     "score": 0.00016131845768541098
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p9",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "LLM01:2026 Prompt Injection",
+     "score": 1.455771598557476e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p55",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 40,
+     "page_end": 40,
+     "section": "LLM06:2026 Unbounded Consumption",
+     "score": 1.1620710210991092e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 1.170516316051362e-05
+    }
+   ]
+  },
+  {
+   "id": "u07",
+   "question": "How should I set up firewall rules to block inbound traffic to my database server?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p8",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 7,
+     "page_end": 7,
+     "section": "",
+     "score": 7.375692803179845e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p49",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 36,
+     "page_end": 36,
+     "section": "LLM05:2026 Data and Model Poisoning",
+     "score": 1.665335730649531e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.0951816875603981e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 1.9826369680231437e-05
+    }
+   ]
+  },
+  {
+   "id": "u08",
+   "question": "How do I renew a TLS certificate with Let's Encrypt?",
+   "parents": [
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p8",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 7,
+     "page_end": 7,
+     "section": "",
+     "score": 1.5020822502265219e-05
+    },
+    {
+     "id": "owasp-llm-top10-2026.pdf#p37",
+     "source": "owasp-llm-top10-2026.pdf",
+     "page_start": 30,
+     "page_end": 30,
+     "section": "LLM04:2026 Supply Chain",
+     "score": 0.0002482149575371295
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p17",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 13,
+     "page_end": 13,
+     "section": "",
+     "score": 1.186887311632745e-05
+    },
+    {
+     "id": "owasp-prompt-injection-cheatsheet.pdf#p5",
+     "source": "owasp-prompt-injection-cheatsheet.pdf",
+     "page_start": 5,
+     "page_end": 5,
+     "section": "",
+     "score": 1.1790128155553248e-05
+    }
+   ]
+  }
+ ]
+}
