@@ -44,3 +44,7 @@ target-version = "py313"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."] # `from src import ...` works under `uv run pytest`, not only `python -m pytest`
+# The default run skips tests that need the built index and the models; `pytest -m slow` runs only those (a later -m
+# on the command line replaces this one). Run both at the end of a step.
+addopts = "-m 'not slow'"
+markers = ["slow: needs the built RAG index and the models (minutes)"]

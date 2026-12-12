@@ -13,7 +13,11 @@ from src.rag import config, search
 BASELINE = json.loads((Path(__file__).parent / "fixtures" / "retrieval_baseline.json").read_text(encoding="utf-8"))
 MANIFEST = config.INDEX_DIR / "manifest.json"
 
-pytestmark = pytest.mark.skipif(not MANIFEST.exists(), reason="no RAG index: run python -m src.rag.ingest")
+# slow: loads the models and runs 34 retrievals (~40 s, minutes on a slow CPU). Run with `pytest -m slow`.
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(not MANIFEST.exists(), reason="no RAG index: run python -m src.rag.ingest"),
+]
 
 
 @pytest.fixture(scope="module", autouse=True)
