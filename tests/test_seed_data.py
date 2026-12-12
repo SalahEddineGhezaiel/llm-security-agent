@@ -13,7 +13,7 @@ import pymupdf
 import pytest
 
 from src.data.extract_mappings import PDF
-from src.data.seed import SEED_DIR
+from src.data.seed import SEED_DIR, build
 
 MATRIX_COLUMNS = ["ASI", "DSGAI", "ATLAS", "ATT&CK", "CWE", "NIST-600-1", "NIST-RMF", "AICM", "AIVSS"]
 RISKS = [f"LLM{i:02d}" for i in range(1, 11)]
@@ -114,3 +114,8 @@ def test_csv_has_one_row_per_mapping(csv_rows):
     assert all(r["relevance"] and r["element_name"] for r in csv_rows)
     assert {r["element_id"] == "" for r in csv_rows if r["framework"] == "NIST-600-1"} == {True}
     assert all(r["element_id"] for r in csv_rows if r["framework"] != "NIST-600-1")
+
+
+def test_seed_builds_with_constraints(tmp_path):
+    # build() turns foreign keys on, so a bad risk_id or a value outside a CHECK list fails here.
+    assert build(tmp_path / "security.db") == {"owasp_llm_risks": 10, "framework_mappings": 331, "incidents": 21}
