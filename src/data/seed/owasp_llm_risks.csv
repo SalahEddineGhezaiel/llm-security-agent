@@ -1,0 +1,11 @@
+id,name,summary,page_start,page_end
+LLM01,Prompt Injection,"Input the model reads (user text, retrieved documents, tool output, images, memory) changes its behavior in ways the developer did not intend, because the model does not separate instructions from data.",10,17
+LLM02,Sensitive Information Disclosure,"Confidential, regulated or proprietary data leaks through any output channel: answers, tool-call arguments, logs, embeddings or side channels such as timing.",18,22
+LLM03,Excessive Agency,"The system can take damaging actions through its tools when the model's output is wrong, ambiguous or manipulated, because it has too much functionality, permission or autonomy.",23,26
+LLM04,Supply Chain,"Third-party models, adapters, datasets, conversion pipelines and platforms can be tampered with or replaced, leading to biased output, breaches or failures.",27,32
+LLM05,Data and Model Poisoning,"An attacker or a careless process changes training, fine-tuning, embedding or retrieval data, or model artifacts, to plant backdoors, bias or weaknesses.",33,37
+LLM06,Unbounded Consumption,"Missing limits on inference let attackers exhaust resources, run up costs or clone the model through excessive queries.",38,42
+LLM07,Misinformation,"The model produces wrong or unsupported output that looks credible, and a person, workflow or agent trusts it and acts on it.",43,45
+LLM08,Hidden Context Exposure,"Attackers extract or infer hidden context such as the system prompt, tool schemas or retrieved policy text, which can reveal secrets or business logic.",46,49
+LLM09,Vector and Embedding Weaknesses,"Weaknesses in embeddings and similarity search (RAG, vector memory, semantic caches) let attackers poison what the model sees or recover data from vectors.",50,54
+LLM10,Improper Output Handling,"Model output is passed to other components without validation or sanitization, enabling XSS, SSRF, privilege escalation or remote code execution.",55,57
