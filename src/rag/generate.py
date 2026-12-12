@@ -3,6 +3,7 @@ import re
 from functools import lru_cache
 
 from src.core.config import settings
+from src.core.tracing import langfuse, observe
 from src.rag import config
 
 REFUSAL = "I don't have enough information in the corpus to answer this."
@@ -43,6 +44,17 @@ def _client(api_key=None):
     return Groq(api_key=api_key)
 
 
+@observe(as_type="generation", capture_input=False, capture_output=False)  # the args hold api_key: never captured
+def _chat(name, api_key, **params):
+    """Every Groq call goes through here, so each one is traced with its model, prompt, output and token usage."""
+    resp = _client(api_key).chat.completions.create(**params)
+    langfuse.update_current_generation(
+        name=name, model=params["model"], input=params["messages"], output=resp.choices[0].message.content,
+        model_parameters={k: v for k, v in params.items() if k not in ("model", "messages")},
+        usage_details={"input": resp.usage.prompt_tokens, "output": resp.usage.completion_tokens})
+    return resp
+
+
 REWRITE_PROMPT = ("Rewrite the user's latest question as a single standalone question, resolving pronouns and "
                   "references using the conversation. If it is already standalone, return it unchanged. "
                   "Output only the question.")
@@ -54,8 +66,8 @@ def rewrite_question(question, history, api_key=None):
         return question, 0
     turns = "\n\n".join(f"User: {t['question']}\nAssistant: {t['answer'][:500]}"  # gist is enough to resolve "it"
                         for t in history[-config.REWRITE_TURNS:])
-    resp = _client(api_key).chat.completions.create(
-        model=settings.fast_model, temperature=0, reasoning_effort="low",
+    resp = _chat(
+        "rewrite", api_key, model=settings.fast_model, temperature=0, reasoning_effort="low",
         messages=[{"role": "system", "content": REWRITE_PROMPT},
                   {"role": "user", "content": f"Conversation:\n{turns}\n\nLatest question: {question}"}])
     standalone = (resp.choices[0].message.content or "").strip()
@@ -63,8 +75,8 @@ def rewrite_question(question, history, api_key=None):
 
 
 def generate(messages, api_key=None):
-    resp = _client(api_key).chat.completions.create(
-        model=settings.llm_model, temperature=config.LLM_TEMPERATURE,
+    resp = _chat(
+        "generate", api_key, model=settings.llm_model, temperature=config.LLM_TEMPERATURE,
         reasoning_effort=config.LLM_REASONING_EFFORT, messages=messages)
     return {"text": resp.choices[0].message.content.strip(),
             "prompt_tokens": resp.usage.prompt_tokens, "completion_tokens": resp.usage.completion_tokens}

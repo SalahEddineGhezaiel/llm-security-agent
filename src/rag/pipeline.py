@@ -6,6 +6,7 @@ Run from the project root:  python -m src.rag.pipeline "your question"
 import sys
 import time
 
+from src.core.tracing import langfuse, observe
 from src.rag import cache, config
 from src.rag.generate import REFUSAL, build_messages, check_citations, generate, rewrite_question, source_label
 from src.rag.retrieve import embed, retrieve
@@ -16,9 +17,19 @@ def min_score():
     return config.MIN_RERANK_SCORE if config.USE_RERANK else config.MIN_RETRIEVAL_SCORE
 
 
+@observe(name="ask", capture_input=False, capture_output=False)  # api_key is an argument: never captured
 def ask(question, history=(), api_key=None):
     """history: previous turns [{"question", "answer"}], oldest first, used to make a follow-up standalone.
-    api_key: a visitor's Groq key in the deployed app; None uses the .env key."""
+    api_key: a visitor's Groq key in the deployed app; None uses the .env key.
+    The result's trace_id is the Langfuse trace of this call (None when tracing is off)."""
+    langfuse.update_current_span(input={"question": question, "history": list(history)})
+    r = _ask(question, history, api_key)
+    langfuse.update_current_span(output={k: r.get(k) for k in ("answer", "refused", "sources", "cached", "top_score",
+                                                               "usage")})
+    return {**r, "trace_id": langfuse.get_current_trace_id()}
+
+
+def _ask(question, history, api_key):
     t0 = time.perf_counter()
     standalone, rewrite_tokens = rewrite_question(question, list(history), api_key=api_key)
     t1 = time.perf_counter()
@@ -92,3 +103,5 @@ if __name__ == "__main__":
     t, u = r["timings_ms"], r["usage"]
     print("\n" + " | ".join(f"{k} {v} ms" for k, v in t.items()) + " | "
           f"tokens {u['prompt_tokens']} prompt + {u['completion_tokens']} completion + {u['rewrite_tokens']} rewrite")
+    if r["trace_id"]:
+        print(f"trace: {langfuse.get_trace_url(trace_id=r['trace_id']) or r['trace_id']}")

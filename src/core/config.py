@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"  # EU cloud; LANGFUSE_HOST is the deprecated name
+    langfuse_tracing_enabled: bool = True  # LANGFUSE_TRACING_ENABLED=false: off even with keys (tests, eval runs)
 
 
 settings = Settings()

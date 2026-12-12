@@ -12,6 +12,7 @@ from functools import cache
 import numpy as np
 from pydantic import BaseModel
 
+from src.core.tracing import langfuse, observe
 from src.rag import config
 
 
@@ -97,6 +98,7 @@ def children_to_parents(child_hits, parents, max_parents=config.MAX_PARENTS):
     return list(out.values())
 
 
+@observe(as_type="retriever", capture_output=False)  # output set below: ids and scores, not 30 candidate texts
 def retrieve(question, max_parents=config.MAX_PARENTS):
     """(parents, all candidate hits best first, timings_ms). hit["score"] is the rerank probability with USE_RERANK
     (the refusal gate reads it), cosine without it."""
@@ -130,6 +132,7 @@ def retrieve(question, max_parents=config.MAX_PARENTS):
     for h in hits:
         h["score"] = h["rerank_score"] if rerank else h["vector_score"]
     parents = children_to_parents(hits[:config.TOP_K_CHILDREN], _parents(), max_parents)
+    langfuse.update_current_span(output=[{"id": p["id"], "score": p["score"]} for p in parents])
     return parents, hits, {"retrieval": round((t1 - t0) * 1000), "rerank": round((t2 - t1) * 1000)}
 
 
