@@ -10,6 +10,7 @@ import time
 from functools import cache
 
 import numpy as np
+from pydantic import BaseModel
 
 from src.rag import config
 
@@ -96,7 +97,7 @@ def children_to_parents(child_hits, parents, max_parents=config.MAX_PARENTS):
     return list(out.values())
 
 
-def retrieve(question):
+def retrieve(question, max_parents=config.MAX_PARENTS):
     """(parents, all candidate hits best first, timings_ms). hit["score"] is the rerank probability with USE_RERANK
     (the refusal gate reads it), cosine without it."""
     hybrid, rerank, reorder = config.USE_HYBRID, config.USE_RERANK, config.RERANK_REORDER
@@ -128,5 +129,26 @@ def retrieve(question):
     t2 = time.perf_counter()
     for h in hits:
         h["score"] = h["rerank_score"] if rerank else h["vector_score"]
-    parents = children_to_parents(hits[:config.TOP_K_CHILDREN], _parents())
+    parents = children_to_parents(hits[:config.TOP_K_CHILDREN], _parents(), max_parents)
     return parents, hits, {"retrieval": round((t1 - t0) * 1000), "rerank": round((t2 - t1) * 1000)}
+
+
+class Chunk(BaseModel):
+    """One retrieved passage: a parent chunk, what the LLM reads and cites."""
+    id: str
+    text: str
+    source: str  # PDF file name
+    title: str  # document display title
+    section: str  # "" when the page is outside any outline section
+    page_start: int
+    page_end: int
+    # cross-encoder probability with USE_RERANK (the refusal gate compares it to MIN_RERANK_SCORE), cosine without it
+    score: float
+
+
+def search(query: str, k: int = config.MAX_PARENTS) -> list[Chunk]:
+    """The k best passages for query, in retrieval order (hybrid RRF order, not sorted by score).
+    At most TOP_K_CHILDREN (8) passages: parents are drawn from the 8 best children."""
+    if k < 1:
+        raise ValueError("k must be at least 1")
+    return [Chunk.model_validate(p) for p in retrieve(query, max_parents=k)[0]]  # extra keys (child_ids) ignored

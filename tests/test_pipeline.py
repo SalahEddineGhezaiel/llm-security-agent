@@ -59,6 +59,21 @@ def test_retrieve_scores_with_cross_encoder_but_reorders_only_on_request(monkeyp
         assert {h["id"]: h["score"] for h in hits} == pytest.approx({"a1": 1 / (1 + np.exp(6)), "b1": 1 / (1 + np.exp(-2))})
 
 
+def test_search_returns_chunks_and_passes_k(monkeypatch):
+    seen = {}
+
+    def fake_retrieve(q, max_parents):
+        seen["k"] = max_parents
+        return [_scored("A", 0.9), _scored("B", 0.2)], [], TIMINGS
+
+    monkeypatch.setattr(retrieve_mod, "retrieve", fake_retrieve)
+    chunks = retrieve_mod.search("q", k=2)
+    assert seen["k"] == 2
+    assert [(c.id, c.score, c.title, c.page_start) for c in chunks] == [("A", 0.9, "Doc", 3), ("B", 0.2, "Doc", 3)]
+    with pytest.raises(ValueError):
+        retrieve_mod.search("q", k=0)
+
+
 def test_build_messages_numbers_sources_and_formats_labels():
     parents = [_parent("A", 3, 3, "LLM01:2026 Prompt Injection"), _parent("B", 4, 6, "")]
     system, user = build_messages("How to defend?", parents)
