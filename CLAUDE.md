@@ -148,20 +148,21 @@ Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke t
 Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely. Only if time allows or the requirements ask for it.
 
 ## Existing code
-_(Filled in during step 0. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
+_(Filled in during step 0, paths updated in step 1. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
-- `app.py`: Streamlit chat over `src.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
-- `python -m src.ingest`: builds the index. `python -m src.pipeline "q"`: one question from the terminal.
+- `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
+- `python -m src.rag.ingest`: builds the index. `python -m src.rag.pipeline "q"`: one question from the terminal (prints the Langfuse trace link when tracing is on).
 - `python -m eval.run_eval [--no-llm]`: retrieval ablation + golden set (`eval/golden.json`). Writes `eval/results.{json,md}` (tracked files: restore with `git checkout` after a test run).
 
-**Modules (`src/`)**
-- `config.py`: every RAG constant (chunk sizes, thresholds, model names, ablation switches), each with the reason for its value. Read at call time so the eval can flip switches.
+**Modules (`src/rag/`, moved there in step 1)**
+- `config.py`: every RAG constant (chunk sizes, thresholds, ablation switches; model names are in `src/core/config.py`), each with the reason for its value. Read at call time so the eval can flip switches.
 - `ingest.py`: load PDF page ranges (PyMuPDF) → clean (NFKC, header/footer removal) → parent (2000 chars) / child (400 chars) chunks with source, pages and section from the PDF outline → embed children (bge-small-en-v1.5) → `storage/index/` = Chroma `chroma/` (children) + `parents.json` + `manifest.json` (corpus version hash). `storage/` is git-ignored: run ingest once after cloning.
 - `retrieve.py`: `retrieve(question) -> (parents, hits, timings_ms)`. Vector + BM25 search over children, fused with RRF; cross-encoder (ms-marco-MiniLM-L-6-v2) scores every candidate; children mapped to ≤ 4 distinct parents. Each parent: `id, text, source, title, section, page_start, page_end, score, child_ids`.
-- `generate.py`: all Groq calls. `_client` (cached, key from `.env` via `env_key()` or a per-visitor key), `rewrite_question` (gpt-oss-20b), `generate` (gpt-oss-120b, `reasoning_effort="low"`), `build_messages` (numbered sources), `check_citations`, `SYSTEM_PROMPT`, `REFUSAL`.
+  **`search(query, k=4) -> list[Chunk]`** (also `from src.rag import search, Chunk`) is the interface for agents and MCP: the same parents as Pydantic `Chunk`s (id, text, source, title, section, page_start, page_end, score = cross-encoder probability). k ≤ 8.
+- `generate.py`: all Groq calls, each through `_chat` (traced as a Langfuse generation). `_client` (cached, key from `settings` via `env_key()` or a per-visitor key), `rewrite_question` (`settings.fast_model`), `generate` (`settings.llm_model`, `reasoning_effort="low"`), `build_messages` (numbered sources), `check_citations`, `SYSTEM_PROMPT`, `REFUSAL`.
 - `cache.py`: semantic cache (Chroma in `storage/cache/`).
-- `pipeline.py`: `ask(question, history, api_key)` = rewrite → cache → retrieve → refusal gate → generate → citation check. Returns answer, cited sources, chunks, tokens, per-stage timings.
+- `pipeline.py`: `ask(question, history, api_key)` = rewrite → cache → retrieve → refusal gate → generate → citation check. Returns answer, cited sources, chunks, tokens, per-stage timings, `trace_id`. Traced as the root span (`retrieve` is a retriever span).
 
 **Pipeline features that already exist (measured in `eval/results.md`)**
 - **Query rewrite** (`generate.rewrite_question`): a follow-up becomes a standalone question using the last 3 turns, with the small model. No LLM call without history.
@@ -171,22 +172,29 @@ _(Filled in during step 0. The RAG pipeline copied from `llm-security-rag`; all 
 - **Citation check** (`generate.check_citations`): normalizes 【1】/[1, 2] to [n], returns `cited`, `invalid` (numbers with no source) and `uncited` (sentences without a citation). Deterministic, no LLM.
 
 **Reuse them in later steps (don't rebuild them)**
-- **Step 1:** `search(query, k)` must return the **reranker scores** (the cross-encoder probability, as `retrieve` puts in `parent["score"]`), plus page/section so citations keep working. The refusal gate and step 4's grade depend on that score.
+- **Steps 3-4:** call **`search`**, not `retrieve`: its `Chunk.score` is the cross-encoder probability the refusal gate and step 4's grade compare to `MIN_RERANK_SCORE`.
 - **Step 4:** the grade / reformulate loop reuses the **refusal gate** (score vs `MIN_RERANK_SCORE` is a free, measured first check of "is the evidence sufficient?") and **query rewrite** (`rewrite_question` and its small-model pattern for the reformulate node, with a reformulation prompt if needed).
 - **Step 5:** the critic runs **`check_citations`** as its deterministic check (invalid or uncited → not approved, with that as feedback) before any LLM judge.
 
-**Groq / keys:** only `src/generate.py` calls Groq. It still reads `GROQ_API_KEY` via dotenv; step 1 points it at `src/core/config.py`.
+**Core (`src/core/`)**
+- `config.py`: `Settings` from `.env` / environment: Groq key, `llm_model` / `fast_model` (defaults pinned by `tests/test_core_config.py`), Langfuse keys + `LANGFUSE_BASE_URL`, `LANGFUSE_TRACING_ENABLED`.
+- `tracing.py`: import `observe` and `langfuse` from here (it registers the client built from `.env`). Tracing is on only with both keys and the switch not `false`; otherwise a silent no-op client (no network, no warnings). Never let `@observe` capture an `api_key` argument (`capture_input=False` + set input by hand, as in `ask` and `_chat`).
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`: offline, models and Groq monkeypatched.
+**Groq / keys:** only `src/rag/generate.py` calls Groq, through `_chat`. Keys and model names come from `src/core/config.py`.
+
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (skipped without the index or after a corpus change). `tests/conftest.py` turns tracing off for every test.
 
 ## Commands
 ```
 uv sync                                   # install / update .venv from uv.lock
-uv run pytest -q                          # unit tests (offline, no keys needed)
+uv run pytest -q                          # tests (no keys needed; the regression test needs the index, ~40 s)
 uv run ruff check .                       # lint
-uv run python -m src.ingest               # build the RAG index in storage/index (once, and after changing docs/chunking)
-uv run python -m src.pipeline "question"  # old RAG pipeline from the terminal (needs GROQ_API_KEY)
+uv run python -m src.rag.ingest           # build the RAG index in storage/index (once, and after changing docs/chunking)
+uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the terminal (needs GROQ_API_KEY)
+uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
+uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
 uv run streamlit run app.py               # old RAG chat UI
+$env:LANGFUSE_TRACING_ENABLED="false"     # PowerShell: tracing off for this shell (use before the eval runs below)
 uv run python -m eval.run_eval --no-llm   # retrieval ablation, no API calls (overwrites eval/results.*)
 uv run python -m eval.run_eval            # full eval with LLM answers (~60k Groq tokens)
 ```
@@ -194,8 +202,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ## Progress
 
 - Step 0: DONE
-- Step 1: NEXT
-- Step 2: TODO
+- Step 1: DONE
+- Step 2: NEXT
 - Step 3: TODO
 - Step 4: TODO
 - Step 5: TODO
@@ -209,6 +217,13 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 1 (2026-12-12): clean RAG module + Langfuse tracing.**
+- Built: the 6 RAG modules moved to `src/rag/` (`git mv`, logic unchanged). `search(query, k=4) -> list[Chunk]` in `src/rag/retrieve.py`, re-exported by `src/rag/__init__.py`. Model names and the Groq key come from `settings` (`python-dotenv` dropped as a direct dependency). `src/core/tracing.py` (Langfuse 5.3.0): client built from `.env`, silent no-op without keys or with `LANGFUSE_TRACING_ENABLED=false`. Traced: `ask` (root), `retrieve` (retriever), every Groq call through `generate._chat` (generation: model, parameters, token usage). `ask` returns `trace_id`; the CLI prints the trace link. 5 decisions in `docs/decisions.md`.
+- Tests: `test_rag_regression.py` (`search` vs a baseline recorded on the pre-move code, 34 golden questions), `test_core_config.py` (model defaults = the old `LLM_MODEL` / `REWRITE_MODEL`, and both Groq calls use the settings), `test_tracing.py` (no keys: a fresh process with sockets blocked prints nothing), `conftest.py` turns tracing off for all tests. 55 pass, ruff clean.
+- Checked: the regression test passed 3 runs. `eval.run_eval --no-llm` reproduces all 5 ablation rows and the cache study exactly (only u01 in the unused "vector + reorder" config changed its 4th parent, best score ~1e-5). Langfuse live: auth OK, traces read back through the Observations API v2: `ask` → `retrieve` → `generate` (gpt-oss-120b, usage equal to the CLI's); off-topic → `ask` + `retrieve`, no LLM call; follow-up → `rewrite` (gpt-oss-20b) → `retrieve` → `generate`.
+- Known: retrieval order is not fully deterministic for near-zero-score questions (u04 swaps its 3rd/4th parents about 1 run in 10; exact RRF ties; root cause not found), so the regression test checks order only for answerable questions. This machine ran retrieval ~10x slower than the eval's recorded latency during the session (full pytest 11 min, eval 23 min); the old code was as slow, so it is the environment.
+- For later steps: import `observe` / `langfuse` from `src.core.tracing`, and never let `@observe` capture an `api_key` argument. Run the old eval with `LANGFUSE_TRACING_ENABLED=false`. Re-record the retrieval baseline after step 9 adds the poisoned document. Step 2 starts by confirming the SQL schema with the user.
 
 **Step 0 (2026-12-11): explore and set up.**
 - Built: `pyproject.toml` + `uv.lock` (replace `requirements.txt`; CPU-only torch on Linux), `src/core/config.py` (`Settings`: `groq_api_key`, `llm_model`, `fast_model`, `langfuse_public_key`, `langfuse_secret_key`, `langfuse_base_url`; blank `.env` values count as unset, keys are `SecretStr`), `.env.example`, ruff + pytest config, `docs/decisions.md` (6 decisions). "Existing code" and "Commands" above filled in. README install line switched to `uv sync`.

@@ -18,14 +18,14 @@ It is built in plain Python (no LangChain chains), so each pipeline step can be 
 
 ```mermaid
 flowchart LR
-    subgraph Offline["Ingestion (python -m src.ingest)"]
+    subgraph Offline["Ingestion (python -m src.rag.ingest)"]
         P[3 PDFs, 76 pages] --> C[Clean: drop headers/footers, fix ligatures]
         C --> S["Chunk: 2000-char parents,<br/>400-char children"]
         S --> E[Embed children<br/>bge-small-en-v1.5]
         E --> V[(Chroma)]
         S --> J[(parents.json)]
     end
-    subgraph Online["Question (app.py / src.pipeline)"]
+    subgraph Online["Question (app.py / src.rag.pipeline)"]
         Q[Question + chat history] --> R[Rewrite follow-up<br/>as standalone]
         R --> K{Semantic cache}
         K -- hit --> A
@@ -45,14 +45,14 @@ The 8 mandatory pipeline steps, and where each one lives:
 
 | Step | Implementation |
 |---|---|
-| 1. Loading | [src/ingest.py](src/ingest.py) `load_pages`: PyMuPDF, only the page ranges listed in [src/config.py](src/config.py) |
+| 1. Loading | [src/rag/ingest.py](src/rag/ingest.py) `load_pages`: PyMuPDF, only the page ranges listed in [src/rag/config.py](src/rag/config.py) |
 | 2. Parsing & preprocessing | `clean_pages`: NFKC normalization; headers and footers detected automatically (lines repeated on at least half the pages); line-wrap joining |
 | 3. Chunking & metadata | `chunk_document`: parent/child chunks. Every chunk keeps its source, exact page range and section (taken from the PDF outline) |
 | 4. Embeddings | `BAAI/bge-small-en-v1.5`, normalized, with a query-only instruction prefix |
 | 5. Indexing & storage | Persistent Chroma collection (cosine), JSON parent store, manifest with a corpus version hash |
-| 6. Retrieval | [src/retrieve.py](src/retrieve.py): vector search + BM25, fused with Reciprocal Rank Fusion, then mapped to parents |
-| 7. Context augmentation | [src/generate.py](src/generate.py) `build_messages`: numbered sources `[1]…[4]`, each labelled with title, page and section |
-| 8. Answer generation | Groq `openai/gpt-oss-120b`; [src/pipeline.py](src/pipeline.py) `ask()` returns the answer, cited sources, retrieved chunks, tokens and per-stage timings |
+| 6. Retrieval | [src/rag/retrieve.py](src/rag/retrieve.py): vector search + BM25, fused with Reciprocal Rank Fusion, then mapped to parents |
+| 7. Context augmentation | [src/rag/generate.py](src/rag/generate.py) `build_messages`: numbered sources `[1]…[4]`, each labelled with title, page and section |
+| 8. Answer generation | Groq `openai/gpt-oss-120b`; [src/rag/pipeline.py](src/rag/pipeline.py) `ask()` returns the answer, cited sources, retrieved chunks, tokens and per-stage timings |
 
 ## Engineering choices, and the evidence behind them
 
@@ -100,7 +100,7 @@ git clone https://github.com/SalahEddineGhezaiel/llm-security-agent.git
 cd llm-security-agent
 uv sync                       # creates .venv from uv.lock
 copy .env.example .env        # then put your key in .env: GROQ_API_KEY=...
-.venv\Scripts\python -m src.ingest
+.venv\Scripts\python -m src.rag.ingest
 .venv\Scripts\python -m streamlit run app.py
 ```
 
@@ -108,10 +108,10 @@ On macOS or Linux, use `.venv/bin/python` and `cp` instead.
 
 | Command | What it does |
 |---|---|
-| `python -m src.ingest` | Builds the index in `storage/index` (run it once, and again after changing documents or chunking) |
+| `python -m src.rag.ingest` | Builds the index in `storage/index` (run it once, and again after changing documents or chunking) |
 | `python -m streamlit run app.py` | Chat UI. Turn on **Diagnostic mode** in the sidebar to see the ingestion results (documents, vector count, raw vs cleaned text, chunks with metadata), retrieved chunks, scores, per-stage timings, tokens and the pipeline switches |
-| `python -m src.pipeline "your question"` | The same pipeline from the terminal |
-| `python -m pytest -q` | Unit tests (no network, no model download) |
+| `python -m src.rag.pipeline "your question"` | The same pipeline from the terminal |
+| `python -m pytest -q` | Tests, no API keys needed. The retrieval regression test needs the built index (skipped without it) |
 | `python -m eval.run_eval --no-llm` | Retrieval ablation and cache study, with no API calls |
 | `python -m eval.run_eval` | Full evaluation, including LLM answers (~60k Groq tokens) |
 
@@ -136,12 +136,14 @@ On macOS or Linux, use `.venv/bin/python` and `cp` instead.
 
 ```
 app.py                Streamlit UI (chat, sources, diagnostics, switches)
-src/config.py         every setting and threshold, with the reason for its value
-src/ingest.py         steps 1-5
-src/retrieve.py       step 6: hybrid search, RRF, cross-encoder, small-to-big
-src/generate.py       steps 7-8, query rewriting, citation check
-src/cache.py          semantic cache
-src/pipeline.py       ask(): rewrite -> cache -> retrieve -> gate -> generate
+src/rag/config.py     every RAG setting and threshold, with the reason for its value
+src/rag/ingest.py     steps 1-5
+src/rag/retrieve.py   step 6: hybrid search, RRF, cross-encoder, small-to-big; search() returns Chunk models
+src/rag/generate.py   steps 7-8, query rewriting, citation check
+src/rag/cache.py      semantic cache
+src/rag/pipeline.py   ask(): rewrite -> cache -> retrieve -> gate -> generate
+src/core/config.py    keys and model names from .env (pydantic-settings)
+src/core/tracing.py   Langfuse tracing, off when the keys are missing
 eval/                 golden set, evaluation runner, results
 tests/                unit tests
 data/raw/             corpus PDFs and SOURCES.md (links, licenses, page ranges)
