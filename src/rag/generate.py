@@ -1,9 +1,9 @@
 """Query rewriting, then pipeline steps 7-8: context augmentation (numbered sources in the prompt) and answer generation (Groq)."""
-import os
 import re
 from functools import lru_cache
 
-from src import config
+from src.core.config import settings
+from src.rag import config
 
 REFUSAL = "I don't have enough information in the corpus to answer this."
 
@@ -29,10 +29,7 @@ def build_messages(question, parents):
 
 def env_key():
     """The key from .env or the environment (local use, or a deploy whose owner set it); None if absent."""
-    from dotenv import load_dotenv
-
-    load_dotenv(config.ROOT / ".env")
-    return os.environ.get("GROQ_API_KEY") or None
+    return settings.groq_api_key.get_secret_value() if settings.groq_api_key else None
 
 
 @lru_cache(maxsize=16)
@@ -58,7 +55,7 @@ def rewrite_question(question, history, api_key=None):
     turns = "\n\n".join(f"User: {t['question']}\nAssistant: {t['answer'][:500]}"  # gist is enough to resolve "it"
                         for t in history[-config.REWRITE_TURNS:])
     resp = _client(api_key).chat.completions.create(
-        model=config.REWRITE_MODEL, temperature=0, reasoning_effort="low",
+        model=settings.fast_model, temperature=0, reasoning_effort="low",
         messages=[{"role": "system", "content": REWRITE_PROMPT},
                   {"role": "user", "content": f"Conversation:\n{turns}\n\nLatest question: {question}"}])
     standalone = (resp.choices[0].message.content or "").strip()
@@ -67,7 +64,7 @@ def rewrite_question(question, history, api_key=None):
 
 def generate(messages, api_key=None):
     resp = _client(api_key).chat.completions.create(
-        model=config.LLM_MODEL, temperature=config.LLM_TEMPERATURE,
+        model=settings.llm_model, temperature=config.LLM_TEMPERATURE,
         reasoning_effort=config.LLM_REASONING_EFFORT, messages=messages)
     return {"text": resp.choices[0].message.content.strip(),
             "prompt_tokens": resp.usage.prompt_tokens, "completion_tokens": resp.usage.completion_tokens}

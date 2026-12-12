@@ -11,7 +11,7 @@ from functools import cache
 
 import numpy as np
 
-from src import config
+from src.rag import config
 
 
 def tokenize(text):

@@ -6,8 +6,8 @@ Run it again only when the corpus changes on purpose (the test then skips with a
 """
 import json
 
-from src import config
-from src.retrieve import retrieve
+from src.rag import config
+from src.rag.retrieve import retrieve
 
 OUT = config.ROOT / "tests" / "fixtures" / "retrieval_baseline.json"
 FIELDS = ("id", "source", "page_start", "page_end", "section", "score")

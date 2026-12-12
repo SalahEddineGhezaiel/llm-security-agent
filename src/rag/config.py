@@ -4,7 +4,7 @@ from pathlib import Path
 
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")  # harmless on Windows, just noisy
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "raw"
 INDEX_DIR = ROOT / "storage" / "index"  # rebuilt from scratch by every ingest run
 
@@ -40,13 +40,12 @@ MAX_PARENTS = 4  # distinct parents sent to the LLM
 MIN_RERANK_SCORE = 0.0025
 MIN_RETRIEVAL_SCORE = 0.65  # cosine fallback when not USE_RERANK
 
-# Generation (Groq). llama-3.3-70b-versatile is no longer served; gpt-oss-120b is Groq's largest general chat model.
-LLM_MODEL = "openai/gpt-oss-120b"
+# Generation (Groq). The model names moved to src/core/config.py (settings.llm_model, settings.fast_model):
+# they are deployment settings, overridable from .env. tests/test_core_config.py pins their defaults.
 LLM_TEMPERATURE = 0.1
 LLM_REASONING_EFFORT = "low"  # gpt-oss is a reasoning model: hidden reasoning tokens cost latency
 
 # Query rewriting: a follow-up ("how do I mitigate it?") becomes a standalone question before retrieval.
-REWRITE_MODEL = "openai/gpt-oss-20b"  # resolving references is an easy task: the small model is enough
 REWRITE_TURNS = 3  # previous turns shown to the rewriter
 
 # Semantic cache: a question meaning the same as one already answered (same corpus) skips retrieval and the LLM.

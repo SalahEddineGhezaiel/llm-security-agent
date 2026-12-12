@@ -3,10 +3,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from src import cache, pipeline
-from src import retrieve as retrieve_mod
-from src.generate import REFUSAL, SYSTEM_PROMPT, build_messages, check_citations
-from src.retrieve import children_to_parents, rrf_fuse, tokenize
+from src.rag import cache, pipeline
+from src.rag import retrieve as retrieve_mod
+from src.rag.generate import REFUSAL, SYSTEM_PROMPT, build_messages, check_citations
+from src.rag.retrieve import children_to_parents, rrf_fuse, tokenize
 
 
 def _parent(pid, page_start=3, page_end=3, section=""):

@@ -1,9 +1,9 @@
 """Streamlit chat UI over the RAG pipeline. Run from the project root:  streamlit run app.py"""
 import streamlit as st
 
-from src import config
-from src.generate import env_key, source_label
-from src.pipeline import ask, min_score
+from src.rag import config
+from src.rag.generate import env_key, source_label
+from src.rag.pipeline import ask, min_score
 
 EXAMPLES = ["What is LLM01 prompt injection and how do I mitigate it?",
             "How can attackers poison a RAG knowledge base?",
@@ -18,9 +18,9 @@ st.caption("Answers from the OWASP Top 10 for LLM Applications 2026, NIST AI 600
 @st.cache_resource(show_spinner="Loading the models and index (a fresh deploy builds the index first, ~2 min)…")
 def warm_up():
     if not (config.INDEX_DIR / "manifest.json").exists():  # fresh deploy: storage/ is not in git
-        from src.ingest import main
+        from src.rag.ingest import main
         main()
-    from src.retrieve import retrieve
+    from src.rag.retrieve import retrieve
     retrieve("warm up")
 
 
@@ -49,7 +49,7 @@ with st.sidebar:
 
 @st.cache_data
 def raw_and_clean(name):
-    from src.ingest import clean_pages, load_pages
+    from src.rag.ingest import clean_pages, load_pages
     _, first, last = config.DOCS[name]
     raw, _ = load_pages(config.RAW_DIR / name, first, last)
     return raw, clean_pages(raw)  # cleaned per document: header detection needs all its pages
@@ -59,7 +59,7 @@ def show_corpus():
     """Ingestion results (steps 1-5), read back from the built index."""
     from collections import Counter
 
-    from src.retrieve import _collection, _corpus
+    from src.rag.retrieve import _collection, _corpus
     c = _corpus()
     children = Counter(m["source"] for m in c["metas"])
     parents = Counter((m["source"], m["parent_id"]) for m in c["metas"])

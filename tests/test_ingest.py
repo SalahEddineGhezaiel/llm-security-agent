@@ -1,4 +1,4 @@
-from src.ingest import chunk_document, clean_pages
+from src.rag.ingest import chunk_document, clean_pages
 
 FILLER = "Attackers hide instructions in retrieved documents to steer the model. " * 12  # ~850 chars
 

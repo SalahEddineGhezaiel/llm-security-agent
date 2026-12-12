@@ -1,6 +1,6 @@
 """Pipeline steps 1-5: load -> clean -> parent/child chunking -> embed -> index.
 
-Run from the project root:  python -m src.ingest
+Run from the project root:  python -m src.rag.ingest
 """
 import bisect
 import hashlib
@@ -13,7 +13,7 @@ from collections import Counter
 import pymupdf
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from src import config
+from src.rag import config
 
 # Step 1: loading
 

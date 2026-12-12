@@ -9,7 +9,7 @@ import json
 import re
 from functools import cache
 
-from src import config
+from src.rag import config
 
 
 def identifiers(text):

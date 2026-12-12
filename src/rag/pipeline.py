@@ -1,14 +1,14 @@
 """End-to-end RAG: rewrite -> semantic cache -> retrieve -> augment -> generate.
 `ask` is the single entry point for the CLI and the app.
 
-Run from the project root:  python -m src.pipeline "your question"
+Run from the project root:  python -m src.rag.pipeline "your question"
 """
 import sys
 import time
 
-from src import cache, config
-from src.generate import REFUSAL, build_messages, check_citations, generate, rewrite_question, source_label
-from src.retrieve import embed, retrieve
+from src.rag import cache, config
+from src.rag.generate import REFUSAL, build_messages, check_citations, generate, rewrite_question, source_label
+from src.rag.retrieve import embed, retrieve
 
 
 def min_score():

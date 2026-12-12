@@ -21,10 +21,11 @@ from statistics import mean
 import groq
 from chromadb.api.client import SharedSystemClient
 
-from src import cache, config
-from src.generate import rewrite_question
-from src.pipeline import ask, min_score
-from src.retrieve import embed, retrieve
+from src.core.config import settings
+from src.rag import cache, config
+from src.rag.generate import rewrite_question
+from src.rag.pipeline import ask, min_score
+from src.rag.retrieve import embed, retrieve
 
 EVAL_DIR = Path(__file__).resolve().parent
 # (name, USE_HYBRID, USE_RERANK, RERANK_REORDER); USE_RERANK alone = cross-encoder gate, hybrid order kept
@@ -336,10 +337,11 @@ def main():
     t0 = time.perf_counter()
     res = {"no_llm": args.no_llm, "config": {
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        **{k: getattr(config, k) for k in ("EMBED_MODEL", "RERANK_MODEL", "LLM_MODEL", "REWRITE_MODEL", "USE_HYBRID",
+        **{k: getattr(config, k) for k in ("EMBED_MODEL", "RERANK_MODEL", "USE_HYBRID",
                                            "USE_RERANK", "RERANK_REORDER", "USE_CACHE", "CANDIDATES", "RRF_K", "TOP_K_CHILDREN",
                                            "MAX_PARENTS", "MIN_RERANK_SCORE", "MIN_RETRIEVAL_SCORE",
-                                           "CACHE_MIN_SIMILARITY")}}}
+                                           "CACHE_MIN_SIMILARITY")},
+        "LLM_MODEL": settings.llm_model, "REWRITE_MODEL": settings.fast_model}}  # same keys as before step 1
     res["ablation"] = ablation(golden)
     res["cache"] = cache_threshold(golden["cache_pairs"])
     if not args.no_llm:
