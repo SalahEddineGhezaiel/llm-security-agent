@@ -14,3 +14,7 @@ Original links:
 - https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
 - https://doi.org/10.6028/NIST.AI.600-1
 - https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html
+
+SQL seed data (not in the RAG index):
+- `src/data/seed/framework_mappings.csv` is extracted from Appendix A ("Related Framework Mappings", pages 58–105) of `owasp-llm-top10-2026.pdf`: an adapted extract under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), © OWASP GenAI Security Project. The element names and one-line reasons are OWASP's text; the table layout is ours.
+- `src/data/seed/incidents.csv`: summaries written for this project; each row links its public source.

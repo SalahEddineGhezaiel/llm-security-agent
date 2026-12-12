@@ -65,3 +65,38 @@ One entry per decision, newest at the bottom. Format: date, decision, why, alter
 - Langfuse Cloud receives the questions, the retrieved passages (from public documents) and the answers.
 - Old eval: run it with `LANGFUSE_TRACING_ENABLED=false`; `--no-llm` calls `retrieve` ~170 times, one trace each.
 - **Alternatives:** helpers only, nothing real traced until step 4 (the user chose instrumenting now); Langfuse's OpenAI drop-in (the Groq client is not OpenAI's); a LangChain callback handler (no LangChain yet: step 4 decides).
+
+## 2026-12-12 · Step 2: structured data source (SQL)
+
+### The SQL data is OWASP's framework mappings plus real incidents; no `attack_techniques` table
+- **Tables:** `owasp_llm_risks` (10 rows, a lookup table), `framework_mappings` (331 rows: Appendix A of the OWASP 2026 PDF, each risk mapped to 9 external frameworks such as MITRE ATLAS, CWE and NIST AI 600-1, primary or supporting, with OWASP's one-line reason and the page) and `incidents` (21 real cases with a checked source). Schema and column comments: `src/data/schema.sql`.
+- **Why:** the SQL source must answer what the RAG can't: reverse lookups ("which risks map to ATLAS Exfiltration?"), counts, filters by year or framework. Appendix A was left out of the RAG index on purpose (as text it was retrieval noise), so the two sources don't overlap. Incidents bring dated, real-world facts the corpus doesn't have.
+- **Alternatives:** CLAUDE.md's example `attack_techniques` (name, category, risk, example, defenses): dropped (user decision) because it would mostly restate the prompt-injection cheat sheet already in the RAG, written by us rather than taken from a source. The incidents' fixed `technique` list covers the "by technique" questions. A `frameworks` table (code, name, version): the 9 codes and versions are in the schema comments instead.
+
+### One main risk per incident
+- `incidents.risk_id` is one OWASP 2026 risk, our classification. Simpler SQL for the LLM (no join table), at the cost of losing secondary risks: EchoLeak also touches LLM02 and LLM10, the Bard markdown-image exfiltration is filed under LLM10 but starts with an LLM01 injection. User decision.
+- **Alternative:** an `incident_risks` link table (many-to-many): complete, but every "incidents for risk X" query needs a join the LLM can get wrong.
+
+### Seed CSVs are the source of truth; the database is built from them
+- `src/data/seed/*.csv` are committed and reviewed in git diffs; `python -m src.data.seed` rebuilds `storage/security.db` (git-ignored, like the index) with foreign keys on, into a temporary file swapped in at the end. Nothing reads the PDF at runtime (user request).
+- `framework_mappings.csv` comes from a one-off script, `python -m src.data.extract_mappings`: PyMuPDF's `find_tables()` gives the cell boxes and the text is read inside each box (the table extractor's own text drops the spaces between words). Rows split by a page break are joined.
+- `tests/test_seed_data.py` checks the CSV against the PDF from the page text, separately from the table extraction: (1) the coverage matrix: ● means at least one primary row, ○ supporting rows only, — no rows; (2) the ●/○ marks counted per risk, per framework and per level must equal the CSV's row counts. The matrix alone can't see a row dropped inside a cell; the counts can (checked by deleting, moving and relabelling rows). The PDF's matrix and sections agree everywhere: no exceptions needed.
+- **Alternatives:** parse the PDF in the seed script (a PyMuPDF update could silently change the data, and the diff is not reviewable); JSON seed files (CSV opens in a spreadsheet and diffs line by line).
+
+### Incidents: every source fetched and checked; none dropped
+- Each row's source was fetched and its summary compared with the page; summaries say only what the source says. All 21 candidates were kept.
+- **Source replaced** after the first one failed (403, a redirect to another host, or a page that needs JavaScript): Mata v. Avianca (the court's opinion on CourtListener), Replit (Gizmodo), Slack AI (PromptArmor's own write-up), Air Canada (CBS News), DPD (TechRadar), Samsung (TechRadar), Bing "Sydney" (Simon Willison's post), Vanna.AI (JFrog's write-up, plus the CVE record), EchoLeak (the CVE record, read through the CVE API because the NVD and cve.org pages need JavaScript; the row links the cve.org page).
+- **Claims cut** because the source did not support them: Amazon Q (the AWS bulletin says malicious code was committed through an over-scoped token and failed to run; it does not say it was a prompt to delete files), Bing "Sydney" (no name of the user or the exact prompt), EchoLeak (the CVE record does not name the finder or the zero-click email vector), Chevrolet (does not say whether the dealer refused the deal), Samsung (the later staff-wide ban is not in that article), DPD (no source line that DPD disabled the bot), the ChatGPT extraction paper (its abstract describes a "divergence attack", not the repeat-a-word prompt).
+
+### Read-only SQL: enforced by SQLite, not by parsing the query
+- `src/data/query.py` `run_query(sql, max_rows=50) -> QueryResult` (status, columns, rows, row_count, truncated, message). The SQL comes from an LLM, so it is untrusted (prompt injection could steer it).
+- **Layers:** the file is opened with `mode=ro`; an authorizer allows only SELECT / READ / FUNCTION / RECURSIVE and denies everything else; `execute()` rejects a second statement; `fetchmany(max_rows + 1)` gives the row limit (cap 200) and the `truncated` flag without rewriting the SQL; a progress handler stops a query after 2 s; `SQLITE_LIMIT_LENGTH` caps any string or blob at 1 MB. Errors return SQLite's one-line message (e.g. `no such column: severity`) so the LLM can fix its query; never a traceback.
+- **Found while testing:** `VACUUM INTO 'copy.db'` works on a `mode=ro` connection: it writes a full copy of the database to a new file. Its first authorizer action is ATTACH, so the allow-list blocks it; a deny-list or `mode=ro` alone would not. `tests/test_query.py` runs 23 forbidden statements and checks that each fails, the row counts don't change and no file is written.
+- **Alternatives:** a keyword or regex filter, or `sqlparse` (bypassed with comments, case or `WITH ... DELETE`; the engine knows what each statement really does); `mode=ro` only (misses `VACUUM INTO`, and gives no time or size limit); `PRAGMA query_only` (same gap, and the query could turn it off without the authorizer).
+- **Limits:** 50 rows by default covers any filtered list over this data and keeps the LLM's context small; every query here takes milliseconds, so 2 s only stops runaway ones (endless recursive CTEs, huge cross joins).
+
+### Slow tests are skipped by default
+- `tests/test_rag_regression.py` is marked `slow` and `pyproject.toml` sets `addopts = "-m 'not slow'"`: `uv run pytest` runs the fast tests (~12 s), `uv run pytest -m slow` only the regression test (needs the index and the models). Run both at the end of a step. `--durations` showed no other test above 2.5 s.
+
+### Licensing
+- `framework_mappings.csv` holds OWASP's text (the element names and the one-line `relevance` reasons), an adapted extract of a CC BY-SA 4.0 document. `data/raw/SOURCES.md` credits it. Incident summaries are our own words; each row links its source.

@@ -148,7 +148,7 @@ Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke t
 Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely. Only if time allows or the requirements ask for it.
 
 ## Existing code
-_(Filled in during step 0, paths updated in step 1. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
+_(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
 - `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
@@ -174,22 +174,31 @@ _(Filled in during step 0, paths updated in step 1. The RAG pipeline copied from
 **Reuse them in later steps (don't rebuild them)**
 - **Steps 3-4:** call **`search`**, not `retrieve`: its `Chunk.score` is the cross-encoder probability the refusal gate and step 4's grade compare to `MIN_RERANK_SCORE`.
 - **Step 4:** the grade / reformulate loop reuses the **refusal gate** (score vs `MIN_RERANK_SCORE` is a free, measured first check of "is the evidence sufficient?") and **query rewrite** (`rewrite_question` and its small-model pattern for the reformulate node, with a reformulation prompt if needed).
+- **Step 3:** `query_sql` wraps **`run_query`** (`src/data/query.py`) and takes its schema description from the comments in `src/data/schema.sql`. Don't re-validate the SQL in the tool: `run_query` is the safety boundary and returns structured errors.
 - **Step 5:** the critic runs **`check_citations`** as its deterministic check (invalid or uncited → not approved, with that as feedback) before any LLM judge.
 
 **Core (`src/core/`)**
 - `config.py`: `Settings` from `.env` / environment: Groq key, `llm_model` / `fast_model` (defaults pinned by `tests/test_core_config.py`), Langfuse keys + `LANGFUSE_BASE_URL`, `LANGFUSE_TRACING_ENABLED`.
 - `tracing.py`: import `observe` and `langfuse` from here (it registers the client built from `.env`). Tracing is on only with both keys and the switch not `false`; otherwise a silent no-op client (no network, no warnings). Never let `@observe` capture an `api_key` argument (`capture_input=False` + set input by hand, as in `ask` and `_chat`).
 
+**Data (`src/data/`, step 2)**
+- `schema.sql`: 3 tables, a comment on every column. `owasp_llm_risks` (10 rows: id, name, summary, PDF pages), `framework_mappings` (331 rows from Appendix A of the OWASP 2026 PDF, pages 58-105, which the RAG index leaves out: each risk mapped to 9 frameworks, `ASI` `DSGAI` `ATLAS` `ATT&CK` `CWE` `NIST-600-1` `NIST-RMF` `AICM` `AIVSS`, with element id/name, `primary`/`supporting`, OWASP's one-line reason, page), `incidents` (21 real cases 2016-2025, one main `risk_id` each, fixed `technique` and `kind` lists, checked `source_url`).
+- `seed/*.csv`: the source of truth, reviewed in git. `seed.py`: `build(db_path)` rebuilds `storage/security.db` (`DB_PATH`, git-ignored) from them with foreign keys and CHECKs on. `extract_mappings.py`: one-off PDF → `framework_mappings.csv`.
+- `query.py`: **`run_query(sql, max_rows=50) -> QueryResult`** (status, columns, rows, row_count, truncated, message), the interface for the Data agent and `query_sql`. Read-only file + allow-list authorizer (blocks writes, PRAGMA, ATTACH and `VACUUM INTO`) + one statement + rows capped at 200 + 2 s timeout + 1 MB value limit. Errors are SQLite's one-line message, never a traceback.
+
 **Groq / keys:** only `src/rag/generate.py` calls Groq, through `_chat`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (skipped without the index or after a corpus change). `tests/conftest.py` turns tracing off for every test.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/conftest.py` turns tracing off for every test.
 
 ## Commands
 ```
 uv sync                                   # install / update .venv from uv.lock
-uv run pytest -q                          # tests (no keys needed; the regression test needs the index, ~40 s)
+uv run pytest -q                          # fast tests (~12 s, no keys needed); skips the `slow` regression test
+uv run pytest -q -m slow                  # only the slow regression test (needs the index and models): run at the end of a step
 uv run ruff check .                       # lint
 uv run python -m src.rag.ingest           # build the RAG index in storage/index (once, and after changing docs/chunking)
+uv run python -m src.data.seed           # build storage/security.db from src/data/seed/*.csv (once, and after editing a CSV)
+uv run python -m src.data.extract_mappings  # re-extract framework_mappings.csv from the PDF (only if the PDF changes; review the diff)
 uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the terminal (needs GROQ_API_KEY)
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
@@ -203,8 +212,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 - Step 0: DONE
 - Step 1: DONE
-- Step 2: NEXT
-- Step 3: TODO
+- Step 2: DONE
+- Step 3: NEXT
 - Step 4: TODO
 - Step 5: TODO
 - Step 6: TODO
@@ -218,6 +227,14 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
 
+**Step 2 (2026-12-12): structured data source (SQL).**
+- Built: `src/data/` (see "Existing code"): schema, 3 seed CSVs, seed script, one-off mapping extractor, read-only `run_query`. `framework_mappings` is Appendix A of the OWASP PDF (331 rows), which the RAG doesn't hold, so SQL and RAG don't overlap. `attack_techniques` dropped, one main risk per incident (user decisions). 7 decisions in `docs/decisions.md`. `slow` marker on the regression test.
+- Run: `uv run python -m src.data.seed` once after cloning (the database is git-ignored). Try a query: `uv run python -c "from src.data.query import run_query; print(run_query('SELECT id, name FROM owasp_llm_risks'))"`.
+- Tests: `test_seed_data.py` checks the mappings CSV against the PDF's coverage matrix and its ●/○ counts per risk, framework and level (mutations checked: deleting, moving or relabelling a row fails it). `test_query.py`: 23 forbidden statements (each fails, row counts unchanged, no file written), read queries, row cap, timeout, value limit, structured errors, `mode=ro` on its own. Default `pytest`: 63 pass in 6-12 s; `pytest -m slow`: the 34 regression tests pass (100 s), so retrieval is unchanged. Ruff clean.
+- Incidents: all 21 sources fetched and checked, none dropped; 9 needed another source and 7 lost a claim the source didn't support (listed in `docs/decisions.md`).
+- Found: `VACUUM INTO 'file'` runs on a `mode=ro` connection and writes a copy of the database; the authorizer's allow-list blocks it (its first action is ATTACH). Keep the allow-list if `run_query` changes.
+- For step 3: `query_sql` = `run_query` + a description built from `schema.sql` (tables, columns, the CHECK value lists, example queries such as the reverse lookup "which risks map to ATLAS Exfiltration"). `run_query` returns blobs as `<n bytes>` so results are always JSON. Incident URLs can rot: they were checked on 2026-12-12.
+
 **Step 1 (2026-12-12): clean RAG module + Langfuse tracing.**
 - Built: the 6 RAG modules moved to `src/rag/` (`git mv`, logic unchanged). `search(query, k=4) -> list[Chunk]` in `src/rag/retrieve.py`, re-exported by `src/rag/__init__.py`. Model names and the Groq key come from `settings` (`python-dotenv` dropped as a direct dependency). `src/core/tracing.py` (Langfuse 5.3.0): client built from `.env`, silent no-op without keys or with `LANGFUSE_TRACING_ENABLED=false`. Traced: `ask` (root), `retrieve` (retriever), every Groq call through `generate._chat` (generation: model, parameters, token usage). `ask` returns `trace_id`; the CLI prints the trace link. 5 decisions in `docs/decisions.md`.
 - Tests: `test_rag_regression.py` (`search` vs a baseline recorded on the pre-move code, 34 golden questions), `test_core_config.py` (model defaults = the old `LLM_MODEL` / `REWRITE_MODEL`, and both Groq calls use the settings), `test_tracing.py` (no keys: a fresh process with sockets blocked prints nothing), `conftest.py` turns tracing off for all tests. 55 pass, ruff clean.
@@ -225,7 +242,7 @@ _(Newest first. One short block per finished step.)_
 - Known: retrieval order is not fully deterministic for near-zero-score questions (u04 swaps its 3rd/4th parents about 1 run in 10; exact RRF ties; root cause not found), so the regression test checks order only for answerable questions. This machine ran retrieval ~10x slower than the eval's recorded latency during the session (full pytest 11 min, eval 23 min); the old code was as slow, so it is the environment.
 - For later steps: import `observe` / `langfuse` from `src.core.tracing`, and never let `@observe` capture an `api_key` argument. Run the old eval with `LANGFUSE_TRACING_ENABLED=false`. Re-record the retrieval baseline after step 9 adds the poisoned document. Step 2 starts by confirming the SQL schema with the user.
 - TODO: consider a deterministic tie-breaker in retrieval (sort by score, then chunk id) to fix the u04 swap. It changes the baseline, so it is a separate decision: ask the user, log it in `docs/decisions.md`, then re-record.
-- TODO step 2: the full suite takes ~11 min. Mark the tests that need the index or models (`test_rag_regression.py`) with `@pytest.mark.slow`, so the default `pytest` run skips them and they run only at the end of a step.
+- Done in step 2: the full suite takes ~11 min. Mark the tests that need the index or models (`test_rag_regression.py`) with `@pytest.mark.slow`, so the default `pytest` run skips them and they run only at the end of a step.
 
 **Step 0 (2026-12-11): explore and set up.**
 - Built: `pyproject.toml` + `uv.lock` (replace `requirements.txt`; CPU-only torch on Linux), `src/core/config.py` (`Settings`: `groq_api_key`, `llm_model`, `fast_model`, `langfuse_public_key`, `langfuse_secret_key`, `langfuse_base_url`; blank `.env` values count as unset, keys are `SecretStr`), `.env.example`, ruff + pytest config, `docs/decisions.md` (6 decisions). "Existing code" and "Commands" above filled in. README install line switched to `uv sync`.
