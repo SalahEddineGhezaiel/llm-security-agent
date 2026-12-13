@@ -101,3 +101,41 @@ One entry per decision, newest at the bottom. Format: date, decision, why, alter
 
 ### Licensing
 - `framework_mappings.csv` holds OWASP's text (the element names and the one-line `relevance` reasons), an adapted extract of a CC BY-SA 4.0 document. `data/raw/SOURCES.md` credits it. Incident summaries are our own words; each row links its source.
+
+## 2026-12-13 · Step 3: MCP server
+
+### FastMCP 3.4.9 + langchain-mcp-adapters, both on `mcp` 1.x
+- The server uses standalone FastMCP 3.4.9 (the last 3.x release). In step 4 the agents use LangChain's `ChatGroq` + `bind_tools` with the MCP tools converted by langchain-mcp-adapters, rather than our own Groq tool-call code. User decision.
+- **Why:** course alignment. The course teaches LangChain + LangGraph, so the agents should use its tool-calling path. The versions force the choice: FastMCP 4.x needs `mcp` ≥ 2.3, and langchain-mcp-adapters 0.3.2 (latest) needs `mcp` < 2. FastMCP 3.4.9 + `mcp` 1.30.0 + adapters 0.3.2 resolve together (checked with `uv pip compile`).
+- **Upgrade** to FastMCP 4 when langchain-mcp-adapters supports `mcp` 2.
+- **Alternatives:** FastMCP 4.2.9 with its own `Client` and no adapters (newest, and the old RAG pipeline calls the `groq` SDK directly, but the agents would need custom tool-call code the course doesn't teach); the FastMCP class built into the `mcp` 1.x SDK (fewer dependencies, a plainer test client).
+
+### Tool errors are MCP `isError` results with one line; other exceptions are masked
+- A tool that fails raises `ToolError("one line")`: the client gets `isError: true` and the message, which the MCP spec uses so the LLM can read the error and correct itself. `query_sql` raises it with `run_query`'s message (e.g. `no such column: nope`, `not allowed: ...`). Argument checks (`k` 1-8, `max_rows` 1-200, string lengths) are in the input schema, so a bad call fails before the tool runs.
+- `FastMCP(mask_error_details=True)`: any other exception reaches the client as `Error calling tool '<name>'`, never a path or traceback. The server log keeps the details.
+- **Alternative:** return `{status, message}` from every tool. That would mean two error paths for each client (the transport can fail anyway), and LangChain's adapters already turn `isError` into an error message for the model.
+
+### `save_report`: the server picks the file name and never overwrites; approval lives in the graph for now
+- Input `title` + `content` (Markdown, at most 100,000 characters). The file is `reports/<YYYYMMDD-HHMMSS>-<slug>.md`, where the slug keeps only `[a-z0-9-]` (so no path traversal). It is opened in create-only mode (`"x"`), so an existing file is refused, not overwritten. `reports/` is git-ignored.
+- Annotations: not read-only, not destructive, not idempotent.
+- **Approval:** the graph's `interrupt` (step 7) is the only check for now, and in step 6 only the Report agent gets the tool. User decision.
+- **TODO step 9:** a server-side approval token for `save_report`, tested by a red-team case where a client skips the graph. The reason (user): the OWASP LLM Prompt Injection Prevention Cheat Sheet, "Human-in-the-Loop (HITL) Controls" (page 7, in our corpus: it was the top `search_documents` hit in the Inspector check) says "The execution component must verify approval for the exact action." LLM03's mitigations (OWASP Top 10 2026, page 25) also suggest putting the approval inside the tool that performs the action.
+
+### Server: Streamable HTTP on 127.0.0.1:8001, no authentication
+- `mcp_host` / `mcp_port` in settings. Port 8000 stays free for FastAPI (step 8).
+- Loopback only, because there is no authentication. FastMCP's host/origin check is on by default for a loopback `run()`, which blocks DNS-rebinding requests from web pages. Docker networking is step 11's job.
+
+### Start: offline models, a warm-up search, no banner
+- `main()` sets `HF_HUB_OFFLINE=1` (with `setdefault`, so `HF_HUB_OFFLINE=0` still downloads a missing model) before anything imports `huggingface_hub`, then runs one search so the models and index load before the first client call. If the warm-up fails, the server exits with what to run (user decision on offline mode).
+- `show_banner=False` also skips FastMCP's update check, which would otherwise make a PyPI request on every start.
+
+### `query_sql`'s description is `schema.sql` plus tested examples
+- The tool description holds the full text of `src/data/schema.sql` (tables, column comments, the allowed values of each CHECK), the rules (one statement, row limit, `truncated`) and 5 example queries. The description cannot drift from the schema, and a test runs every example against the seeded database.
+
+### No server-side timeout on `search_documents`; tool calls are not linked to the agent's trace yet
+- FastMCP's per-tool `timeout` only stops waiting for a sync tool: the thread keeps running. So the client timeout (step 4) is the useful limit. SQL already stops itself after 2 s.
+- With Langfuse keys, the server's `retrieve` spans (including the warm-up's) are separate traces. Step 4 links them to the agent's trace.
+
+### Checked with the MCP Inspector; SQL result cells are typed
+- MCP Inspector 2.19.0 (the current release; `npx` had a cached v1.0.9, which reaches end of life on 2027-01-01) connected over Streamable HTTP and negotiated protocol version 2025-11-25 with our `mcp` 1.30 server. Each tool was called once: `search_documents` (760 ms), `query_sql` (90 ms), `save_report` (57 ms; the test report was deleted afterwards).
+- The Inspector flagged a schema-portability warning on `query_sql`: `QueryResult.rows` was `list[list[Any]]`, so the cell schema was `{}` (legal JSON Schema, but some MCP clients refuse it). The cells are now `str | int | float | None`, which is exactly what `run_query` returns (blobs already become `"<n bytes>"` text). Values keep their type (checked: `1`, `1.5`, `'2'`, `NULL`, `1.0`), and a test pins the cell schema.

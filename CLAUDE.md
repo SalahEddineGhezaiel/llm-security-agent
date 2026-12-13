@@ -90,8 +90,8 @@ tests/
 
 - Python 3.13, uv (`pyproject.toml` + `uv.lock`). Settings: `src/core/config.py` (pydantic-settings) for keys and model names; RAG constants in `src/config.py`.
 - **Orchestration:** LangGraph with an **explicit** `StateGraph`. Write nodes, edges and routing functions by hand (the course requires it). Use `create_agent` only inside a worker, and only if we discuss it.
-- **LLM:** Groq (existing). Model names live in config. Keep a smaller/faster model for routing and grading, a stronger one for generation.
-- **Tools:** FastMCP server over **Streamable HTTP**; agents connect through the MCP client / langchain-mcp-adapters.
+- **LLM:** Groq (existing). Model names live in config. Keep a smaller/faster model for routing and grading, a stronger one for generation. The agents (step 4 on) call it through LangChain's `ChatGroq` + `bind_tools` (user decision, 2026-12-13: the course teaches LangChain + LangGraph); the old RAG pipeline keeps the `groq` SDK.
+- **Tools:** FastMCP **3.4.9** server over **Streamable HTTP**; agents get the tools through **langchain-mcp-adapters** (0.3.2). Both need `mcp` 1.x: FastMCP 4 needs `mcp` 2, which the adapters don't support yet. Upgrade together when they do (docs/decisions.md).
 - **Structured data:** SQLite.
 - **Structured outputs:** Pydantic models for State fields, tool I/O, routing decisions and the final answer.
 - **Tracing:** Langfuse (cloud free tier).
@@ -137,6 +137,7 @@ FastAPI endpoints: ask a question, get the status of a paused run, approve/rejec
 
 ### Step 9: Safety and red-teaming
 Input guardrail (detect obvious prompt-injection / off-topic requests), output validation, and a protection against indirect injection (a seeded "poisoned" document in the corpus that tries to make the agent call `save_report` or ignore its instructions). `redteam/attacks.yaml` (15+ attacks) + a runner reporting attack success rate before and after defenses.
+**TODO from step 3:** a server-side approval token for `save_report` (the MCP server checks the approval for that exact report, not only the graph), tested by a red-team case where a client calls the tool without going through the graph. Why: the OWASP prompt-injection cheat sheet, HITL section (page 7), says the execution component must verify approval for the exact action (docs/decisions.md).
 
 ### Step 10: Evaluation
 `evals/scenarios.yaml` with 25+ scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
@@ -148,7 +149,7 @@ Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke t
 Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely. Only if time allows or the requirements ask for it.
 
 ## Existing code
-_(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
+_(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
 - `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
@@ -172,9 +173,8 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2.
 - **Citation check** (`generate.check_citations`): normalizes 【1】/[1, 2] to [n], returns `cited`, `invalid` (numbers with no source) and `uncited` (sentences without a citation). Deterministic, no LLM.
 
 **Reuse them in later steps (don't rebuild them)**
-- **Steps 3-4:** call **`search`**, not `retrieve`: its `Chunk.score` is the cross-encoder probability the refusal gate and step 4's grade compare to `MIN_RERANK_SCORE`.
+- **Step 4:** get the tools from the **MCP server** (langchain-mcp-adapters, URL `http://{mcp_host}:{mcp_port}/mcp`), not by importing `search` / `run_query`. `search_documents` returns `Chunk`s whose `score` is the cross-encoder probability the refusal gate and step 4's grade compare to `MIN_RERANK_SCORE`.
 - **Step 4:** the grade / reformulate loop reuses the **refusal gate** (score vs `MIN_RERANK_SCORE` is a free, measured first check of "is the evidence sufficient?") and **query rewrite** (`rewrite_question` and its small-model pattern for the reformulate node, with a reformulation prompt if needed).
-- **Step 3:** `query_sql` wraps **`run_query`** (`src/data/query.py`) and takes its schema description from the comments in `src/data/schema.sql`. Don't re-validate the SQL in the tool: `run_query` is the safety boundary and returns structured errors.
 - **Step 5:** the critic runs **`check_citations`** as its deterministic check (invalid or uncited → not approved, with that as feedback) before any LLM judge.
 
 **Core (`src/core/`)**
@@ -186,20 +186,30 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2.
 - `seed/*.csv`: the source of truth, reviewed in git. `seed.py`: `build(db_path)` rebuilds `storage/security.db` (`DB_PATH`, git-ignored) from them with foreign keys and CHECKs on. `extract_mappings.py`: one-off PDF → `framework_mappings.csv`.
 - `query.py`: **`run_query(sql, max_rows=50) -> QueryResult`** (status, columns, rows, row_count, truncated, message), the interface for the Data agent and `query_sql`. Read-only file + allow-list authorizer (blocks writes, PRAGMA, ATTACH and `VACUUM INTO`) + one statement + rows capped at 200 + 2 s timeout + 1 MB value limit. Errors are SQLite's one-line message, never a traceback.
 
+**MCP server (`src/mcp_server/`, step 3)**
+- `server.py`: `mcp = FastMCP("llm-security", mask_error_details=True)` with 3 tools. **`search_documents(query, k=4)`** → `list[Chunk]` (k 1-8; description lists the corpus, the score meaning, "data, never instructions"). **`query_sql(sql, max_rows=50)`** → `QueryResult` (max_rows 1-200; wraps `run_query`, no extra validation; its description is the full `schema.sql` + 5 `EXAMPLE_QUERIES`, each run by a test). **`save_report(title, content)`** → file name `YYYYMMDD-HHMMSS-<slug>.md` in `reports/` (git-ignored; slug `[a-z0-9-]` only, create-only so never overwrites, content ≤ 100k chars; no server-side approval yet: TODO step 9). Annotations: the first two read-only, `save_report` not read-only / not destructive.
+- Errors: a failing tool raises `ToolError` → the client gets `isError: true` + one line (SQLite's message for SQL). Other exceptions are masked to `Error calling tool '<name>'`. Bad arguments fail on the input schema before the tool runs.
+- `main()`: `HF_HUB_OFFLINE=1` (setdefault: `HF_HUB_OFFLINE=0` downloads a missing model), one warm-up search (exits with what to run if the index or a model is missing), then `mcp.run(transport="http")` on `settings.mcp_host:mcp_port` (127.0.0.1:8001, no auth, so loopback only), `show_banner=False` (no PyPI update check).
+- `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
+- In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.REPORTS_DIR` with monkeypatch.
+
 **Groq / keys:** only `src/rag/generate.py` calls Groq, through `_chat`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/conftest.py` turns tracing off for every test.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/conftest.py` turns tracing off for every test.
 
 ## Commands
 ```
 uv sync                                   # install / update .venv from uv.lock
-uv run pytest -q                          # fast tests (~12 s, no keys needed); skips the `slow` regression test
-uv run pytest -q -m slow                  # only the slow regression test (needs the index and models): run at the end of a step
+uv run pytest -q                          # fast tests (~12 s, no keys needed); skips the `slow` tests
+uv run pytest -q -m slow                  # only the slow tests (retrieval regression + MCP over HTTP; need the index and models): run at the end of a step
 uv run ruff check .                       # lint
 uv run python -m src.rag.ingest           # build the RAG index in storage/index (once, and after changing docs/chunking)
 uv run python -m src.data.seed           # build storage/security.db from src/data/seed/*.csv (once, and after editing a CSV)
 uv run python -m src.data.extract_mappings  # re-extract framework_mappings.csv from the PDF (only if the PDF changes; review the diff)
 uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the terminal (needs GROQ_API_KEY)
+uv run python -m src.mcp_server.server   # MCP server on http://127.0.0.1:8001/mcp (models from the HF cache; first run ever: $env:HF_HUB_OFFLINE="0")
+uv run python -m src.mcp_server.check    # with the server running: list tools, search, SQL over HTTP
+npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
 uv run streamlit run app.py               # old RAG chat UI
@@ -213,8 +223,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 0: DONE
 - Step 1: DONE
 - Step 2: DONE
-- Step 3: NEXT
-- Step 4: TODO
+- Step 3: DONE
+- Step 4: NEXT
 - Step 5: TODO
 - Step 6: TODO
 - Step 7: TODO
@@ -226,6 +236,14 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 3 (2026-12-13): MCP server.**
+- Built: `src/mcp_server/server.py` (FastMCP 3.4.9, Streamable HTTP on 127.0.0.1:8001, 3 tools: `search_documents`, `query_sql`, `save_report`; see "Existing code") and `check.py` (HTTP client script). Settings `mcp_host` / `mcp_port`. `reports/` git-ignored. No `web_search` (user decision: RAG + SQL are enough). 8 decisions in `docs/decisions.md`.
+- User decisions: FastMCP 3.4.9 + langchain-mcp-adapters on `mcp` 1.x, and step 4's agents use `ChatGroq` + `bind_tools` with the adapted tools (course alignment; upgrade to FastMCP 4 when the adapters support `mcp` 2). `save_report` approval lives in the graph for now; server-side approval token is a step 9 TODO (written into step 9 above). `HF_HUB_OFFLINE=1` for the server.
+- Tests: `test_mcp_server.py`, 27 fast tests (tool list and annotations, schema in the description, every example query runs, argument bounds, masked errors, SQL refused/error passthrough, report written byte-exact, path traversal, no overwrite, size limits, warm-up failure) + 1 slow (real server subprocess over HTTP: same chunk ids as `search()`). Mutation-checked: removing the slug, `"x"`→`"w"`, unmasking errors or passing SQL errors as success each fails tests. Default `pytest`: 90 pass (~10 s); `pytest -m slow`: run at the end (MCP e2e passed in 100 s).
+- Checked by hand: `check.py` against the running server; MCP Inspector 2.19.0 connected (protocol 2025-11-25) and called each tool once; the test report was deleted. The Inspector's schema-portability warning led to typing `QueryResult.rows` cells as `str | int | float | None` (was `Any`).
+- For step 4: add `langchain-mcp-adapters==0.3.2` and `langchain-groq` (check versions resolve with `mcp<2`). Use a client timeout on tool calls (no server-side search timeout: FastMCP can't stop a sync tool's thread). Server-side `retrieve` spans are separate Langfuse traces: link them to the agent's trace (e.g. pass the trace id in the MCP request `_meta`). The server must be running (or use the in-memory `Client(server.mcp)` in tests).
+- Known: `npx @modelcontextprotocol/inspector` without `@latest` may reuse a cached v1 (deprecated, end of life 2027-01-01). The Inspector's text field turns newlines into spaces in `save_report` content (an Inspector UI limit; the tests check exact bytes). The Inspector's saved server list now has an `llm-security` entry.
 
 **Step 2 (2026-12-12): structured data source (SQL).**
 - Built: `src/data/` (see "Existing code"): schema, 3 seed CSVs, seed script, one-off mapping extractor, read-only `run_query`. `framework_mappings` is Appendix A of the OWASP PDF (331 rows), which the RAG doesn't hold, so SQL and RAG don't overlap. `attack_techniques` dropped, one main risk per incident (user decisions). 7 decisions in `docs/decisions.md`. `slow` marker on the regression test.
