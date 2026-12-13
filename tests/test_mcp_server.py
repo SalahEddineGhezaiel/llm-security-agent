@@ -87,6 +87,8 @@ def test_tools_and_annotations():
     assert save.readOnlyHint is False and save.destructiveHint is False
     assert tools["search_documents"].inputSchema["properties"]["k"]["maximum"] == config.TOP_K_CHILDREN
     assert tools["query_sql"].inputSchema["properties"]["max_rows"]["maximum"] == 200
+    cell = tools["query_sql"].outputSchema["properties"]["rows"]["items"]["items"]
+    assert {t["type"] for t in cell["anyOf"]} == {"string", "integer", "number", "null"}  # not {}: portable schema
 
 
 def test_sql_description_holds_the_schema_and_working_examples(db):

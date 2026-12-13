@@ -16,7 +16,7 @@ traceback.
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -33,7 +33,9 @@ ALLOWED_ACTIONS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FU
 class QueryResult(BaseModel):
     status: Literal["ok", "error"]
     columns: list[str] = []
-    rows: list[list[Any]] = []
+    # What SQLite returns (blobs become '<n bytes>' text below). A typed cell, not Any: an empty JSON schema
+    # is refused by some MCP clients (MCP Inspector's schema-portability warning).
+    rows: list[list[str | int | float | None]] = []
     row_count: int = 0  # rows returned
     truncated: bool = False  # more rows matched than were returned: refine the query or raise max_rows
     message: str = ""  # why it failed (status "error")
