@@ -24,5 +24,9 @@ class Settings(BaseSettings):
     langfuse_base_url: str = "https://cloud.langfuse.com"  # EU cloud; LANGFUSE_HOST is the deprecated name
     langfuse_tracing_enabled: bool = True  # LANGFUSE_TRACING_ENABLED=false: off even with keys (tests, eval runs)
 
+    # MCP server (src/mcp_server). Loopback only: the server has no authentication (docs/decisions.md).
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = 8001  # 8000 stays free for the FastAPI app (step 8)
+
 
 settings = Settings()

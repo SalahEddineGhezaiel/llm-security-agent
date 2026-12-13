@@ -8,6 +8,8 @@ __pycache__/
 
 # generated at runtime (rebuilt by ingest)
 storage/
+# written by the save_report MCP tool
+reports/
 
 # local Claude Code preview config
 .claude/
