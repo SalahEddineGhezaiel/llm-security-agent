@@ -134,7 +134,8 @@ One entry per decision, newest at the bottom. Format: date, decision, why, alter
 
 ### No server-side timeout on `search_documents`; tool calls are not linked to the agent's trace yet
 - FastMCP's per-tool `timeout` only stops waiting for a sync tool: the thread keeps running. So the client timeout (step 4) is the useful limit. SQL already stops itself after 2 s.
-- With Langfuse keys, the server's `retrieve` spans (including the warm-up's) are separate traces. Step 4 links them to the agent's trace.
+- Tracing (checked with Langfuse on): FastMCP emits an OpenTelemetry span per tool call, and Langfuse records it because its SDK is the OTel provider. Each tool call is one trace (`TOOL query_sql`, or `TOOL search_documents` with `retrieve` under it); a refused query is level ERROR with its message. The spans carry the tool name and MCP session id, not the arguments, so SQL text and report content stay out of Langfuse. The warm-up search adds one `retrieve` trace per start.
+- Not yet linked to the agent's trace. The server reads a W3C `traceparent` from the request `_meta`. The FastMCP client sends it, but langchain-mcp-adapters may not: step 4 checks this.
 
 ### Checked with the MCP Inspector; SQL result cells are typed
 - MCP Inspector 2.19.0 (the current release; `npx` had a cached v1.0.9, which reaches end of life on 2027-01-01) connected over Streamable HTTP and negotiated protocol version 2025-11-25 with our `mcp` 1.30 server. Each tool was called once: `search_documents` (760 ms), `query_sql` (90 ms), `save_report` (57 ms; the test report was deleted afterwards).
