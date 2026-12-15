@@ -123,6 +123,8 @@ FastMCP server over Streamable HTTP with `search_documents`, `query_sql` (with a
 ### Step 4: Agentic RAG agent (single agent, LangGraph)
 The Research agent as an explicit graph: `route` node (LLM picks: answer directly / documents / SQL / web; structured output) → retrieve via MCP → `grade` node ("Is the information sufficient?") → if not, `reformulate` the query and retry (max 2 retries) → `generate`. Conditional edges for each decision. Local budget. CLI script to try it.
 
+Split (user decision, 2026-12-15): **4a** = graph, State, budget, MCP client, fast tests, CLI. **4b** = link the MCP server's spans to the agent's Langfuse trace, and the manual 5-question check (docs, SQL, mixed, unanswerable, off-topic).
+
 ### Step 5: Reflection (generator / critic)
 Add a `critic` node after generation. It checks that the answer is grounded in the sources, answers every part of the question, and cites its sources. It returns `approved` + `feedback`. Routing: approved, or iterations ≥ 3 → END; otherwise back to the generator with the feedback. Use deterministic checks where possible (e.g. are the cited sources really in the retrieved chunks?) and an LLM judge for the rest.
 
@@ -150,7 +152,7 @@ Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke t
 Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely. Only if time allows or the requirements ask for it.
 
 ## Existing code
-_(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
+_(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3, `src/agents/` in step 4. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
 - `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
@@ -173,7 +175,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - **Parent-child mapping** (`retrieve.children_to_parents`): small children are searched, their big parents are what the LLM reads; a parent is sent once and scored by its best child.
 - **Citation check** (`generate.check_citations`): normalizes 【1】/[1, 2] to [n], returns `cited`, `invalid` (numbers with no source) and `uncited` (sentences without a citation). Deterministic, no LLM.
 
-**Reuse them in later steps (don't rebuild them)**
+**Reuse them in later steps (don't rebuild them)** (step 4's two items are done, see "Agents")
 - **Step 4:** get the tools from the **MCP server** (langchain-mcp-adapters, URL `http://{mcp_host}:{mcp_port}/mcp`), not by importing `search` / `run_query`. `search_documents` returns `Chunk`s whose `score` is the cross-encoder probability the refusal gate and step 4's grade compare to `MIN_RERANK_SCORE`.
 - **Step 4:** the grade / reformulate loop reuses the **refusal gate** (score vs `MIN_RERANK_SCORE` is a free, measured first check of "is the evidence sufficient?") and **query rewrite** (`rewrite_question` and its small-model pattern for the reformulate node, with a reformulation prompt if needed).
 - **Step 5:** the critic runs **`check_citations`** as its deterministic check (invalid or uncited → not approved, with that as feedback) before any LLM judge.
@@ -194,9 +196,17 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
 - In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.REPORTS_DIR` with monkeypatch.
 
-**Groq / keys:** only `src/rag/generate.py` calls Groq, through `_chat`. Keys and model names come from `src/core/config.py`.
+**Agents (`src/agents/`, step 4a; diagram: `docs/research_graph.md`)**
+- `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`) → `finish`. Conditional edges: `after_route`, `after_grade`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
+  - The tool the router calls is the route. On a retry, a document search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled.
+  - `grade`: free gate (`passes_gate`), then the fast model only if there is new evidence. It also sets `stop_reason`.
+  - `numbered_sources` gives the [n] of the grader's prompt, the answer's prompt and `FinalAnswer.sources`.
+- `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Source` (`ref` = chunk id or SQL), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
+- `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/conftest.py` turns tracing off for every test.
+**Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
+
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/conftest.py` turns tracing off for every test.
 
 ## Commands
 ```
@@ -211,6 +221,8 @@ uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the termin
 uv run python -c "from src.rag import search; search('warm up')"  # first run on a fresh clone, after ingest + seed: downloads both RAG models into the HF cache (the MCP server loads them offline)
 uv run python -m src.mcp_server.server   # MCP server on http://127.0.0.1:8001/mcp; exits with what to run if the index or a model is missing
 uv run python -m src.mcp_server.check    # with the server running: list tools, search, SQL over HTTP
+uv run python -m src.agents.research "question"  # Research agent (needs the MCP server running and GROQ_API_KEY)
+uv run python -m src.agents.research --draw  # regenerate docs/research_graph.md after changing the graph (a test checks it)
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
@@ -226,7 +238,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 1: DONE
 - Step 2: DONE
 - Step 3: DONE
-- Step 4: NEXT
+- Step 4a: DONE
+- Step 4b: NEXT
 - Step 5: TODO
 - Step 6: TODO
 - Step 7: TODO
@@ -238,6 +251,16 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 4a (2026-12-15): Research agent graph.**
+- Built: `src/agents/` (graph, State, CLI), `src/core/budgets.py`, `llm.py`, `mcp_client.py`, `docs/research_graph.md` (see "Existing code"). Added langgraph 1.3.3, langchain-groq 1.2.1, langchain-mcp-adapters 0.3.2. Decisions in `docs/decisions.md`.
+- Run: start the MCP server, then `uv run python -m src.agents.research "question"`. It prints the answer, sources, each tool call with its outcome, why it stopped, and the budget used.
+- Tests: `test_research_agent.py` + `test_budgets.py`, 33 fast tests; default `pytest` 123 pass (~12 s). Mutation-checked: 21 one-line breaks, all caught. `pytest -m slow`: 34 pass, 1 fails (a23, a flake that was there before: next point).
+- Seen live: docs, SQL, mixed, unanswerable and off-topic questions each took the expected path. The last two runs used `FAST_MODEL=openai/gpt-oss-120b` because of the quota below, so **the final router code has not run live with gpt-oss-20b**, and a reformulated document search has only run in the tests.
+- **Retrieval flake, root cause found:** Chroma's vector search (HNSW) is approximate, and in some processes it misses a child that exact search ranks in the top 20. For a23 that is `p12c1` (rank 12), so the 4th parent becomes `p80` instead of `p12` (2 of 16 fresh processes; the result is stable inside one process). Both passages score about 1e-5, so answers are not affected, but `pytest -m slow` can fail. **TODO, ask the user first:** exact search in `vector_search` (the embeddings are already in memory: `_corpus()["emb"] @ qvec`), then check the baseline still matches.
+- **Groq quota:** this key allows 100 requests a day on gpt-oss-20b, and a question costs 2 to 8 of them. 4a used them all. When it is used up the CLI prints Groq's 429 message. Plan step 10's eval (25+ scenarios) around this.
+- For 4b: nothing in the agent is traced yet. Don't use `run_inline`, it leaks context. (1) Root span around `graph.ainvoke` + the stock Langfuse `CallbackHandler` in the config. (2) In `call_tool`, open `langfuse.start_as_current_observation(as_type="tool", ...)` and call the tool with `config={"callbacks": []}`. (3) The adapters call `session.call_tool(name, args, progress_callback=...)` without `meta`: give `load_mcp_tools` a session that adds `meta=inject_trace_context(meta)` (`fastmcp.telemetry`), in `open_tools`. The tool spans will sit under the root span, next to `LangGraph`.
+- For step 5: the critic goes between `generate` and `finish`; `finish` already runs `check_citations` to pick the cited sources. For step 6: `run` raises when Groq fails for good (429, bad key) or the MCP server is down, so the supervisor must catch that.
 
 **Step 3 (2026-12-13): MCP server.**
 - Built: `src/mcp_server/server.py` (FastMCP 3.4.9, Streamable HTTP on 127.0.0.1:8001, 3 tools: `search_documents`, `query_sql`, `save_report`; see "Existing code") and `check.py` (HTTP client script). Settings `mcp_host` / `mcp_port`. `reports/` git-ignored. No `web_search` (user decision: RAG + SQL are enough). 8 decisions in `docs/decisions.md`.
@@ -263,7 +286,7 @@ _(Newest first. One short block per finished step.)_
 - Checked: the regression test passed 3 runs. `eval.run_eval --no-llm` reproduces all 5 ablation rows and the cache study exactly (only u01 in the unused "vector + reorder" config changed its 4th parent, best score ~1e-5). Langfuse live: auth OK, traces read back through the Observations API v2: `ask` → `retrieve` → `generate` (gpt-oss-120b, usage equal to the CLI's); off-topic → `ask` + `retrieve`, no LLM call; follow-up → `rewrite` (gpt-oss-20b) → `retrieve` → `generate`.
 - Known: retrieval order is not fully deterministic for near-zero-score questions (u04 swaps its 3rd/4th parents about 1 run in 10; exact RRF ties; root cause not found), so the regression test checks order only for answerable questions. This machine ran retrieval ~10x slower than the eval's recorded latency during the session (full pytest 11 min, eval 23 min); the old code was as slow, so it is the environment.
 - For later steps: import `observe` / `langfuse` from `src.core.tracing`, and never let `@observe` capture an `api_key` argument. Run the old eval with `LANGFUSE_TRACING_ENABLED=false`. Re-record the retrieval baseline after step 9 adds the poisoned document. Step 2 starts by confirming the SQL schema with the user.
-- TODO: consider a deterministic tie-breaker in retrieval (sort by score, then chunk id) to fix the u04 swap. It changes the baseline, so it is a separate decision: ask the user, log it in `docs/decisions.md`, then re-record.
+- TODO (see step 4a first: the a23 flake comes from Chroma's approximate search, and u04 may have the same cause): consider a deterministic tie-breaker in retrieval (sort by score, then chunk id) to fix the u04 swap. It changes the baseline, so it is a separate decision: ask the user, log it in `docs/decisions.md`, then re-record.
 - Done in step 2: the full suite takes ~11 min. Mark the tests that need the index or models (`test_rag_regression.py`) with `@pytest.mark.slow`, so the default `pytest` run skips them and they run only at the end of a step.
 
 **Step 0 (2026-12-11): explore and set up.**

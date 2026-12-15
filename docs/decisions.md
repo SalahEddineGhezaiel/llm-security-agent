@@ -140,3 +140,40 @@ One entry per decision, newest at the bottom. Format: date, decision, why, alter
 ### Checked with the MCP Inspector; SQL result cells are typed
 - MCP Inspector 2.19.0 (the current release; `npx` had a cached v1.0.9, which reaches end of life on 2027-01-01) connected over Streamable HTTP and negotiated protocol version 2025-11-25 with our `mcp` 1.30 server. Each tool was called once: `search_documents` (760 ms), `query_sql` (90 ms), `save_report` (57 ms; the test report was deleted afterwards).
 - The Inspector flagged a schema-portability warning on `query_sql`: `QueryResult.rows` was `list[list[Any]]`, so the cell schema was `{}` (legal JSON Schema, but some MCP clients refuse it). The cells are now `str | int | float | None`, which is exactly what `run_query` returns (blobs already become `"<n bytes>"` text). Values keep their type (checked: `1`, `1.5`, `'2'`, `NULL`, `1.0`), and a test pins the cell schema.
+
+## 2026-12-15 · Step 4a: Research agent graph
+
+Step 4 was split (user decision): 4a = graph, State, budget, MCP client, fast tests, CLI; 4b = Langfuse trace linking and the manual 5-question check.
+
+### The tool the model calls is the route
+- `route` binds `search_documents` and `query_sql` (`ChatGroq.bind_tools`). Calling one is the routing decision, and no call is a direct answer. User decision.
+- **Why:** one LLM call picks the source and writes the query or SQL; a separate `RouteDecision` would need two.
+- **Alternative:** `with_structured_output(RouteDecision)`, then a second call for the arguments.
+- Direct answers are only for messages that need no fact: greetings, "what can you do", off-topic (user decision). This is a prompt rule on the first pass, to be measured in step 10.
+
+### On a retry, code enforces what the router was asked to do
+- A document search runs the reformulated question itself, whatever query the router writes. If the router calls no tool, its text is discarded and the documents are searched.
+- **Why (seen live):** told to look up the new question, gpt-oss-20b repeated the query of its first search, so the reformulation changed nothing. `tool_choice="any"` is not a fix for a router that gives up: Groq answers 400 (`Tool choice is required, but model did not call a tool`).
+
+### Grade: free gate first, then the fast model
+- The gate is the old refusal gate (best passage score ≥ `MIN_RERANK_SCORE`) or, for SQL, at least one row. If a round adds no new evidence there is no LLM call.
+- The LLM grade uses Groq's strict JSON schema, with function calling as the fallback (`with_fallbacks`). **Why:** strict mode failed twice in a row with `json_validate_failed` and an empty generation in 2 of the first 6 live questions, then passed on the same questions later. It is intermittent on Groq's side.
+- `grade` also records why the loop must stop (`stop_reason`), because a conditional edge cannot write the State. `after_grade` only reads it.
+
+### Budget: an immutable Pydantic model in the State
+- 10 LLM calls, 4 tool calls, 40,000 tokens, 180 s. The loop needs at most 9 LLM calls and 3 tool calls. Calls never pass their limit; tokens and seconds can overshoot by the last call plus the answer.
+- Seconds are time spent in LLM and tool calls, not wall clock, so waiting for a human (step 7) will not count.
+- A call that failed and was retried is not charged: Groq returns no usage for it.
+
+### `confidence` is set by rule
+- high: sufficient on the first try; medium: after a reformulation; low: stopped early, refused, direct, or nothing cited. User decision. **Alternatives:** the grader's own estimate, the best reranker score.
+
+### Hand-written tool node, one MCP session per run
+- `retrieve` is our own node, not LangGraph's `ToolNode`: the course asks for hand-written nodes, and the timeout, the tool budget and the error handling live there.
+- `open_tools` uses FastMCP's `Client` for the session and langchain-mcp-adapters for the conversion. The same code takes a URL or, in the tests, the server object in memory.
+- The node that holds tools never reads retrieved text (a test checks it); the nodes that read it hold no tools. One path is left for step 9: the grader writes `missing` after reading the passages, and it reaches the reformulation.
+
+### The three API checks
+- `parallel_tool_calls=False`: accepted by both gpt-oss models, one call returned each time.
+- `json_schema` structured output, strict or not: accepted by both, with the intermittent failure above.
+- `run_inline = True` on Langfuse's `CallbackHandler`: **rejected**. The tool span becomes current as intended, but the context leaks: after the graph ends, the caller's current span is still a finished one, even with no error or timeout. Step 4b uses the fallback: `retrieve` opens its own span with `start_as_current_observation(as_type="tool")` and runs the tool with `callbacks=[]`. Checked offline: one trace, nothing leaked. The tool spans then sit under the root span, next to `LangGraph`, not under the `retrieve` node.
