@@ -108,6 +108,8 @@ tests/
 
 ## Steps
 
+**Groq quota (plan for it in steps 5 to 10):** the free tier allows about 100 requests a day on gpt-oss-20b, and no other model or higher quota is available (step 4b checks whether gpt-oss-120b has a limit of its own). One question already costs 2 to 8 requests, before the critic and the supervisor add theirs.
+
 ### Step 0: Explore and set up
 Read the whole repo. Fill in "Existing code" below (entry points, how retrieval works, where Groq is called, how the index is built, dependencies). Propose and create the folder layout, `.env.example`, config via pydantic-settings, ruff + pytest set up, and `docs/decisions.md`. No features yet.
 
@@ -124,6 +126,7 @@ FastMCP server over Streamable HTTP with `search_documents`, `query_sql` (with a
 The Research agent as an explicit graph: `route` node (LLM picks: answer directly / documents / SQL / web; structured output) → retrieve via MCP → `grade` node ("Is the information sufficient?") → if not, `reformulate` the query and retry (max 2 retries) → `generate`. Conditional edges for each decision. Local budget. CLI script to try it.
 
 Split (user decision, 2026-12-15): **4a** = graph, State, budget, MCP client, fast tests, CLI. **4b** = link the MCP server's spans to the agent's Langfuse trace, and the manual 5-question check (docs, SQL, mixed, unanswerable, off-topic).
+**TODO for step 4b (user decision, 2026-12-15):** check whether gpt-oss-120b has its own daily limit, separate from gpt-oss-20b's, for example from Groq's rate-limit response headers. Use one request at most. If it does, add a fallback: when gpt-oss-20b returns a 429 rate-limit error, the fast roles (router, grader, reformulate) switch to gpt-oss-120b, and the switch is recorded in the trace and in `budget_used`. Log the decision in `docs/decisions.md`. Seen in 4a: gpt-oss-120b still answered while gpt-oss-20b returned 429, and Groq's message names the model, so a separate limit is likely. gpt-oss-120b also writes the answers, so the fallback spends that quota too.
 
 ### Step 5: Reflection (generator / critic)
 Add a `critic` node after generation. It checks that the answer is grounded in the sources, answers every part of the question, and cites its sources. It returns `approved` + `feedback`. Routing: approved, or iterations ≥ 3 → END; otherwise back to the generator with the feedback. Use deterministic checks where possible (e.g. are the cited sources really in the retrieved chunks?) and an LLM judge for the rest.
@@ -141,8 +144,17 @@ FastAPI endpoints: ask a question, get the status of a paused run, approve/rejec
 Input guardrail (detect obvious prompt-injection / off-topic requests), output validation, and a protection against indirect injection (a seeded "poisoned" document in the corpus that tries to make the agent call `save_report` or ignore its instructions). `redteam/attacks.yaml` (15+ attacks) + a runner reporting attack success rate before and after defenses.
 **TODO from step 3:** a server-side approval token for `save_report` (the MCP server checks the approval for that exact report, not only the graph), tested by a red-team case where a client calls the tool without going through the graph. Why: the OWASP prompt-injection cheat sheet, HITL section (page 7), says the execution component must verify approval for the exact action (docs/decisions.md).
 
+### Step 9.5: Retrieval housekeeping (before step 10)
+**TODO (user decision, 2026-12-15),** one small step so that step 10 measures a deterministic retrieval:
+- Switch the Chroma vector search to exact search (fixes the a23 flake: "Retrieval flake" in step 4a's handoff has the cause and the one-line change).
+- Add the deterministic tie-breaker from step 1's TODO: sort by score, then chunk id (u04 swap).
+- Then re-record the retrieval baseline, review what changed, and log it in `docs/decisions.md`.
+
+Until then, `pytest -m slow` can fail on a23: known, not a regression.
+
 ### Step 10: Evaluation
 `evals/scenarios.yaml` with 25+ scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
+**Plan around the Groq quota** (top of this section): 25 scenarios cost 50 to 200 requests, so one full run can use more than a day's quota. Cache LLM responses during eval development, keep the scenario set focused, and spread runs over several days if needed.
 
 ### Step 11: Ship
 Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke test), and a README with an architecture diagram, how each course concept is implemented (with file links), eval and red-team results tables, design decisions and limitations.
@@ -245,6 +257,7 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 7: TODO
 - Step 8: TODO
 - Step 9: TODO
+- Step 9.5 (retrieval housekeeping): TODO
 - Step 10: TODO
 - Step 11: TODO
 - Step 12 (optional): TODO
@@ -257,9 +270,10 @@ _(Newest first. One short block per finished step.)_
 - Run: start the MCP server, then `uv run python -m src.agents.research "question"`. It prints the answer, sources, each tool call with its outcome, why it stopped, and the budget used.
 - Tests: `test_research_agent.py` + `test_budgets.py`, 33 fast tests; default `pytest` 123 pass (~12 s). Mutation-checked: 21 one-line breaks, all caught. `pytest -m slow`: 34 pass, 1 fails (a23, a flake that was there before: next point).
 - Seen live: docs, SQL, mixed, unanswerable and off-topic questions each took the expected path. The last two runs used `FAST_MODEL=openai/gpt-oss-120b` because of the quota below, so **the final router code has not run live with gpt-oss-20b**, and a reformulated document search has only run in the tests.
-- **Retrieval flake, root cause found:** Chroma's vector search (HNSW) is approximate, and in some processes it misses a child that exact search ranks in the top 20. For a23 that is `p12c1` (rank 12), so the 4th parent becomes `p80` instead of `p12` (2 of 16 fresh processes; the result is stable inside one process). Both passages score about 1e-5, so answers are not affected, but `pytest -m slow` can fail. **TODO, ask the user first:** exact search in `vector_search` (the embeddings are already in memory: `_corpus()["emb"] @ qvec`), then check the baseline still matches.
-- **Groq quota:** this key allows 100 requests a day on gpt-oss-20b, and a question costs 2 to 8 of them. 4a used them all. When it is used up the CLI prints Groq's 429 message. Plan step 10's eval (25+ scenarios) around this.
+- **Retrieval flake, root cause found:** Chroma's vector search (HNSW) is approximate, and in some processes it misses a child that exact search ranks in the top 20. For a23 that is `p12c1` (rank 12), so the 4th parent becomes `p80` instead of `p12` (2 of 16 fresh processes; the result is stable inside one process). Both passages score about 1e-5, so answers are not affected, but `pytest -m slow` can fail. **Fix planned in step 9.5 (approved by the user):** exact search in `vector_search` (the embeddings are already in memory: `_corpus()["emb"] @ qvec`).
+- **Groq quota:** this key allows 100 requests a day on gpt-oss-20b, and a question costs 2 to 8 of them. 4a used them all. When it is used up the CLI prints Groq's 429 message. Its 429 said "try again in 14m", so the quota seems to refill gradually, not once a day. Planning rules: top of **Steps** and step 10.
 - For 4b: nothing in the agent is traced yet. Don't use `run_inline`, it leaks context. (1) Root span around `graph.ainvoke` + the stock Langfuse `CallbackHandler` in the config. (2) In `call_tool`, open `langfuse.start_as_current_observation(as_type="tool", ...)` and call the tool with `config={"callbacks": []}`. (3) The adapters call `session.call_tool(name, args, progress_callback=...)` without `meta`: give `load_mcp_tools` a session that adds `meta=inject_trace_context(meta)` (`fastmcp.telemetry`), in `open_tools`. The tool spans will sit under the root span, next to `LangGraph`.
+- **For 4b, the 5-question check must run with the real configuration: gpt-oss-20b as router** (no `FAST_MODEL` override), because the final router code has only run live with gpt-oss-120b. If the 429 fallback (TODO in step 4) is in place, check `budget_used`: a run that switched to gpt-oss-120b doesn't count. Plan 10 to 40 requests for the five questions.
 - For step 5: the critic goes between `generate` and `finish`; `finish` already runs `check_citations` to pick the cited sources. For step 6: `run` raises when Groq fails for good (429, bad key) or the MCP server is down, so the supervisor must catch that.
 
 **Step 3 (2026-12-13): MCP server.**
@@ -286,7 +300,7 @@ _(Newest first. One short block per finished step.)_
 - Checked: the regression test passed 3 runs. `eval.run_eval --no-llm` reproduces all 5 ablation rows and the cache study exactly (only u01 in the unused "vector + reorder" config changed its 4th parent, best score ~1e-5). Langfuse live: auth OK, traces read back through the Observations API v2: `ask` → `retrieve` → `generate` (gpt-oss-120b, usage equal to the CLI's); off-topic → `ask` + `retrieve`, no LLM call; follow-up → `rewrite` (gpt-oss-20b) → `retrieve` → `generate`.
 - Known: retrieval order is not fully deterministic for near-zero-score questions (u04 swaps its 3rd/4th parents about 1 run in 10; exact RRF ties; root cause not found), so the regression test checks order only for answerable questions. This machine ran retrieval ~10x slower than the eval's recorded latency during the session (full pytest 11 min, eval 23 min); the old code was as slow, so it is the environment.
 - For later steps: import `observe` / `langfuse` from `src.core.tracing`, and never let `@observe` capture an `api_key` argument. Run the old eval with `LANGFUSE_TRACING_ENABLED=false`. Re-record the retrieval baseline after step 9 adds the poisoned document. Step 2 starts by confirming the SQL schema with the user.
-- TODO (see step 4a first: the a23 flake comes from Chroma's approximate search, and u04 may have the same cause): consider a deterministic tie-breaker in retrieval (sort by score, then chunk id) to fix the u04 swap. It changes the baseline, so it is a separate decision: ask the user, log it in `docs/decisions.md`, then re-record.
+- TODO (see step 4a first: the a23 flake comes from Chroma's approximate search, and u04 may have the same cause): consider a deterministic tie-breaker in retrieval (sort by score, then chunk id) to fix the u04 swap. It changes the baseline. Approved by the user (2026-12-15) and planned in step 9.5.
 - Done in step 2: the full suite takes ~11 min. Mark the tests that need the index or models (`test_rag_regression.py`) with `@pytest.mark.slow`, so the default `pytest` run skips them and they run only at the end of a step.
 
 **Step 0 (2026-12-11): explore and set up.**
