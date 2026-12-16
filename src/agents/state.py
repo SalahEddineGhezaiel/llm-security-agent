@@ -9,8 +9,8 @@ from src.core.budgets import Budget
 from src.data.query import QueryResult
 from src.rag import Chunk
 
-# Why the loop stopped before the evidence was judged sufficient
-StopReason = Literal["budget", "no_evidence", "partial_evidence"]
+# Why the run stopped before it had an approved answer from sufficient evidence
+StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "rate_limit"]
 
 
 class Attempt(BaseModel):
@@ -42,6 +42,13 @@ class Grade(BaseModel):
     missing: str = Field(description="What the evidence does not answer, in one short sentence. Empty if sufficient.")
 
 
+class Critique(BaseModel):
+    """The critic's verdict on the current draft."""
+    approved: bool
+    feedback: str = ""  # what to fix, one line per problem; also says why a draft was not checked
+    rewrite: bool = False  # True: send it back to the writer
+
+
 class Source(BaseModel):
     """A source the answer cites."""
     n: int  # the [n] in the answer
@@ -71,7 +78,9 @@ class ResearchState(TypedDict):
     sql_results: list[SqlResult]  # evidence: only what passed the gate in `grade`
     grade: Grade | None
     retries: int
-    draft: str | None  # the answer text, before citations are checked
+    draft: str | None  # the answer text
+    drafts: int  # how many `generate` has written
+    critique: Critique | None  # of the current draft; None until the critic has seen it
     budget: Budget
     stop_reason: StopReason | None
     stop_detail: str
@@ -82,5 +91,5 @@ class ResearchState(TypedDict):
 def initial_state(question: str, budget: Budget | None = None) -> ResearchState:
     return ResearchState(
         question=question, query=question, route=None, pending=[], attempts=[], chunks=[], sql_results=[], grade=None,
-        retries=0, draft=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None,
+        retries=0, draft=None, drafts=0, critique=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None,
         trace_id=None)

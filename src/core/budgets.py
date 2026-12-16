@@ -9,18 +9,19 @@ from pydantic import BaseModel, ConfigDict, Field
 class Budget(BaseModel):
     model_config = ConfigDict(frozen=True)  # nodes return a charged copy as their State update, never edit it in place
 
-    # Why these limits: the research loop needs at most 9 LLM calls and 3 tool calls (2 retries), so a normal run is
-    # only ever stopped by tokens or time.
-    max_llm_calls: int = Field(10, ge=2)  # at least one to route and one to answer
+    # Why these limits: the research loop needs at most 14 LLM calls (2 search retries: 9, then 3 reviews and 2
+    # rewrites) and 3 tool calls, so a normal run is only ever stopped by tokens or time.
+    max_llm_calls: int = Field(14, ge=2)  # at least one to route and one to answer
     max_tool_calls: int = 4
-    max_tokens: int = 40_000
+    max_tokens: int = 60_000
     max_seconds: float = 180
+    max_rate_limit_wait_s: float = 120  # enforced inside the calls (src/core/llm.py), so `short_of` doesn't check it
 
     llm_calls: int = 0
     tool_calls: int = 0
     tokens: int = 0
     seconds: float = 0  # spent in LLM and tool calls, not wall clock: waiting for a human (step 7) must not count
-    rate_limit_wait_s: float = 0  # waiting for Groq's rate limits: no limit on it, and not part of `seconds`
+    rate_limit_wait_s: float = 0  # waiting for Groq's rate limits, not part of `seconds`
     fallback_calls: int = 0  # LLM calls (included in llm_calls) that the strong model answered for the fast one
 
     def charge(self, llm_calls: int = 0, tool_calls: int = 0, tokens: int = 0, seconds: float = 0,

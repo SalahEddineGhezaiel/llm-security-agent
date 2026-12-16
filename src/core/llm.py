@@ -1,4 +1,5 @@
 """The agents' chat models (LangChain's ChatGroq). The old RAG pipeline keeps the groq SDK (src/rag/generate.py)."""
+import math
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -16,6 +17,7 @@ from src.core.config import settings
 @dataclass
 class RateLimitWait:
     """Time spent waiting because Groq answered 429: from each 429 to the request that followed it."""
+    limit: float = math.inf
     seconds: float = 0
     since: float | None = None
 
@@ -24,10 +26,11 @@ _wait: ContextVar[RateLimitWait | None] = ContextVar("rate_limit_wait", default=
 
 
 @contextmanager
-def measure_rate_limit_wait() -> Iterator[RateLimitWait]:
+def measure_rate_limit_wait(limit: float = math.inf) -> Iterator[RateLimitWait]:
     """Measures the waits of the LLM calls made inside the `with`. The groq SDK sleeps and retries internally, so only
-    the HTTP hooks below see when a wait starts and ends. A ContextVar keeps concurrent calls apart."""
-    wait = RateLimitWait()
+    the HTTP hooks below see when a wait starts and ends. A ContextVar keeps concurrent calls apart.
+    limit: a wait that would pass it is not started, and the call fails with RateLimitError instead."""
+    wait = RateLimitWait(limit)
     token = _wait.set(wait)
     try:
         yield wait
@@ -38,6 +41,17 @@ def measure_rate_limit_wait() -> Iterator[RateLimitWait]:
 async def _on_response(response: httpx.Response) -> None:
     if response.status_code == 429 and (wait := _wait.get()):
         wait.since = time.perf_counter()
+        if wait.seconds + _next_wait(response.headers) > wait.limit:
+            response.headers["x-should-retry"] = "false"  # the SDK reads it before sleeping: it raises at once
+
+
+def _next_wait(headers: httpx.Headers) -> float:
+    """How long the SDK will sleep: what Groq asks for, up to 60 s. Otherwise its own short backoff, at most 1 s here."""
+    try:
+        asked = float(headers.get("retry-after", ""))
+    except ValueError:
+        return 1
+    return asked if 0 < asked <= 60 else 1
 
 
 async def _on_request(request: httpx.Request) -> None:

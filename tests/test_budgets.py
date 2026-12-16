@@ -19,8 +19,8 @@ def test_calls_may_reach_their_limit_but_not_pass_it():
 
 
 def test_tokens_and_seconds_stop_any_further_work():
-    assert Budget(tokens=39_999).short_of() is None
-    assert Budget(tokens=41_200).short_of() == "tokens 41,200/40,000"
+    assert Budget(tokens=59_999).short_of() is None
+    assert Budget(tokens=61_200).short_of() == "tokens 61,200/60,000"
     assert Budget(seconds=180).short_of() == "seconds 180/180"
 
 
