@@ -32,13 +32,14 @@ def review(*checks, missing=""):
     return Review(checks=[ClaimCheck(claim=n, quote=q, unsupported=u) for n, q, u in checks], missing=missing)
 
 
-def test_the_hint_shows_the_judge_what_the_bad_citation_invented():
-    """The bug behind this step: source 2 is real, so the citation check alone sees nothing wrong."""
-    claim = next(c.text for c in split_claims(BAD["draft"]) if "regex" in c.text)
-    assert claim not in code_checks(BAD["draft"], numbered(BAD["sources"]))
-    request = judge_request(BAD["question"], BAD["draft"], numbered(BAD["sources"]))
-    hint = next(line for line in request.splitlines() if line.strip().startswith("Words not") and "regex" in line)
-    assert all(word in hint for word in ("policy", "reject", "sanitize"))
+def test_only_the_judge_can_see_the_bad_citation():
+    """The bug behind this step: source 2 is real, so the code checks see nothing wrong with the claim."""
+    sources = numbered(BAD["sources"])
+    n, claim = next((n, c.text) for n, c in enumerate(split_claims(BAD["draft"]), 1) if "regex" in c.text)
+    assert claim not in code_checks(BAD["draft"], sources)
+    assert f"{n}. {claim} (cites [2])" in judge_request(BAD["question"], BAD["draft"], sources)
+    quote = "rely on cheaper deterministic checks for routine traffic"  # a real quote does not save it
+    assert "does not state: regex" in judge_feedback(review((n, quote, "regex")), BAD["draft"], sources)
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c["approve"]], ids=lambda c: c["name"])

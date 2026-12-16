@@ -22,6 +22,8 @@ async def main(model: str, runs: int, verbose: bool) -> bool:
         sources = numbered(case["sources"])
         for _ in range(runs):
             # Straight to the judge: the code checks would already send the bad answer back, for another reason
+            if budget.llm_calls:
+                await asyncio.sleep(15)  # about 2K tokens a call, and Groq allows 8K a minute
             user = judge_request(case["question"], case["draft"], sources)
             reply, budget = await ask(llm, model, budget, JUDGE_PROMPT, user)
             feedback = judge_feedback(reply["parsed"], case["draft"], sources)
