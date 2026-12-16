@@ -194,5 +194,13 @@ Step 4 was split (user decision): 4a = graph, State, budget, MCP client, fast te
 - The groq SDK waits and retries (twice) when Groq says to retry within 60 s. If the call is still rate limited, LangChain's `with_fallbacks` sends it to the strong model, on `RateLimitError` only. A used-up daily quota asks for minutes, so the switch takes about 1.5 s.
 - `budget_used.fallback_calls` counts the switches, and the trace shows the 429 and the model that answered. The strong model has no fallback: if it is limited too, the run fails with Groq's message.
 - **The waiting is not charged to the time budget** (user decision): `seconds` limits the agent's work, not Groq's throttling. It is recorded in `budget_used.rate_limit_wait_s`. It is measured with HTTP hooks (from each 429 to the next request), because the SDK sleeps internally.
-- **Limits:** nothing caps the total waiting (at most 2 waits of 60 s per model and call). The fallback tries the fast model again on every call, so each switch costs 3 rejected requests; Per-minute 429s did not lower the daily count in the live check; not checked for daily ones. The old RAG pipeline has no fallback.
+- **Limits:** nothing caps the total waiting (at most 2 waits of 60 s per model and call). The fallback tries the fast model again on every call, so each switch costs 3 rejected requests. Per-minute 429s did not lower the daily count in the live check; not checked for daily ones. The old RAG pipeline has no fallback.
 - **Alternatives:** switch on any 429 (spends the answers' quota on limits that clear in seconds); our own retry loop instead of the SDK's (would have to redo its timeout and server-error handling).
+
+## 2026-12-16 · Plan change: core course concepts first
+
+User decisions:
+- **Step 12 (A2A) dropped.** **Why:** the course covers A2A as a concept only.
+- **Step 11 (Docker, CI, README) moved after the course presentation**, with its TODOs. **Why:** it is portfolio work.
+- **Steps 8 to 10: scope to be confirmed when the cahier des charges arrives.** Default sizes until then: about 10 red-team attacks (was 15+) and about 15 eval scenarios (was 25+).
+- **New milestone after step 7, "presentable minimum: all core course concepts work".** From there the project can be presented, whatever happens to the later steps.

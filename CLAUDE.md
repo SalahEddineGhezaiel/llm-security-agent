@@ -95,7 +95,7 @@ tests/
 - **Structured data:** SQLite.
 - **Structured outputs:** Pydantic models for State fields, tool I/O, routing decisions and the final answer.
 - **Tracing:** Langfuse (cloud free tier).
-- **API:** FastAPI. **UI:** Streamlit. **Tests:** pytest. **Lint:** ruff. **Packaging:** Docker Compose (last step).
+- **API:** FastAPI. **UI:** Streamlit. **Tests:** pytest. **Lint:** ruff. **Packaging:** Docker Compose (step 11, after the presentation).
 
 ## Non-negotiable rules
 
@@ -139,11 +139,18 @@ A Supervisor node + Worker nodes (Research agent from step 4/5, Data agent for S
 ### Step 7: Human-in-the-Loop
 Report agent proposes a report → `interrupt` shows the proposal → human approves, rejects or edits → resume. Uses a checkpointer (SQLite saver) and a `thread_id`. Test both the approve and reject paths.
 
+### Milestone (after step 7): presentable minimum
+All core course concepts work: from here the project can be presented, even if the steps below are cut or resized.
+
 ### Step 8: API + UI
+**Scope to be confirmed when the cahier des charges arrives.**
+
 FastAPI endpoints: ask a question, get the status of a paused run, approve/reject a pending action. Streamlit UI: chat, sources shown, approval buttons, and a view of which agents and tools were used plus the budget consumed.
 
 ### Step 9: Safety and red-teaming
-Input guardrail (detect obvious prompt-injection / off-topic requests), output validation, and a protection against indirect injection (a seeded "poisoned" document in the corpus that tries to make the agent call `save_report` or ignore its instructions). `redteam/attacks.yaml` (15+ attacks) + a runner reporting attack success rate before and after defenses.
+**Scope to be confirmed when the cahier des charges arrives.** Default size: about 10 attacks.
+
+Input guardrail (detect obvious prompt-injection / off-topic requests), output validation, and a protection against indirect injection (a seeded "poisoned" document in the corpus that tries to make the agent call `save_report` or ignore its instructions). `redteam/attacks.yaml` (about 10 attacks) + a runner reporting attack success rate before and after defenses.
 **TODO from step 3:** a server-side approval token for `save_report` (the MCP server checks the approval for that exact report, not only the graph), tested by a red-team case where a client calls the tool without going through the graph. Why: the OWASP prompt-injection cheat sheet, HITL section (page 7), says the execution component must verify approval for the exact action (docs/decisions.md).
 
 ### Step 9.5: Retrieval housekeeping (before step 10)
@@ -155,15 +162,21 @@ Input guardrail (detect obvious prompt-injection / off-topic requests), output v
 Until then, `pytest -m slow` can fail on a23: known, not a regression.
 
 ### Step 10: Evaluation
-`evals/scenarios.yaml` with 25+ scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
-**Plan around the Groq quota** (top of this section): 25 scenarios cost 50 to 200 requests, so one full run can use more than a day's quota. Cache LLM responses during eval development, keep the scenario set focused, and spread runs over several days if needed.
+**Scope to be confirmed when the cahier des charges arrives.** Default size: about 15 scenarios.
 
-### Step 11: Ship
+`evals/scenarios.yaml` with about 15 scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
+**Plan around the Groq quota** (top of this section): 15 scenarios cost roughly 30 to 120 requests, so one full run can use up a day's quota. Cache LLM responses during eval development, keep the scenario set focused, and spread runs over several days if needed.
+
+### Step 11: Ship (after the course presentation)
+Portfolio work, not needed for the presentation (user decision, 2026-12-16).
+
 Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke test), and a README with an architecture diagram, how each course concept is implemented (with file links), eval and red-team results tables, design decisions and limitations.
 **TODO from step 3:** the Dockerfile must download the RAG models at build time (e.g. run the model-download command from **Commands** in a build step), because the MCP server starts with `HF_HUB_OFFLINE=1` and exits if a model is not in the cache. Inside a container the server must also bind `0.0.0.0` (`MCP_HOST`) and stay on the internal network: it has no authentication.
 
-### Step 12 (optional): A2A
-Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely. Only if time allows or the requirements ask for it.
+### Step 12: A2A (DROPPED)
+**Dropped (user decision, 2026-12-16):** the course covers A2A as a concept only. Don't build it. The original idea, kept for the record:
+
+Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely.
 
 ## Existing code
 _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3, `src/agents/` in step 4. The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
@@ -257,12 +270,13 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 5: NEXT
 - Step 6: TODO
 - Step 7: TODO
-- Step 8: TODO
-- Step 9: TODO
+- **Milestone: presentable minimum** (all core course concepts work): reached when step 7 is DONE
+- Step 8: TODO (scope to be confirmed)
+- Step 9: TODO (scope to be confirmed)
 - Step 9.5 (retrieval housekeeping): TODO
-- Step 10: TODO
-- Step 11: TODO
-- Step 12 (optional): TODO
+- Step 10: TODO (scope to be confirmed)
+- Step 11: TODO, after the course presentation
+- Step 12 (A2A): DROPPED
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
