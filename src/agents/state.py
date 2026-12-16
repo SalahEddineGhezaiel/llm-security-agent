@@ -76,9 +76,11 @@ class ResearchState(TypedDict):
     stop_reason: StopReason | None
     stop_detail: str
     final: FinalAnswer | None
+    trace_id: str | None  # the Langfuse trace of this run, set by `run`; None when tracing is off
 
 
 def initial_state(question: str, budget: Budget | None = None) -> ResearchState:
     return ResearchState(
         question=question, query=question, route=None, pending=[], attempts=[], chunks=[], sql_results=[], grade=None,
-        retries=0, draft=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None)
+        retries=0, draft=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None,
+        trace_id=None)

@@ -60,6 +60,8 @@ def bad_request():  # what Groq answers when the model writes a malformed tool c
 class FakeLLM:
     """Answers with the scripted replies in order, and fails the test if the graph asks for more."""
 
+    model_name = "fake"
+
     def __init__(self, *replies):
         self.replies, self.prompts, self.bound, self.methods = list(replies), [], [], []
 
@@ -286,7 +288,7 @@ def test_slow_tool_times_out_and_the_session_survives(monkeypatch):
 def test_broken_connection_is_retried_once(failures, error):
     tried = []
 
-    async def ainvoke(call):
+    async def ainvoke(call, config):
         tried.append(call)
         if len(tried) <= failures:
             raise httpx.ConnectError("down")

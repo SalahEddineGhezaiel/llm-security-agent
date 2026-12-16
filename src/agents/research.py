@@ -23,6 +23,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolCall
 from langchain_core.tools import BaseTool
+from langfuse.langchain import CallbackHandler
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy
@@ -30,8 +31,9 @@ from langgraph.types import RetryPolicy
 from src.agents.state import Attempt, FinalAnswer, Grade, ResearchState, Source, SqlResult, initial_state
 from src.core.budgets import Budget
 from src.core.config import ROOT, settings
-from src.core.llm import chat_model
+from src.core.llm import chat_model, fast_chat_model, measure_rate_limit_wait
 from src.core.mcp_client import open_tools
+from src.core.tracing import langfuse
 from src.data.query import QueryResult
 from src.rag import Chunk
 from src.rag.config import LLM_TEMPERATURE, MIN_RERANK_SCORE
@@ -125,23 +127,40 @@ def numbered_sources(state: ResearchState) -> tuple[list[Source], str]:
 
 # --- Calls to the outside ---
 
-async def ask(llm, budget: Budget, system: str, user: str):
-    """One LLM call: (reply, charged budget). reply is a message, or with_structured_output's {"raw", "parsed", ...}."""
+async def ask(llm, model: str, budget: Budget, system: str, user: str):
+    """One LLM call: (reply, charged budget). reply is a message, or with_structured_output's {"raw", "parsed", ...}.
+    model: the one meant to answer. Another name in the reply means the rate-limit fallback answered."""
     start = time.perf_counter()
-    reply = await llm.ainvoke([("system", system), ("user", user)])
+    with measure_rate_limit_wait() as wait:
+        reply = await llm.ainvoke([("system", system), ("user", user)])
+    seconds = time.perf_counter() - start - wait.seconds  # the budget limits the agent's work, not Groq's throttling
     raw = reply["raw"] if isinstance(reply, dict) else reply
     tokens = (raw.usage_metadata or {}).get("total_tokens", 0)
-    return reply, budget.charge(llm_calls=1, tokens=tokens, seconds=time.perf_counter() - start)
+    fallback = raw.response_metadata.get("model_name", model) != model
+    return reply, budget.charge(llm_calls=1, tokens=tokens, seconds=seconds, rate_limit_wait_s=wait.seconds,
+                                fallback_calls=int(fallback))
 
 
 async def call_tool(tools: dict[str, BaseTool], call: ToolCall) -> Attempt:
-    """Run one tool call. Whatever goes wrong becomes an Attempt with an error: the graph reads it and goes on."""
+    """Run one tool call inside its own Langfuse span. Langfuse's callback handler also traces tools, but never makes
+    its span the current one, and the current span is what `open_tools` sends to the MCP server as the parent."""
+    with langfuse.start_as_current_observation(name=call["name"], as_type="tool", input=call["args"]) as span:
+        attempt = await run_tool(tools, call)
+        span.update(output={"outcome": outcome(attempt), "chunks": {c.id: c.score for c in attempt.chunks}},
+                    level="ERROR" if attempt.error else None, status_message=attempt.error or None)
+        return attempt
+
+
+async def run_tool(tools: dict[str, BaseTool], call: ToolCall) -> Attempt:
+    """Whatever goes wrong becomes an Attempt with an error: the graph reads it and goes on."""
     failed = Attempt(tool=call["name"], args=call["args"])
     if call["name"] not in tools:
         return failed.model_copy(update={"error": "unknown tool"})
     for last_try in (False, True):
         try:
-            msg = await asyncio.wait_for(tools[call["name"]].ainvoke({**call, "type": "tool_call"}), TOOL_TIMEOUT)
+            # callbacks=[]: the handler would trace the same call a second time
+            msg = await asyncio.wait_for(
+                tools[call["name"]].ainvoke({**call, "type": "tool_call"}, config={"callbacks": []}), TOOL_TIMEOUT)
             break
         except TimeoutError:  # not retried: a slow server would only double the wait
             return failed.model_copy(update={"error": f"no answer after {TOOL_TIMEOUT} s"})
@@ -190,7 +209,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         if state["attempts"]:
             user += f"\n\nEarlier tool calls that did not find it (do not repeat them):\n{earlier_attempts(state)}"
         llm = fast.bind_tools(tools, parallel_tool_calls=False)
-        msg, budget = await ask(llm, state["budget"], ROUTE_PROMPT, user)
+        msg, budget = await ask(llm, fast.model_name, state["budget"], ROUTE_PROMPT, user)
         calls, text = msg.tool_calls, str(msg.text).strip()
         if state["retries"]:
             # On a retry the model still picks the tool and writes the SQL, but two things are not left to it (both
@@ -229,7 +248,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
             verdict = Grade(sufficient=False, missing=f"not graded, {short}")
         else:
             _, evidence = numbered_sources({**state, **update})
-            reply, budget = await ask(grader(), budget, GRADE_PROMPT,
+            reply, budget = await ask(grader(), fast.model_name, budget, GRADE_PROMPT,
                                       f"Question: {state['question']}\n\nEvidence:\n{evidence}")
             if not (verdict := reply["parsed"]):
                 raise OutputParserException(f"The grader returned no valid grade: {reply['parsing_error']}")
@@ -246,7 +265,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         return update
 
     async def reformulate(state: ResearchState) -> dict:
-        msg, budget = await ask(fast, state["budget"], REFORMULATE_PROMPT,
+        msg, budget = await ask(fast, fast.model_name, state["budget"], REFORMULATE_PROMPT,
                                 (f"User's question: {state['question']}\n\nLast question looked up: {state['query']}"
                                  f"\n\nSearches so far:\n{earlier_attempts(state)}"
                                  f"\n\nStill missing: {state['grade'].missing}"))
@@ -254,7 +273,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
 
     async def generate(state: ResearchState) -> dict:
         _, evidence = numbered_sources(state)
-        msg, budget = await ask(strong, state["budget"], ANSWER_PROMPT,
+        msg, budget = await ask(strong, strong.model_name, state["budget"], ANSWER_PROMPT,
                                 f"Sources:\n{evidence}\n\nQuestion: {state['question']}")
         return {"draft": str(msg.text).strip(), "budget": budget}
 
@@ -300,8 +319,12 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
 async def run(question: str, budget: Budget | None = None, server: str | FastMCP | None = None) -> ResearchState:
     """Answer one question. The result is in state["final"]; the rest of the State shows how it got there."""
     async with open_tools(TOOLS, server) as tools:
-        graph = build_graph(tools, chat_model(settings.fast_model), chat_model(settings.llm_model, LLM_TEMPERATURE))
-        return await graph.ainvoke(initial_state(question, budget))
+        graph = build_graph(tools, fast_chat_model(), chat_model(settings.llm_model, LLM_TEMPERATURE))
+        # One trace per run: this span is the root, the handler adds the graph's nodes and LLM calls under it
+        with langfuse.start_as_current_observation(name="research", as_type="agent", input=question) as root:
+            state = await graph.ainvoke(initial_state(question, budget), config={"callbacks": [CallbackHandler()]})
+            root.update(output=state["final"].model_dump())
+            return {**state, "trace_id": langfuse.get_current_trace_id()}
 
 
 def diagram() -> str:
@@ -324,7 +347,11 @@ def show(state: ResearchState) -> None:
         print(f"\nStopped ({final.stop_reason}): {final.stop_detail}")
     print(f"\nconfidence {final.confidence} | retries {state['retries']} | LLM calls {b.llm_calls}/{b.max_llm_calls} | "
           f"tool calls {b.tool_calls}/{b.max_tool_calls} | tokens {b.tokens:,}/{b.max_tokens:,} | "
-          f"{b.seconds:.0f}/{b.max_seconds:.0f} s")
+          f"{b.seconds:.0f}/{b.max_seconds:.0f} s (+ {b.rate_limit_wait_s:.0f} s waiting for rate limits)")
+    if b.fallback_calls:
+        print(f"{b.fallback_calls} call(s) answered by {settings.llm_model}: {settings.fast_model} was rate limited")
+    if state["trace_id"]:
+        print(f"trace: {langfuse.get_trace_url(trace_id=state['trace_id']) or state['trace_id']}")
 
 
 def main() -> None:

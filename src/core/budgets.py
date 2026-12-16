@@ -20,11 +20,16 @@ class Budget(BaseModel):
     tool_calls: int = 0
     tokens: int = 0
     seconds: float = 0  # spent in LLM and tool calls, not wall clock: waiting for a human (step 7) must not count
+    rate_limit_wait_s: float = 0  # waiting for Groq's rate limits: no limit on it, and not part of `seconds`
+    fallback_calls: int = 0  # LLM calls (included in llm_calls) that the strong model answered for the fast one
 
-    def charge(self, llm_calls: int = 0, tool_calls: int = 0, tokens: int = 0, seconds: float = 0) -> "Budget":
+    def charge(self, llm_calls: int = 0, tool_calls: int = 0, tokens: int = 0, seconds: float = 0,
+               rate_limit_wait_s: float = 0, fallback_calls: int = 0) -> "Budget":
         return self.model_copy(update={
             "llm_calls": self.llm_calls + llm_calls, "tool_calls": self.tool_calls + tool_calls,
-            "tokens": self.tokens + tokens, "seconds": self.seconds + seconds})
+            "tokens": self.tokens + tokens, "seconds": self.seconds + seconds,
+            "rate_limit_wait_s": self.rate_limit_wait_s + rate_limit_wait_s,
+            "fallback_calls": self.fallback_calls + fallback_calls})
 
     def short_of(self, llm_calls: int = 0, tool_calls: int = 0) -> str | None:
         """Which limit stops this much more work, as "tokens 41,200/40,000"; None when there is room for it."""
