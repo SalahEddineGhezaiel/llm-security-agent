@@ -108,7 +108,7 @@ tests/
 
 ## Steps
 
-**Groq quota (plan for it in steps 5 to 10):** the free tier allows about 100 requests a day on gpt-oss-20b, and no other model or higher quota is available (step 4b checks whether gpt-oss-120b has a limit of its own). One question already costs 2 to 8 requests, before the critic and the supervisor add theirs.
+**Groq quota (plan for it in steps 5 to 10):** the free tier allows 100 requests a day, 10 requests a minute and 8K tokens a minute **per model**: gpt-oss-20b and gpt-oss-120b have separate limits (checked in step 4b). No higher quota is available. One question costs 1 to 9 requests, before the critic and the supervisor add theirs. The daily quota refills gradually (one request every 14.4 min). Running questions back to back hits the 8K tokens a minute first: the run then waits.
 
 ### Step 0: Explore and set up
 Read the whole repo. Fill in "Existing code" below (entry points, how retrieval works, where Groq is called, how the index is built, dependencies). Propose and create the folder layout, `.env.example`, config via pydantic-settings, ruff + pytest set up, and `docs/decisions.md`. No features yet.
@@ -126,10 +126,12 @@ FastMCP server over Streamable HTTP with `search_documents`, `query_sql` (with a
 The Research agent as an explicit graph: `route` node (LLM picks: answer directly / documents / SQL / web; structured output) → retrieve via MCP → `grade` node ("Is the information sufficient?") → if not, `reformulate` the query and retry (max 2 retries) → `generate`. Conditional edges for each decision. Local budget. CLI script to try it.
 
 Split (user decision, 2026-12-15): **4a** = graph, State, budget, MCP client, fast tests, CLI. **4b** = link the MCP server's spans to the agent's Langfuse trace, and the manual 5-question check (docs, SQL, mixed, unanswerable, off-topic).
-**TODO for step 4b (user decision, 2026-12-15):** check whether gpt-oss-120b has its own daily limit, separate from gpt-oss-20b's, for example from Groq's rate-limit response headers. Use one request at most. If it does, add a fallback: when gpt-oss-20b returns a 429 rate-limit error, the fast roles (router, grader, reformulate) switch to gpt-oss-120b, and the switch is recorded in the trace and in `budget_used`. Log the decision in `docs/decisions.md`. Seen in 4a: gpt-oss-120b still answered while gpt-oss-20b returned 429, and Groq's message names the model, so a separate limit is likely. gpt-oss-120b also writes the answers, so the fallback spends that quota too.
+**Fallback (built in step 4b):** when gpt-oss-20b is still rate limited after the SDK's retries, the fast roles (router, grader, reformulate) switch to gpt-oss-120b for that call, counted in `budget_used.fallback_calls`. It spends the answers' quota too.
 
 ### Step 5: Reflection (generator / critic)
 Add a `critic` node after generation. It checks that the answer is grounded in the sources, answers every part of the question, and cites its sources. It returns `approved` + `feedback`. Routing: approved, or iterations ≥ 3 → END; otherwise back to the generator with the feedback. Use deterministic checks where possible (e.g. are the cited sources really in the retrieved chunks?) and an LLM judge for the rest.
+
+**TODO (user decision, 2026-12-16):** cap the total rate-limit waiting time of a run (e.g. 120 s). Past the cap, the run stops cleanly with its own clear `stop_reason` (e.g. `rate_limit`). Today nothing limits it: `budget_used.rate_limit_wait_s` only records it, and the critic's extra calls will add waits (one question already waited 59 s in step 4b).
 
 ### Step 6: Multi-agent supervisor
 A Supervisor node + Worker nodes (Research agent from step 4/5, Data agent for SQL questions, Report agent) communicating through a **shared State**. The Supervisor decides the next worker, or END, with a structured routing decision; workers always return to the Supervisor. The Supervisor verifies worker results (empty / failed / refused is not evidence) before using them. Each worker gets only its own tools and the context it needs. Local and global budgets enforced. Document in `docs/decisions.md` why this is a supervisor graph and not agents-as-tools (both are in the course).
@@ -251,8 +253,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 2: DONE
 - Step 3: DONE
 - Step 4a: DONE
-- Step 4b: NEXT
-- Step 5: TODO
+- Step 4b: DONE
+- Step 5: NEXT
 - Step 6: TODO
 - Step 7: TODO
 - Step 8: TODO
@@ -265,11 +267,23 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
 
-**Step 4b, in progress (2026-12-16), on branch `step-4b-trace-fallback`.**
-- Done: trace linking, 429 fallback, `rate_limit_wait_s` / `fallback_calls` in `Budget`, tests, decisions. Fast tests 129 pass, `pytest -m slow` 35 pass. Nothing has run live yet.
-- Left: the live 5-question check (tell the user the request count and wait for their OK first), then the final handoff. Run each question with `GROQ_LOG=debug` and read `x-ratelimit-remaining-requests` for both models. Question 1's headers also decide whether the fallback stays: if the two models share one limit, remove it.
-- Questions: (1) How can indirect prompt injection be mitigated? (2) Which OWASP risks map to the MITRE ATLAS Exfiltration tactic? (3) What is LLM10 Improper Output Handling, and which incidents in the database have it as main risk? (4) What rate limit in requests per minute does OWASP recommend for an LLM API? (5) What is the capital of Australia?
-- Rules agreed with the user: expected 22 requests (18 on gpt-oss-20b, 4 on gpt-oss-120b), worst case 41, hard stop at 45. Start a question only if gpt-oss-20b has enough requests left for its worst case (8, or 5 for question 5). A run with `fallback_calls` > 0 doesn't count: redo it after the quota refills. Code bug: fix and re-run that question once. Bad model choice: record it for step 10.
+**Step 4b (2026-12-16): one trace per run, 429 fallback, live check.**
+- Built: root span + Langfuse `CallbackHandler` in `research.run` (returns `trace_id`), our own tool span in `call_tool`, `traceparent` sent to the MCP server in `open_tools`, `fast_chat_model()` (429 fallback) and `measure_rate_limit_wait()` in `src/core/llm.py`, `rate_limit_wait_s` / `fallback_calls` in `Budget`. Decisions in `docs/decisions.md`.
+- Live check with the real configuration (gpt-oss-20b as router): 5 questions, 30 HTTP requests (22 answered, 8 were per-minute 429s), no fallback used.
+
+  | # | Question | Route | LLM calls | Stop reason | Confidence | Result |
+  |---|---|---|---|---|---|---|
+  | 1 | Indirect prompt injection mitigation | documents | 3 | none | high | Mostly grounded, see below |
+  | 2 | Risks mapped to ATLAS Exfiltration | sql | 3 | none | high | The 7 risks, same as the table |
+  | 3 | LLM10 + its incidents | sql, sql | 6 | none | medium | Definition + the 3 incidents, same as the table |
+  | 4 | Requests per minute OWASP recommends | documents x3 | 9 | no_evidence | low | Refused; the corpus has no such number |
+  | 5 | Capital of Australia | direct | 1 | none | low | Declined |
+
+- The limits are separate: after question 1, gpt-oss-20b had 95 requests left and gpt-oss-120b 99. The per-minute 429s did not lower the daily count.
+- Langfuse read back: each question is one trace, and the server's `TOOL` / `retrieve` spans sit under the agent's tool span.
+- **Not seen live:** the fallback itself. It needs a used-up daily quota; only `tests/test_rate_limits.py` (fake Groq server) covers it.
+- For step 5: question 1's answer cites [2] for "regex", "policy filters" and "reject or sanitize", which are not in that passage. `check_citations` cannot see this (the number is valid), so it is a good case for the LLM judge. Also do the waiting cap (TODO in step 5).
+- For step 10: question 3 was expected to mix documents and SQL, but the router took the definition from the one-line `summary` in `owasp_llm_risks` (correct, but thin). Its confidence is medium only because a two-part question needs a second lookup, which the rule counts as a retry.
 
 **Step 4a (2026-12-15): Research agent graph.**
 - Built: `src/agents/` (graph, State, CLI), `src/core/budgets.py`, `llm.py`, `mcp_client.py`, `docs/research_graph.md` (see "Existing code"). Added langgraph 1.3.3, langchain-groq 1.2.1, langchain-mcp-adapters 0.3.2. Decisions in `docs/decisions.md`.
