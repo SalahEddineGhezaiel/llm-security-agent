@@ -177,3 +177,22 @@ Step 4 was split (user decision): 4a = graph, State, budget, MCP client, fast te
 - `parallel_tool_calls=False`: accepted by both gpt-oss models, one call returned each time.
 - `json_schema` structured output, strict or not: accepted by both, with the intermittent failure above.
 - `run_inline = True` on Langfuse's `CallbackHandler`: **rejected**. The tool span becomes current as intended, but the context leaks: after the graph ends, the caller's current span is still a finished one, even with no error or timeout. Step 4b uses the fallback: `retrieve` opens its own span with `start_as_current_observation(as_type="tool")` and runs the tool with `callbacks=[]`. Checked offline: one trace, nothing leaked. The tool spans then sit under the root span, next to `LangGraph`, not under the `retrieve` node.
+
+## 2026-12-16 · Step 4b: one trace per run, rate limits
+
+### One Langfuse trace per question, across both processes
+- `research.run` opens the root span; Langfuse's `CallbackHandler` adds the graph's nodes and LLM calls. `call_tool` opens its own tool span and runs the tool with `callbacks=[]` (otherwise the call is traced twice). `run` returns the `trace_id`.
+- `open_tools` sends the current span's `traceparent` in the request `_meta`, through langchain-mcp-adapters' `tool_interceptors` hook. The server's spans then sit under our tool span. The hook's own handler cannot send `_meta`, so ours calls the session itself.
+- **Alternatives:** `run_inline` (rejected in step 4a: it leaks context); wrapping the MCP session in a fake one (step 4a's idea: more code, and not an official extension point).
+
+### What Langfuse Cloud receives
+- Questions, prompts with the retrieved passages (public documents), answers, and now the search queries and the SQL the router writes (user decision). API keys are never recorded: a test checks every span of a run.
+- **From step 8 on, user questions are also sent to Langfuse.** Until then the only questions are our own. With the API and UI, whatever a user types goes to a third party (Langfuse Cloud, EU), so step 8 must tell users, or turn tracing off with `LANGFUSE_TRACING_ENABLED=false`.
+
+### Rate limits: wait for the per-minute ones, switch model for the daily one
+- Groq's limits page lists each model on its own row: 100 requests a day, 10 a minute, 8K tokens a minute, 200K tokens a day, for both gpt-oss models. It does not say outright that the limits are separate: the live check reads the remaining requests of both models from the response headers.
+- The groq SDK waits and retries (twice) when Groq says to retry within 60 s. If the call is still rate limited, LangChain's `with_fallbacks` sends it to the strong model, on `RateLimitError` only. A used-up daily quota asks for minutes, so the switch takes about 1.5 s.
+- `budget_used.fallback_calls` counts the switches, and the trace shows the 429 and the model that answered. The strong model has no fallback: if it is limited too, the run fails with Groq's message.
+- **The waiting is not charged to the time budget** (user decision): `seconds` limits the agent's work, not Groq's throttling. It is recorded in `budget_used.rate_limit_wait_s`. It is measured with HTTP hooks (from each 429 to the next request), because the SDK sleeps internally.
+- **Limits:** nothing caps the total waiting (at most 2 waits of 60 s per model and call). The fallback tries the fast model again on every call, so each switch costs 3 rejected requests; Groq does not say whether those count. The old RAG pipeline has no fallback.
+- **Alternatives:** switch on any 429 (spends the answers' quota on limits that clear in seconds); our own retry loop instead of the SDK's (would have to redo its timeout and server-error handling).

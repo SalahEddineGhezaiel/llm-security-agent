@@ -214,11 +214,11 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
   - `grade`: free gate (`passes_gate`), then the fast model only if there is new evidence. It also sets `stop_reason`.
   - `numbered_sources` gives the [n] of the grader's prompt, the answer's prompt and `FinalAnswer.sources`.
 - `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Source` (`ref` = chunk id or SQL), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
-- `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
+- `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`; **`fast_chat_model()`** = the fast model with the 429 fallback; `measure_rate_limit_wait()`), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/conftest.py` turns tracing off for every test.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, fallback). `tests/conftest.py` turns tracing off for every test.
 
 ## Commands
 ```
@@ -264,6 +264,12 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 4b, in progress (2026-12-16), on branch `step-4b-trace-fallback`.**
+- Done: trace linking, 429 fallback, `rate_limit_wait_s` / `fallback_calls` in `Budget`, tests, decisions. Fast tests 129 pass, `pytest -m slow` 35 pass. Nothing has run live yet.
+- Left: the live 5-question check (tell the user the request count and wait for their OK first), then the final handoff. Run each question with `GROQ_LOG=debug` and read `x-ratelimit-remaining-requests` for both models. Question 1's headers also decide whether the fallback stays: if the two models share one limit, remove it.
+- Questions: (1) How can indirect prompt injection be mitigated? (2) Which OWASP risks map to the MITRE ATLAS Exfiltration tactic? (3) What is LLM10 Improper Output Handling, and which incidents in the database have it as main risk? (4) What rate limit in requests per minute does OWASP recommend for an LLM API? (5) What is the capital of Australia?
+- Rules agreed with the user: expected 22 requests (18 on gpt-oss-20b, 4 on gpt-oss-120b), worst case 41, hard stop at 45. Start a question only if gpt-oss-20b has enough requests left for its worst case (8, or 5 for question 5). A run with `fallback_calls` > 0 doesn't count: redo it after the quota refills. Code bug: fix and re-run that question once. Bad model choice: record it for step 10.
 
 **Step 4a (2026-12-15): Research agent graph.**
 - Built: `src/agents/` (graph, State, CLI), `src/core/budgets.py`, `llm.py`, `mcp_client.py`, `docs/research_graph.md` (see "Existing code"). Added langgraph 1.3.3, langchain-groq 1.2.1, langchain-mcp-adapters 0.3.2. Decisions in `docs/decisions.md`.
