@@ -71,6 +71,12 @@ def bad_request():  # what Groq answers when the model writes a malformed tool c
                                 response=httpx.Response(400, request=httpx.Request("POST", "http://groq.test")))
 
 
+def rate_limited():
+    response = httpx.Response(429, request=httpx.Request("POST", "http://groq.test"))
+    return groq.RateLimitError("429", response=response,
+                               body={"error": {"message": "Limit reached in organization `org_123` on tokens"}})
+
+
 class FakeLLM:
     """Answers with the scripted replies in order, and fails the test if the graph asks for more."""
 
@@ -263,6 +269,30 @@ def test_budget_too_short_to_rewrite(found):
                 budget=Budget(max_llm_calls=5))["final"]
     assert (final.answer, final.stop_reason, final.confidence) == ("Use regex [1].", "budget", "low")
     assert final.stop_detail.startswith("LLM calls 4/5, 2 more needed") and "does not state: regex" in final.stop_detail
+
+
+# --- Rate limits that outlast the waits: the run ends with what it has, and asks nothing more ---
+
+def test_rate_limit_while_reformulating_ends_the_run(found):
+    found.returns([chunk()])
+    final = run(FakeLLM(search(), insufficient(), rate_limited()))["final"]
+    assert (final.answer, final.stop_reason) == (research.RATE_LIMITED, "rate_limit")
+    assert final.stop_detail == "Limit reached on tokens"  # without our Groq account id
+
+
+def test_rate_limit_while_rewriting_keeps_the_rejected_draft_and_its_problems(found):
+    found.returns([chunk()])
+    final = run(FakeLLM(search(), SUFFICIENT, rejected("regex")), FakeLLM(message("Use regex [1]."), rate_limited()))["final"]
+    assert (final.answer, final.stop_reason, final.confidence) == ("Use regex [1].", "rate_limit", "low")
+    assert "does not state: regex" in final.stop_detail
+
+
+def test_rate_limit_while_judging_a_rewrite_does_not_repeat_the_old_problems(found):
+    found.returns([chunk()])
+    fast = FakeLLM(search(), SUFFICIENT, rejected("regex"), rate_limited())
+    final = run(fast, FakeLLM(message("Use regex [1]."), message("Treat it as data [1].")))["final"]
+    assert final.answer == "Treat it as data [1]." and final.stop_reason == "rate_limit"
+    assert "not checked" in final.stop_detail and "regex" not in final.stop_detail
 
 
 # --- What the router may do and see ---

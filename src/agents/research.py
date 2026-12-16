@@ -385,7 +385,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         check = check_citations(state["draft"] or no_answer, len(sources))
         cited = [s for s in sources if s.n in check["cited"]]
         reason, detail = state["stop_reason"], state["stop_detail"]
-        if reason not in ("budget", "rate_limit") and check["text"].strip() == REFUSAL:  # the model refused, whatever `grade` had found
+        if reason != "budget" and check["text"].strip() == REFUSAL:  # the model refused, whatever `grade` had found
             reason, detail = "no_evidence", detail or "the sources found do not answer the question"
         if critique and not critique.approved:
             detail += f"\n{critique.feedback}"
