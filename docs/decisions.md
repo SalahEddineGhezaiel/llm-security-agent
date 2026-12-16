@@ -204,3 +204,30 @@ User decisions:
 - **Step 11 (Docker, CI, README) moved after the course presentation**, with its TODOs. **Why:** it is portfolio work.
 - **Steps 8 to 10: scope to be confirmed when the cahier des charges arrives.** Default sizes until then: about 10 red-team attacks (was 15+) and about 15 eval scenarios (was 25+).
 - **New milestone after step 7, "presentable minimum: all core course concepts work".** From there the project can be presented, whatever happens to the later steps.
+
+## 2026-12-17 · Step 5: reflection (critic loop) and the rate-limit wait cap
+
+### The critic: code first, an LLM judge for the rest, then code checks the judge
+- Why it exists: in step 4b, question 1 cited a real source for "regex" and "policy filters", which that source does not mention. `check_citations` cannot see this: the number is valid.
+- Order: (1) code rejects invalid citations, uncited sentences, and numbers or ids (LLM02, 2024) that the cited source does not contain (0 false flags on the 30 cited lines of the 26 saved eval answers). (2) Only if that passes, the judge returns, for each claim, a word-for-word quote and the facts the source does not state. (3) Code checks that the quote really is in the cited source. An invented quote or a skipped claim counts as unsupported. The judge has no "approved" field: code decides.
+- **Alternatives:** an LLM-only judge (can approve without evidence); a word-overlap threshold (measured: the bad claim shares 40% of its words with its source, but the saved answers go from 38% to 100%, so no threshold separates them).
+- **Rejected after the live check:** listing for the judge the words of a claim missing from its source. gpt-oss-20b copied the list into its verdict ("runs", "over", "next") and rejected a correct answer 2 times out of 2. Without the list, and told to judge facts and not wording, it was right 6 times out of 6.
+- The parts the sources don't cover go on one last line starting with "Not covered by the sources:". It has nothing to cite, so code needs a fixed marker to tell it from an uncited claim.
+
+### The judge is the fast model (user decision)
+- gpt-oss-20b, so gpt-oss-120b does not grade its own writing and keeps its quota for answers. Condition: it had to pass `tests/check_critic.py` first (3 recorded cases, 2 runs each). It did, after the prompt fix above.
+- **Limits:** 3 cases show that it catches this error, not a detection rate (step 10 measures that). It is strict: it sometimes flags a whole claim that is only partly unsupported, which costs a rewrite (2 calls).
+
+### After 3 rejected drafts: the last draft, flagged (user decision)
+- Confidence low, `stop_reason="not_approved"`, the rejected claims in `stop_detail`. **Alternatives:** refuse (one wrong verdict loses a good answer); delete the rejected lines (can leave an incomplete text).
+- Confidence *high* now also needs the first draft to be approved; a rewrite gives *medium*. An answer that could not be checked (budget, rate limit) is *low*.
+
+### Budget: 14 LLM calls, 60,000 tokens, still 180 s (user decision)
+- Worst case: 9 calls before + 3 reviews + 2 rewrites = 14 (a test reaches exactly 14).
+- **The 180 s stay.** Without rate-limit waits, the 4b runs took 1.9 to 8.5 s (the slowest: 9 LLM calls and 3 searches). The critic adds at most 5 calls. Step 5's reviews took up to 1.7 s and its rewrite 0.7 s, so the worst case is about 8.5 + 5 x 2 = 19 s, 10 times under the limit. The step 5 runs took 2 to 5 s.
+
+### Waiting for rate limits is capped at 120 s per run
+- The groq SDK sleeps inside its own retry loop. Our HTTP hook sees each 429 first: if the wait Groq asks for would pass what is left of the 120 s, it sets `x-should-retry: false` on the response, which the SDK obeys. The call then fails before sleeping, and the fast roles fall back to gpt-oss-120b.
+- A 429 that survives all this (cap reached, or both daily quotas used) ends the run through `finish` with `stop_reason="rate_limit"`. A draft already written is returned unchecked, confidence low. Before, `run` raised.
+- **Alternatives:** our own retry loop (rejected in step 4b); `asyncio.timeout` around the call (would also cut slow answers).
+- **Limit:** checked against the fake Groq server only. The live runs waited up to 56 s and never reached the cap.
