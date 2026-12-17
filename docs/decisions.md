@@ -231,3 +231,42 @@ User decisions:
 - A 429 that survives all this (cap reached, or both daily quotas used) ends the run through `finish` with `stop_reason="rate_limit"`. A draft already written is returned unchecked, confidence low. Before, `run` raised.
 - **Alternatives:** our own retry loop (rejected in step 4b); `asyncio.timeout` around the call (would also cut slow answers).
 - **Limit:** checked against the fake Groq server only. The live runs waited up to 56 s and never reached the cap.
+
+## 2026-12-17 · Step 6: multi-agent supervisor
+
+### A supervisor graph, not agents-as-tools
+The course shows two ways to make agents work together. **Agents-as-tools:** the supervisor is an LLM with `bind_tools`, each worker is wrapped as a tool, and the supervisor's tool loop decides when to call which. **Supervisor graph:** the supervisor is a node of an explicit `StateGraph`, the workers are nodes, a conditional edge routes between them, and every worker goes back to the supervisor through the shared State.
+- **Why the graph:**
+  1. The routing is a conditional edge (`after_supervisor`) that can be drawn and tested (`docs/supervisor_graph.md`). With agents-as-tools it is hidden inside one LLM loop.
+  2. Code runs between a worker and the next decision. `verify` decides what counts as evidence before the LLM reads it, and code overrules the LLM (budget, run cap, repeats, a report needs evidence). With agents-as-tools that check would sit inside each tool wrapper, and the LLM would still see the raw result.
+  3. Budgets are cut and charged by code at each handoff (`Budget.local` / `Budget.add`), and they live in the State next to everything else.
+  4. Step 7's human approval is a LangGraph `interrupt` with a checkpointer: it pauses the graph between nodes. Pausing inside a tool call that sits inside an LLM loop is the awkward case.
+  5. One node per worker gives one Langfuse span per worker under the run's trace.
+- **Cost:** more code, and one routing LLM call per worker run, plus one to finish. Agents-as-tools can call several workers in one turn.
+- **Alternatives:** agents-as-tools (above); a swarm / handoff design where workers pass control to each other (no single place to enforce budgets and checks); a fixed pipeline research → data → report (no routing decision, and pays for workers a question doesn't need).
+
+### Research and data: one graph, two specialists (user decision)
+- `research.build_graph` takes `name` and `route_prompt`. The research worker gets only `search_documents`. The data worker gets only `query_sql` and `DATA_PROMPT`, written for SQL questions. Each worker has its own instructions, tools and context (its task, not the conversation), and both keep the grade / reformulate loop and the critic.
+- A mixed question now really uses two agents. The standalone Research CLI still has both tools.
+- On a retry, the research router falls back to a search when it writes no tool call. The data agent has no search, so it refuses instead of answering from memory (tested).
+- **Alternatives:** a dedicated SQL graph (write → run → fix → summarize: more code, and it loses the critic); research keeps both tools (the data agent would add nothing).
+
+### The supervisor checks every worker result in code
+- A worker writes its raw result to `result`. The supervisor runs `verify` on it before appending it to `findings`. Only `verified` and `partial` are evidence. `failed` (the worker raised), `refused`, `not_approved`, `incomplete` (budget or rate limit) and `empty` (no cited source) reach the routing prompt as one-line observations, never as answers.
+- Code overrules the routing LLM: no report without evidence, no repeated (worker, task), at most 4 worker runs, and a worker needs room for 2 LLM calls in the global budget.
+- A worker that raises (bad key, Groq down) becomes a `failed` finding, not a crash. Known limit: what it spent before raising is not charged to the global budget (a `shortcut:` comment in `supervisor.py`).
+
+### Budgets: local inside global (user decision on the numbers)
+- Global: 30 LLM calls, 12 tool calls, 100,000 tokens, 300 s of work, 240 s of rate-limit waiting. Supervisor: at most 4 worker runs. Research and data: `Budget()` defaults (14 calls). Report: 2 calls, no tools.
+- A worker's local budget is its own limits cut to what is left globally, so it stops from inside (its own `stop_reason="budget"`) before the global budget could be passed. Its usage is then charged to the global one.
+- When the global budget runs out, the supervisor goes to `finish` without another LLM call. The answer is built from the verified findings so far, with confidence low, `stop_reason="budget"`, and the limit named in `stop_detail`.
+- 240 s of waiting, not 120 s: several workers share gpt-oss-20b's 8K tokens a minute.
+
+### The final answer joins the verified answers; no synthesis call (user decision)
+- `finish` joins the verified answers and renumbers their citations into one source list. A source two workers cited gets one number. Each part keeps its worker critic's approval, and joining costs nothing.
+- **Alternative:** a strong-model synthesis call. It reads better, but it needs another critic pass (2+ calls) to stay checked.
+- **Limit:** a partial answer's "Not covered by the sources:" line stays, even when another worker covered that part.
+
+### The Report agent drafts, and holds no tools
+- One strong-model call writes Markdown from the verified answers, keeping their citations. The critic's `code_checks` run on it (headings excluded), with one rewrite if they fail. There is no LLM judge: every finding was already approved.
+- It is opened with no MCP tools, so it cannot call `save_report` (tested). Step 7 adds the `interrupt` and the save.
