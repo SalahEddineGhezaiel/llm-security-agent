@@ -120,6 +120,8 @@ class RouteDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     next: Literal["research", "data", "report", "finish"]
+    whole: bool = Field(description="true when this worker alone can answer the user's entire question: it then gets "
+                                    "the question in the user's own words, and task is ignored")
     task: str = Field(description="For a worker: what it must find, as one standalone question. Empty for finish.")
     reply: str = Field(description="Only to finish when no worker was needed (a greeting or a request that is not about "
                                    "LLM or AI security): one or two sentences to the user. Otherwise empty.")

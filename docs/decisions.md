@@ -270,3 +270,8 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 ### The Report agent drafts, and holds no tools
 - One strong-model call writes Markdown from the verified answers, keeping their citations. The critic's `code_checks` run on it (headings excluded), with one rewrite if they fail. There is no LLM judge: every finding was already approved.
 - It is opened with no MCP tools, so it cannot call `save_report` (tested). Step 7 adds the `interrupt` and the save.
+
+### The supervisor says whether a worker can take the whole question; code passes the user's words
+- Seen live (question 1, 3 runs): asked to write each worker's task, gpt-oss-20b turned "How can indirect prompt injection be mitigated?" into "definitions, attack vectors and mitigation strategies ... according to [the three documents]". It copied the worker list from its prompt. The research critic never approved an answer to that wider task (14 calls, `not_approved`). Telling it in the prompt not to add parts changed nothing.
+- Fix: `RouteDecision.whole` (bool). When it is true, code gives the worker `state["question"]` verbatim. The model writes a task only when it splits a question. The worker descriptions in the prompt no longer list document names or topics. Checked on 3 questions with the routing call alone (1 request each): the routes and tasks were as expected.
+- **Alternative:** keep rewriting with a stricter prompt (did not work, see above).

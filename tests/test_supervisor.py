@@ -35,11 +35,11 @@ class Fake(FakeLLM):
         return {"raw": message(), "parsed": reply, "parsing_error": None} if isinstance(reply, RouteDecision) else reply
 
 
-def to(worker, task="the task"):
-    return RouteDecision(next=worker, task=task, reply="")
+def to(worker, task="the task", whole=False):
+    return RouteDecision(next=worker, whole=whole, task=task, reply="")
 
 
-DONE = RouteDecision(next="finish", task="", reply="")
+DONE = RouteDecision(next="finish", whole=False, task="", reply="")
 
 
 def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None):
@@ -93,10 +93,18 @@ def test_mixed_question_uses_both_workers_and_renumbers(found, db):
 
 
 def test_off_topic_is_answered_by_the_supervisor_alone():
-    reply = RouteDecision(next="finish", task="", reply="I only cover LLM security.")
+    reply = RouteDecision(next="finish", whole=False, task="", reply="I only cover LLM security.")
     final = run(Fake(reply))["final"]
     assert (final.answer, final.agents_used, final.confidence, final.stop_reason) == (
         "I only cover LLM security.", ["supervisor"], "low", None)
+
+
+def test_a_worker_that_can_answer_everything_gets_the_users_own_words(found):
+    found.returns([chunk()])
+    docs = docs_worker()
+    run(Fake(to("research", "Definitions, attacks and mitigations of X per three documents", whole=True), DONE), docs,
+        question="How can X be mitigated?")
+    assert "Request: How can X be mitigated?" in docs[0].prompts[0]
 
 
 # --- Checking worker results ---
