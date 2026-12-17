@@ -93,3 +93,59 @@ def initial_state(question: str, budget: Budget | None = None) -> ResearchState:
         question=question, query=question, route=None, pending=[], attempts=[], chunks=[], sql_results=[], grade=None,
         retries=0, draft=None, drafts=0, critique=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None,
         trace_id=None)
+
+
+# --- The supervisor's shared State (supervisor.py) ---
+
+Worker = Literal["research", "data", "report"]
+
+# What the supervisor's `verify` makes of a worker's result. Only the first two are evidence.
+FindingStatus = Literal["verified", "partial", "refused", "not_approved", "incomplete", "empty", "failed"]
+EVIDENCE = ("verified", "partial")
+
+
+class Finding(BaseModel):
+    """One worker run. The worker fills in what it got; the supervisor sets `status` before anything uses it."""
+    worker: Worker
+    task: str
+    result: FinalAnswer | None = None  # None: the worker raised, see `error`
+    sources: list[tuple[Source, str]] = []  # the cited sources with their text, for the report's code checks
+    error: str = ""
+    status: FindingStatus | None = None
+    detail: str = ""  # why it is not evidence, or what a partial answer is missing
+
+
+class RouteDecision(BaseModel):
+    """The supervisor's structured output. Every field is required: Groq's strict JSON mode needs that."""
+    model_config = ConfigDict(extra="forbid")
+
+    next: Literal["research", "data", "report", "finish"]
+    task: str = Field(description="For a worker: what it must find, as one standalone question. Empty for finish.")
+    reply: str = Field(description="Only to finish when no worker was needed (a greeting or a request that is not about "
+                                   "LLM or AI security): one or two sentences to the user. Otherwise empty.")
+
+
+class ReportDraft(BaseModel):
+    title: str
+    content: str  # Markdown
+    sources: list[Source]  # the sources it cites, numbered as in content
+    feedback: str = ""  # what the code checks still found wrong; "" = passed
+
+
+class SupervisorState(TypedDict):
+    question: str  # the user's words, never changed
+    decision: RouteDecision | None  # written by `supervisor`, read by `after_supervisor` and the worker it names
+    result: Finding | None  # a worker's raw result, not checked yet: only `supervisor` reads it
+    findings: Annotated[list[Finding], operator.add]  # checked results; `supervisor` appends after `verify`
+    report: ReportDraft | None  # written by `report`; saving it waits for human approval (step 7)
+    worker_runs: int  # the supervisor's own local budget
+    budget: Budget  # the global budget: every node charges it
+    stop_reason: StopReason | None
+    stop_detail: str
+    final: FinalAnswer | None
+    trace_id: str | None
+
+
+def initial_supervisor_state(question: str, budget: Budget) -> SupervisorState:
+    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0,
+                           budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=None)

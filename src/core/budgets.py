@@ -32,6 +32,22 @@ class Budget(BaseModel):
             "rate_limit_wait_s": self.rate_limit_wait_s + rate_limit_wait_s,
             "fallback_calls": self.fallback_calls + fallback_calls})
 
+    def local(self, **limits) -> "Budget":
+        """A worker's budget: fresh counters, each limit the worker's own (or the default) cut to what is left here.
+        So a worker that stays inside its local budget can never push this (global) one past its limits."""
+        own = Budget(**limits)
+        return Budget(
+            max_llm_calls=max(2, min(own.max_llm_calls, self.max_llm_calls - self.llm_calls)),  # callers check room first
+            max_tool_calls=max(0, min(own.max_tool_calls, self.max_tool_calls - self.tool_calls)),
+            max_tokens=max(0, min(own.max_tokens, self.max_tokens - self.tokens)),
+            max_seconds=max(0, min(own.max_seconds, self.max_seconds - self.seconds)),
+            max_rate_limit_wait_s=max(0, min(own.max_rate_limit_wait_s, self.max_rate_limit_wait_s - self.rate_limit_wait_s)))
+
+    def add(self, used: "Budget") -> "Budget":
+        """Charge what a worker's local budget recorded."""
+        return self.charge(llm_calls=used.llm_calls, tool_calls=used.tool_calls, tokens=used.tokens, seconds=used.seconds,
+                           rate_limit_wait_s=used.rate_limit_wait_s, fallback_calls=used.fallback_calls)
+
     def short_of(self, llm_calls: int = 0, tool_calls: int = 0) -> str | None:
         """Which limit stops this much more work, as "tokens 41,200/40,000"; None when there is room for it."""
         if self.tokens >= self.max_tokens:

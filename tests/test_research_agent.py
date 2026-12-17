@@ -2,7 +2,6 @@
 conversion) with a fake search and a seeded database, and scripted models instead of Groq."""
 import asyncio
 import time
-from functools import partial
 from types import SimpleNamespace
 
 import groq
@@ -16,8 +15,7 @@ from src.agents.critic import ClaimCheck, Review
 from src.agents.state import Attempt, Grade, initial_state
 from src.core.budgets import Budget
 from src.core.mcp_client import open_tools
-from src.data.query import QueryResult, run_query
-from src.data.seed import build
+from src.data.query import QueryResult
 from src.mcp_server import server
 from src.rag import Chunk
 from src.rag.generate import REFUSAL
@@ -115,30 +113,6 @@ def run(fast, strong=None, question="How to stop injection?", budget=None):
     assert used.tokens == used.llm_calls * TOKENS and used.llm_calls <= asked  # each answered call is charged once
     assert not fast.replies and not (strong and strong.replies), "the graph made fewer LLM calls than scripted"
     return state
-
-
-@pytest.fixture
-def found(monkeypatch):
-    """Scripts what each search returns; the fixture is the list of queries searched."""
-    queries, results = [], []
-
-    def fake(query, k=4):
-        queries.append(query)
-        return results.pop(0)
-    monkeypatch.setattr(server, "search", fake)
-    return SimpleNamespace(queries=queries, returns=lambda *rounds: results.extend(rounds))
-
-
-@pytest.fixture(scope="module")
-def seeded(tmp_path_factory):
-    path = tmp_path_factory.mktemp("db") / "security.db"
-    build(path)
-    return path
-
-
-@pytest.fixture
-def db(seeded, monkeypatch):
-    monkeypatch.setattr(server, "run_query", partial(run_query, db_path=seeded))
 
 
 # --- Paths through the graph ---

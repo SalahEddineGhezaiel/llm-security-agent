@@ -264,9 +264,11 @@ def after_critic(state: ResearchState) -> Literal["generate", "finish"]:
 
 # --- The graph ---
 
-def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatModel) -> CompiledStateGraph:
+def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatModel, name: str = "research",
+                route_prompt: str = ROUTE_PROMPT) -> CompiledStateGraph:
     """fast: routes, grades, reformulates and judges the answer. strong: writes it, so it does not judge its own work.
-    Passed in so the tests can use fakes."""
+    Passed in so the tests can use fakes. name and route_prompt: the supervisor (supervisor.py) builds two workers from
+    this graph, each with its own instructions and tools: research (documents) and data (SQL)."""
     by_name = {t.name: t for t in tools}
 
     async def ask_for(schema: type[BaseModel], budget: Budget, system: str, user: str):
@@ -281,13 +283,15 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         if state["attempts"]:
             user += f"\n\nEarlier tool calls that did not find it (do not repeat them):\n{earlier_attempts(state)}"
         llm = fast.bind_tools(tools, parallel_tool_calls=False)
-        msg, budget = await ask(llm, fast.model_name, state["budget"], ROUTE_PROMPT, user)
+        msg, budget = await ask(llm, fast.model_name, state["budget"], route_prompt, user)
         calls, text = msg.tool_calls, str(msg.text).strip()
         if state["retries"]:
             # On a retry the model still picks the tool and writes the SQL, but two things are not left to it (both
             # seen live). It may give up and reply in words: search anyway, never answer from memory after a failed
             # search (tool_choice="any" is no help, Groq then fails with a 400). And it goes back to the words of its
             # first search: a document search runs the reformulated question itself.
+            if not calls and "search_documents" not in by_name:  # the data agent: no search to fall back on
+                return {"route": None, "pending": [], "budget": budget}  # -> finish, which refuses
             calls = calls or [ToolCall(name="search_documents", args={}, id="retry", type="tool_call")]
             for call in calls:
                 if call["name"] == "search_documents":
@@ -396,7 +400,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         else:
             confidence = "medium" if state["retries"] or state["drafts"] > 1 else "high"
         return {"final": FinalAnswer(
-            answer=check["text"], sources=cited, agents_used=["research"],
+            answer=check["text"], sources=cited, agents_used=[name],
             tools_used=list(dict.fromkeys(a.tool for a in state["attempts"] if a.ran)),
             confidence=confidence, budget_used=state["budget"], stop_reason=reason, stop_detail=detail)}
 
