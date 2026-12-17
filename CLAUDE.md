@@ -136,6 +136,8 @@ Add a `critic` node after generation. It checks that the answer is grounded in t
 ### Step 6: Multi-agent supervisor
 A Supervisor node + Worker nodes (Research agent from step 4/5, Data agent for SQL questions, Report agent) communicating through a **shared State**. The Supervisor decides the next worker, or END, with a structured routing decision; workers always return to the Supervisor. The Supervisor verifies worker results (empty / failed / refused is not evidence) before using them. Each worker gets only its own tools and the context it needs. Local and global budgets enforced. Document in `docs/decisions.md` why this is a supervisor graph and not agents-as-tools (both are in the course).
 
+Split (2026-12-17, quota and context): **6a** = graph, workers, budgets, verification, Report agent (drafts only), tests, decisions. **6b** = the live check (5 questions + a global-budget stop) and what it finds.
+
 ### Step 7: Human-in-the-Loop
 Report agent proposes a report → `interrupt` shows the proposal → human approves, rejects or edits → resume. Uses a checkpointer (SQLite saver) and a `thread_id`. Test both the approve and reject paths.
 
@@ -223,6 +225,13 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
 - In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.REPORTS_DIR` with monkeypatch.
 
+**Supervisor (`src/agents/supervisor.py`, `report.py`, step 6a; diagram: `docs/supervisor_graph.md`)**
+- `supervisor` → (`research` | `data` | `report` | `finish`) via `after_supervisor`; every worker goes back to `supervisor`. **`run(question, budget=None, server=None) -> SupervisorState`** (result in `["final"]`, a `FinalAnswer`); `build_graph(workers, fast, strong)`, `build_workers(docs, sql, fast, strong)`.
+- Workers: `research` = `research.build_graph` with only `search_documents`; `data` = the same graph with only `query_sql` and `DATA_PROMPT`; `report` = `report.write_report` (strong model, no tools, `code_checks` + one rewrite; never saves). Each worker graph runs as a subgraph invoked inside its node.
+- A worker writes `result`; `supervisor` runs **`verify`** (code) and appends it to `findings` with a status. Only `verified` / `partial` (`EVIDENCE`) are used. Code overrules the routing LLM: no report without evidence, no repeated (worker, task), `MAX_WORKER_RUNS` = 4, room for 2 calls. `RouteDecision.whole` = true → the worker gets the user's question verbatim.
+- Budgets: `GLOBAL_BUDGET` in the State; `Budget.local(...)` cuts a worker's limits to what is left, `Budget.add(...)` charges its usage back. `finish` joins the verified answers, renumbering citations with `report.merge`.
+- State: `SupervisorState`, `Finding`, `RouteDecision`, `ReportDraft`, `initial_supervisor_state` in `state.py`.
+
 **Agents (`src/agents/`, steps 4a to 5; diagram: `docs/research_graph.md`)**
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
   - The tool the router calls is the route. On a retry, a document search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled.
@@ -236,7 +245,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/conftest.py` turns tracing off for every test.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/test_supervisor.py`: every supervisor path with real worker graphs on the in-memory server and one scripted fake per role. `tests/conftest.py` turns tracing off for every test and holds the shared `found` / `seeded` / `db` fixtures.
 
 ## Commands
 ```
@@ -253,6 +262,9 @@ uv run python -m src.mcp_server.server   # MCP server on http://127.0.0.1:8001/m
 uv run python -m src.mcp_server.check    # with the server running: list tools, search, SQL over HTTP
 uv run python -m src.agents.research "question"  # Research agent (needs the MCP server running and GROQ_API_KEY)
 uv run python -m src.agents.research --draw  # regenerate docs/research_graph.md after changing the graph (a test checks it)
+uv run python -m src.agents.supervisor "question"  # the multi-agent supervisor (needs the MCP server running and GROQ_API_KEY)
+uv run python -m src.agents.supervisor --max-llm-calls 6 "question"  # same with a lower global LLM-call limit, to see the budget stop
+uv run python -m src.agents.supervisor --draw  # regenerate docs/supervisor_graph.md (a test checks it)
 uv run python -m tests.check_critic       # the real judge on 3 recorded answers: 6 Groq requests, run after changing its prompt or model
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
@@ -272,7 +284,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 4a: DONE
 - Step 4b: DONE
 - Step 5: DONE
-- Step 6: NEXT
+- Step 6a: DONE
+- Step 6b: NEXT
 - Step 7: TODO
 - **Milestone: presentable minimum** (all core course concepts work): reached when step 7 is DONE
 - Step 8: TODO (scope to be confirmed)
@@ -284,6 +297,14 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 6a (2026-12-17): supervisor graph, workers, budgets, verification.**
+- Built: `src/agents/supervisor.py`, `src/agents/report.py`, the supervisor State in `state.py`, `Budget.local` / `Budget.add`, `name` + `route_prompt` in `research.build_graph` (see "Existing code"). LangGraph's subgraph API checked in the docs: with a different State, invoke the compiled subgraph inside a node; config and callbacks pass down through langchain-core's ContextVar; a subgraph compiled with `checkpointer=None` (the default) inherits the parent's checkpointer, and its `interrupt` reaches the top (step 7). User decisions (data = Research graph + SQL prompt, research worker docs-only, answers joined not synthesized, global budget numbers, fast model routes) in `docs/decisions.md`, with the supervisor-vs-agents-as-tools entry.
+- Tests: default `pytest` 183 pass. Mutation-checked: 15 one-line breaks, all caught (one only after a test was strengthened). `pytest -m slow` not run yet: run it in 6b.
+- **Live so far (about 58 requests used on 2026-12-17):** question 1 ("How can indirect prompt injection be mitigated?") ran 4 times. Runs 1-3: the supervisor widened the task (fixed with `RouteDecision.whole`, see decisions). Run 4: the right task, but the research critic rejected all 3 drafts ("nothing in the cited source was found to support it" on 2 claims, trace 6c2989173b6c16977d3182d3446dfa4a), so the supervisor correctly refused (`not_approved` is not evidence). In step 5 the same question was approved on draft 2. Probably the critic's quote check (step 5 noted the judge is strict): look at the judge's raw quotes in that trace before deciding anything, and ask the user before changing the critic.
+- Routing call alone (`whole` fix, 1 request each): docs question → research whole; ATLAS question → data; LLM10 + incidents → data with the whole question.
+- **For 6b:** run the live check with tracing on, one question at a time, checking the quota: (1) indirect prompt injection mitigation, (2) risks mapped to ATLAS Exfiltration, (3) LLM10 + its incidents, (4) "Write a short security report on prompt injection with real incidents" (report drafted, nothing in `reports/`), (5) capital of Australia, (6) question 3 with `--max-llm-calls 6`. Estimate 45-55 requests (about 35 on gpt-oss-20b), so start on a fresh daily quota. Then `pytest -m slow`, update this handoff, ask for approval.
+- Known: a worker that raises loses its usage from the global budget (`shortcut:` comment). A partial answer's "Not covered" line stays when joined with another worker's answer that covers it.
 
 **Step 5 (2026-12-17): reflection (critic loop) and wait cap.**
 - Built: `src/agents/critic.py`, the `critic` node and its loop in `research.py`, `Critique` / `drafts` in the State, the 120 s wait cap in `src/core/llm.py`, `tests/check_critic.py`. Budget: 14 LLM calls, 60K tokens, 180 s kept (checked against the 4b run times). Decisions in `docs/decisions.md`.
