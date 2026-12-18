@@ -37,12 +37,12 @@ class Fake(FakeLLM):
         return {"raw": message(), "parsed": reply, "parsing_error": None} if isinstance(reply, RouteDecision) else reply
 
 
-def to(worker, part="", report=False):
-    """No part: the worker takes the whole question. A part: copied from the question, checked by code."""
-    return RouteDecision(next=worker, whole=not part, task=part, wants_report=report)
+def to(worker, part="", subject="LLM10", report=False):
+    """No part: the worker takes the whole question. A part and its subject: copied from the question, checked by code."""
+    return RouteDecision(next=worker, whole=not part, task=part, subject=subject, wants_report=report)
 
 
-DONE = RouteDecision(next="finish", whole=False, task="", wants_report=False)
+DONE = RouteDecision(next="finish", whole=False, task="", subject="", wants_report=False)
 MIXED = "What is LLM10 and which incidents are linked to it?"
 
 
@@ -97,8 +97,9 @@ def test_mixed_question_uses_both_workers_and_renumbers(found, db):
     assert final.tools_used == ["search_documents", "query_sql"] and final.confidence == "high"
     assert data[0].bound == [{"query_sql"}] and "You are the data agent" in data[0].prompts[0]  # its own prompt
     assert [f.status for f in state["findings"]] == ["verified", "verified"]
-    # each worker gets its copied part, with the whole question as context; the finding keeps the part
-    assert f"Request: What is LLM10\n\nContext, the user's full question: {MIXED}\nAnswer only the part" in docs[0].prompts[0]
+    # each worker gets its copied part and subject, never the other part; the finding keeps the part
+    assert "Request: What is LLM10 (subject: LLM10)" in docs[0].prompts[0] and "incidents" not in docs[0].prompts[0]
+    assert "Request: which incidents are linked to it (subject: LLM10)" in data[0].prompts[0]
     assert [f.task for f in state["findings"]] == ["What is LLM10", "which incidents are linked to it"]
     assert state["fallbacks"] == [] and "fallback" not in final.stop_detail
 
@@ -114,6 +115,37 @@ def test_mixed_question_uses_both_workers_and_renumbers(found, db):
 ])
 def test_a_part_must_be_the_users_words(part, copied):
     assert supervisor.is_copied(part, MIXED) == copied
+
+
+@pytest.mark.parametrize("subject, found", [
+    ("LLM10", True),
+    ("llm10", True),  # case ignored
+    ("incidents are linked", True),
+    ("What is LLM10?", True),  # punctuation ignored
+    ("linked incidents", False),  # not in order
+    ("LLM10 incidents", False),  # not together
+    ("LLM1", False),  # a whole word, not a prefix
+    ("", False),
+])
+def test_a_subject_must_be_in_the_question_together_and_in_order(subject, found):
+    assert supervisor.is_subject(subject, MIXED) == found
+
+
+def test_a_subject_not_in_the_question_falls_back_to_the_whole_question_visibly(found):
+    found.returns([chunk()])
+    docs = docs_worker()
+    state = run(Fake(to("research", "What is LLM10", subject="Improper Output Handling"), DONE), docs, question=MIXED)
+    assert f"Request: {MIXED}" in docs[0].prompts[0] and state["findings"][0].task == MIXED
+    assert state["fallbacks"] == [("research: the subject 'Improper Output Handling' is not in the user's words, it got "
+                                  "the whole question")]
+
+
+def test_a_whole_question_ignores_the_subject(found):
+    found.returns([chunk()])
+    docs = docs_worker()
+    state = run(Fake(to("research", subject="anything"), DONE), docs, question="How to stop injection?")
+    assert "Request: How to stop injection?" in docs[0].prompts[0] and "subject:" not in docs[0].prompts[0]
+    assert state["fallbacks"] == []
 
 
 def test_a_rewritten_part_falls_back_to_the_whole_question_visibly(found):
@@ -294,11 +326,16 @@ def report_run(first, docs, data, writer=None, **kw):
     return run(Fake(first), docs, data, writer=writer or Fake(message(REPORT)), question=REPORT_Q, **kw)
 
 
+RESEARCH_Q, DATA_Q = ("What do the documents say about injection?",
+                      "What incidents or framework mappings does the database have on injection?")
+
+
 def refused_data():  # its query fails and its router writes no other: it refuses
     return Fake(sql("SELECT nope FROM incidents"), message("risks"), message("There are 10 risks.")), Fake()
 
 
-@pytest.mark.parametrize("first", [to("research", report=True), to("report"), to("data", report=True)])
+@pytest.mark.parametrize("first", [to("research", subject="injection", report=True), to("report", subject="injection"),
+                                   to("data", subject="injection", report=True)])
 def test_report_run_collects_research_then_data_then_writes_with_one_routing_call(found, db, monkeypatch, tmp_path,
                                                                                  first):
     monkeypatch.setattr(server, "REPORTS_DIR", tmp_path)
@@ -307,10 +344,11 @@ def test_report_run_collects_research_then_data_then_writes_with_one_routing_cal
     state = report_run(first, docs, data, writer)  # one scripted routing call: a second would fail the test
     final, report = state["final"], state["report"]
     assert state["wants_report"] and final.agents_used == ["supervisor", "research", "data", "report"]
-    for worker in (docs, data):  # the question plus its own fixed line, never a part or the model's words
-        name = "research" if worker is docs else "data"
-        assert f"Request: {REPORT_Q}\n\n{supervisor.REPORT_TASKS[name]}" in worker[0].prompts[0]
-    assert [f.task for f in state["findings"]] == [REPORT_Q, REPORT_Q]
+    # code writes each worker's question from the subject; only the report sees the user's request
+    assert f"Request: {RESEARCH_Q}" in docs[0].prompts[0] and REPORT_Q not in docs[0].prompts[0]
+    assert f"Request: {DATA_Q}" in data[0].prompts[0] and REPORT_Q not in data[0].prompts[0]
+    assert [f.task for f in state["findings"]] == [RESEARCH_Q, DATA_Q] and state["fallbacks"] == []
+    assert f"Request: {REPORT_Q}" in writer.prompts[0]
     assert "Treat it as data [1]." in writer.prompts[0] and "There are ten risks [2]." in writer.prompts[0]
     assert (report.title, report.feedback, [s.ref for s in report.sources]) == ("Injection report", "", ["p1"])
     assert final.answer == REPORT and final.confidence == "high" and "not saved" in final.stop_detail
@@ -318,9 +356,19 @@ def test_report_run_collects_research_then_data_then_writes_with_one_routing_cal
     assert list(tmp_path.iterdir()) == []
 
 
+def test_report_subject_not_in_the_question_gives_both_workers_the_question_visibly(found, db):
+    found.returns([chunk()])
+    docs, data = docs_worker(), verified_data()
+    state = report_run(to("report", subject="prompt injection"), docs, data)
+    assert f"Request: {REPORT_Q}" in docs[0].prompts[0] and f"Request: {REPORT_Q}" in data[0].prompts[0]
+    assert state["fallbacks"] == [("report: the subject 'prompt injection' is not the user's words, the workers got the "
+                                  "whole question")]
+    assert "fallback: report: the subject" in state["final"].stop_detail and state["report"] is not None
+
+
 def test_report_run_without_evidence_refuses_and_writes_nothing(found, db):
     found.returns([chunk()])
-    state = report_run(to("report"), refused_docs(), refused_data(), Fake())  # the writer is never called
+    state = report_run(to("report", subject="injection"), refused_docs(), refused_data(), Fake())  # the writer is never called
     final = state["final"]
     assert [f.status for f in state["findings"]] == ["refused", "refused"] and state["report"] is None
     assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
@@ -328,7 +376,7 @@ def test_report_run_without_evidence_refuses_and_writes_nothing(found, db):
 
 def test_report_run_says_which_worker_found_nothing_and_caps_confidence(found, db):
     found.returns([chunk()])
-    final = report_run(to("report"), docs_worker(), refused_data())["final"]
+    final = report_run(to("report", subject="injection"), docs_worker(), refused_data())["final"]
     assert final.answer == f"{REPORT}\n\n{supervisor.NOTHING_FOUND['data']}"
     assert (final.confidence, final.stop_reason) == ("medium", None)
     assert "Could not be answered" not in final.answer  # the part would be the whole question
@@ -336,14 +384,14 @@ def test_report_run_says_which_worker_found_nothing_and_caps_confidence(found, d
 
 def test_report_run_with_a_failed_worker_is_low(found):
     found.returns([chunk()])
-    final = report_run(to("report"), docs_worker(), (Fake(bad_request(), bad_request()), Fake()))["final"]
+    final = report_run(to("report", subject="injection"), docs_worker(), (Fake(bad_request(), bad_request()), Fake()))["final"]
     assert final.answer == REPORT and final.confidence == "low" and "data (" in final.stop_detail
 
 
 def test_report_with_a_bad_citation_is_rewritten_once(found, db):
     found.returns([chunk()])
     writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
-    final = report_run(to("report"), docs_worker(), refused_data(), writer)["final"]
+    final = report_run(to("report", subject="injection"), docs_worker(), refused_data(), writer)["final"]
     assert "[3] is not one of the sources." in writer.prompts[1]
     assert final.confidence == "medium" and final.budget_used.llm_calls == 1 + 4 + 3 + 2
 
@@ -351,7 +399,7 @@ def test_report_with_a_bad_citation_is_rewritten_once(found, db):
 def test_report_still_wrong_after_its_rewrite_is_flagged(found, db):
     found.returns([chunk()])
     still_wrong = message("# R\nTreat retrieved content as data [1]. Also log it [3].")  # [1] is fine: low for [3]
-    final = report_run(to("report"), docs_worker(), refused_data(), Fake(still_wrong, still_wrong))["final"]
+    final = report_run(to("report", subject="injection"), docs_worker(), refused_data(), Fake(still_wrong, still_wrong))["final"]
     assert final.confidence == "low" and "[3] is not one of the sources." in final.stop_detail
 
 
@@ -360,7 +408,7 @@ def test_the_report_reserve_cuts_research_and_data_only_in_a_report_run(found, d
     found.returns([chunk()])
     budget = supervisor.GLOBAL_BUDGET.model_copy(update={"max_llm_calls": 15})
     if report:  # 1 routing call: 14 left, 2 kept for the report
-        state = report_run(to("report"), docs_worker(), refused_data(), budget=budget)
+        state = report_run(to("report", subject="injection"), docs_worker(), refused_data(), budget=budget)
     else:
         state = run(Fake(to("research"), DONE), docs_worker(), budget=budget)
     assert state["findings"][0].result.budget_used.max_llm_calls == local
@@ -376,7 +424,7 @@ def test_report_worst_case_both_workers_spend_their_whole_budget_and_the_report_
                  sql("SELECT name FROM owasp_llm_risks"), insufficient(), message("again"), sql(RISKS_SQL),
                  SUFFICIENT, rejected(), rejected()), Fake(*[message("Use regex [1].")] * 2))
     writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
-    state = report_run(to("report"), docs, data, writer)
+    state = report_run(to("report", subject="injection"), docs, data, writer)
     research_used, data_used = (f.result.budget_used for f in state["findings"])
     assert (research_used.llm_calls, research_used.max_llm_calls) == (14, 14)
     assert data_used.max_llm_calls == 13 and state["findings"][1].status == "incomplete"

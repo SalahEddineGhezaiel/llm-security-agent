@@ -124,6 +124,8 @@ class RouteDecision(BaseModel):
                                     "the question in the user's own words, and task is ignored")
     task: str = Field(description="When whole is false: the words of the user's question this worker answers, copied. "
                                   "Empty otherwise.")
+    subject: str = Field(description="The topic of this worker's part (or of the report), copied from the user's "
+                                     "question, for example LLM05 or data poisoning")
     wants_report: bool = Field(description="true only if the user asks for a report to be written; false for a "
                                            "question, even one about reports or incidents")
 
@@ -143,6 +145,7 @@ class SupervisorState(TypedDict):
     report: ReportDraft | None  # written by `report`; saving it waits for human approval (step 7)
     worker_runs: int  # the supervisor's own local budget
     wants_report: bool  # set once by the routing model, never reset: code then fixes the order (research, data, report)
+    report_subject: str  # a report run's checked subject; "" = it failed its check, the workers get the user's question
     fallbacks: Annotated[list[str], operator.add]  # copied parts code rejected: that worker got the whole question
     budget: Budget  # the global budget: every node charges it
     stop_reason: StopReason | None
@@ -152,6 +155,6 @@ class SupervisorState(TypedDict):
 
 
 def initial_supervisor_state(question: str, budget: Budget) -> SupervisorState:
-    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0, wants_report=False,
+    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0, wants_report=False, report_subject="",
                            fallbacks=[],
                            budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=None)
