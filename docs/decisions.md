@@ -275,3 +275,25 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 - Seen live (question 1, 3 runs): asked to write each worker's task, gpt-oss-20b turned "How can indirect prompt injection be mitigated?" into "definitions, attack vectors and mitigation strategies ... according to [the three documents]". It copied the worker list from its prompt. The research critic never approved an answer to that wider task (14 calls, `not_approved`). Telling it in the prompt not to add parts changed nothing.
 - Fix: `RouteDecision.whole` (bool). When it is true, code gives the worker `state["question"]` verbatim. The model writes a task only when it splits a question. The worker descriptions in the prompt no longer list document names or topics. Checked on 3 questions with the routing call alone (1 request each): the routes and tasks were as expected.
 - **Alternative:** keep rewriting with a stricter prompt (did not work, see above).
+
+## Step 6b (2026-12-18)
+
+### The critic accepts a near-exact quote, and names the right source when the citation is wrong (user decision)
+- **Seen live (6a, trace 6c2989…):** the research critic rejected all 3 drafts of "How can indirect prompt injection be mitigated?". The judge had approved every claim. Code rejected them because the judge's quote was not found word for word in the cited source, for two reasons:
+  1. **A copy slip** (the claim was supported): the source says "Treat **it** as one layer…", the judge wrote "Treat **the guardrail LLM** as one layer…". In draft 1 the judge also typed "Indirection" for "Indirect".
+  2. **A real miscitation:** a claim taken almost word for word from [2] cited [1][4]. The judge quoted [2], so the check failed, which is right. But the feedback ("nothing in the cited source was found to support it") never told the writer which source to cite, and the writer kept [1][4] in all 3 drafts.
+- **Fix 1, `is_quote`:** an exact quote still passes. Otherwise a quote passes when `QUOTE_MATCH` = 0.8 of its words sit in runs of at least `QUOTE_RUN` = 4 words of the cited source (`difflib`), **and** no word it adds beyond the source appears in the claim. The second rule keeps the 4b bug caught: an echoed claim with one fact added ("arguments **with regex**") matches about 88% of the source but adds "regex" from the claim, so it fails (tested).
+- **Fix 2, `judge_feedback`:** when the quote is in another retrieved source, the feedback says "it is stated in [2], not in [1][4]: cite that source".
+- **Evidence for 0.8:** every judge call recorded in Langfuse (steps 5 and 6a: 15 calls, 107 quotes) replayed through the new check. 74 quotes were exact. Of the 33 that were not (`tests/fixtures/judge_quotes.json`, labelled by hand, each one a test):
+  - 6 stitched real sentences and 4 copy slips scored 0.86 to 1.0 → accepted.
+  - 21 claims the judge echoed as its "quote" (its own rewording, not the source's) scored 0 to 0.74 → rejected. The highest, 0.74, copied the claim's "rather than" for the source's "not as".
+  - 2 miscited quotes (in [2], claim cites [1][4]) → rejected against the cited source, accepted against [2], so fix 2 names it.
+  - The fixture claims (`critic_cases.json`) used as their own quotes: the correct paraphrases score up to 0.79 → rejected; the 4b regex answer's claims score 0 → rejected. The SQL list's claims are verbatim rows of the table, so they pass, as they did before.
+  - **Margin:** real ≥ 0.86 and echoed ≤ 0.79, so the gap is small. A closer echo of a supported claim could pass, but it would only accept a claim the source states in nearly the same words.
+- **Alternatives:** keep the exact check (it rejected supported claims); a fuzzy ratio over the whole source (`SequenceMatcher.ratio` is dominated by the source's length); ask the judge for shorter quotes (prompt change, needs `tests.check_critic`, 6 requests, and copy slips would still happen).
+
+### Mixed questions go to both workers
+- **Seen live (6a, routing call alone):** "What is LLM10 and which incidents are linked to it?" went to data with `whole=true`. Data can answer both parts (the one-line `summary` + `incidents`), so research never ran, and the definition was thin.
+- **Fix (prompt only):** `SUPERVISOR_PROMPT` says data holds one line per risk and cannot explain a risk, and gives a mixed example (with LLM05, not the test question) where `whole` is false and each worker gets its own part. The split path, merge and renumbering were already tested with fakes (`test_mixed_question_uses_both_workers_and_renumbers`).
+- The "Not covered by the sources:" line of a partial answer (6a's known limit) should not appear when each worker gets only its part. Left as is, checked on the live run.
+- **Alternative:** a code rule forcing two workers when a question names a risk id and "incidents" (brittle keyword matching).

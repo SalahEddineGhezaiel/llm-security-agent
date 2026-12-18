@@ -8,6 +8,7 @@ The `critic` node in research.py runs them in this order, cheapest first:
 Each check returns the feedback for the writer, "" when there is nothing to fix. So code decides whether a draft is
 approved, never the model.
 """
+import difflib
 import re
 import unicodedata
 
@@ -20,6 +21,11 @@ from src.rag.generate import check_citations
 # The one line of an answer that has no source to cite. ANSWER_PROMPT asks for exactly these words, so code can tell it
 # from an uncited claim.
 NOT_COVERED = "Not covered by the sources:"
+# A quote that is not exact passes if this share of its words sits in runs of QUOTE_RUN words of the source.
+# Replayed on the 107 recorded judge quotes and the fixture claims (docs/decisions.md): real quotes scored >= 0.86,
+# invented ones and claims echoed as quotes <= 0.79.
+QUOTE_MATCH = 0.8
+QUOTE_RUN = 4
 
 JUDGE_PROMPT = """You check an answer about LLM security against the sources it cites. You do not use your own knowledge.
 Return one check for every numbered claim:
@@ -119,10 +125,21 @@ def _plain(text: str) -> str:
     return f" {' '.join(re.findall(r'\w+', unicodedata.normalize('NFKC', text).lower()))} "
 
 
-def is_quote(quote: str, source: str) -> bool:
-    """Is every part of the quote in the source? ("first part ... second part" is a fair quote.)"""
+def is_quote(quote: str, source: str, claim: str = "") -> bool:
+    """Is the quote really in the source? Exact ("first part ... second part" is a fair quote), or close enough.
+
+    Close enough: the judge copies badly (seen live: a typo, "it" copied as "the guardrail LLM"), and an exact check
+    then rejects a supported claim. So QUOTE_MATCH of its words must sit in runs of QUOTE_RUN words of the source, and
+    no word it adds beyond the source may come from the claim: an echoed claim with one fact added ("with regex") must
+    still fail. Evidence for the numbers: docs/decisions.md and tests/test_critic.py."""
     parts = [p for p in map(_plain, re.split(r"\.\.\.|…", quote)) if p.strip()]
-    return bool(parts) and all(p in _plain(source) for p in parts)
+    if parts and all(p in _plain(source) for p in parts):
+        return True
+    words, src = _plain(quote).split(), _plain(source).split()
+    blocks = difflib.SequenceMatcher(None, words, src, autojunk=False).get_matching_blocks()
+    matched = {i for b in blocks if b.size >= QUOTE_RUN for i in range(b.a, b.a + b.size)}
+    added = {w for i, w in enumerate(words) if i not in matched} & set(_plain(claim).split()) - set(src)
+    return bool(words) and len(matched) >= QUOTE_MATCH * len(words) and not added
 
 
 def _said(text: str) -> str:
@@ -137,8 +154,13 @@ def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]
         check = checks.get(n)
         if check and (added := _said(check.unsupported)):
             problem = f"the cited source does not state: {added}"
-        elif not (check and is_quote(check.quote, cited_text(claim, sources))):  # skipped, or an invented quote
-            problem = "nothing in the cited source was found to support it"
+        elif not (check and is_quote(check.quote, cited_text(claim, sources), claim.text)):
+            # Seen live (6a): the claim came from [2] but cited [1][4], and "not found" alone never made the writer
+            # change the number in 3 drafts. When the quote is in another source, say which.
+            other = [s.n for s, text in sources if check and s.n not in claim.cites
+                     and is_quote(check.quote, text, claim.text)]
+            problem = (f"it is stated in {''.join(f'[{n}]' for n in other)}, not in {claim.where()}: cite that source"
+                       if other else "nothing in the cited source was found to support it")  # skipped, or invented
         else:
             continue
         problems.append(f'- "{claim.text}" {claim.where()}: {problem}')

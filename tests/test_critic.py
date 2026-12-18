@@ -7,6 +7,7 @@ import pytest
 from src.agents.critic import (
     ClaimCheck,
     Review,
+    cited_text,
     code_checks,
     is_quote,
     join_tables,
@@ -87,7 +88,9 @@ def test_code_checks_the_judge():
     invented = judge_feedback(review((1, "Always validate inputs", ""), good[1]), DRAFT, SOURCES)
     wrong_source = judge_feedback(review((1, "Ask a human", ""), good[1]), DRAFT, SOURCES)
     skipped = judge_feedback(review(good[1]), DRAFT, SOURCES)
-    assert invented == wrong_source == skipped and '"Validate inputs." [1]: nothing in the cited source' in invented
+    assert invented == skipped and '"Validate inputs." [1]: nothing in the cited source' in invented
+    # 6a: a claim taken from [2] but citing [1]: the writer is told which source to cite
+    assert '"Validate inputs." [1]: it is stated in [2], not in [1]: cite that source' in wrong_source
     partly = judge_feedback(review(good[0], (2, "Ask a human", "regex")), DRAFT, SOURCES)
     assert "[2]: the cited source does not state: regex" in partly and "[1]" not in partly
     assert "not addressed: the costs" in judge_feedback(review(*good, missing="the costs"), DRAFT, SOURCES)
@@ -96,3 +99,32 @@ def test_code_checks_the_judge():
 def test_is_quote():
     assert is_quote("Validate … filtering.", "Validate inputs. LLM01 covers filtering.")
     assert not is_quote("", "a") and not is_quote("...", "a") and not is_quote("valid", "Validate inputs")
+
+
+QUOTES = json.loads((Path(__file__).parent / "fixtures" / "judge_quotes.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("q", QUOTES["quotes"], ids=lambda q: f"{q['kind']}-{q['trace']}-{q['quote'][:30]}")
+def test_recorded_judge_quotes(q):
+    """Every recorded judge quote that is not an exact copy: copy slips and stitched sentences pass, claims echoed as
+    quotes and quotes from another source fail."""
+    assert is_quote(q["quote"], QUOTES["sources"][q["source"]], q["claim"]) == q["accept"]
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
+def test_a_claim_echoed_as_its_own_quote_fails_unless_the_source_says_it_word_for_word(case):
+    """The judge sometimes copies the claim instead of the source. Only the SQL list's claims are rows of the table."""
+    sources = numbered(case["sources"])
+    for claim in split_claims(case["draft"]):
+        assert is_quote(claim.text, cited_text(claim, sources), claim.text) == case["name"].startswith("SQL list")
+
+
+def test_a_fact_added_to_a_near_copy_fails():
+    """The 4b bug as a quote: 15 of 17 words are the source's, but "with regex" comes from the claim."""
+    source = numbered(CASES[1]["sources"])[1][1]
+    claim = "Validate tool arguments with regex and enforce the caller's permissions outside the model."
+    copy = "Validate proposed tool arguments and enforce the caller's permissions in execution code outside the model."
+    assert is_quote(copy, source, claim)
+    assert not is_quote(copy.replace("arguments", "arguments with regex"), source, claim)
+    assert is_quote(copy.replace("arguments", "arguments with regex"), source, "")  # the claim is what makes it fail
+

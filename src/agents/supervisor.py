@@ -64,11 +64,13 @@ SUPERVISOR_PROMPT = """You are the supervisor of a team that answers questions a
 - research: searches security guides and standards to explain things: what an attack or risk is, how it works, how to
   defend against it.
 - data: looks up exact facts in the security database: the OWASP risk ids (LLM01-LLM10) and names, how each risk maps
-  to frameworks such as MITRE ATLAS or CWE, and real incidents linked to each risk.
+  to frameworks such as MITRE ATLAS or CWE, and real incidents linked to each risk. It holds one line per risk, so it
+  cannot explain what a risk is or how to defend against it: that is research.
 - report: writes a security report from the findings. Only when the user asked for a report, after the findings cover it.
 - finish: the findings answer every part of the question, or nothing more can be found, or no worker is needed.
-whole: true when the chosen worker alone can answer the user's entire question (the usual case); false only when the
-question also needs another worker.
+whole: true when the chosen worker alone can answer the user's entire question (the usual case); false when the
+question also needs another worker, for example "What is LLM05 and which incidents are linked to it?": research
+explains the risk, data lists the incidents. Then each worker gets only its own part.
 task: when whole is false, the part of the question that worker can answer, as one standalone question in English.
 Never add parts, details or document names the user did not ask for: the worker must answer every part of its task.
 Do not give a worker a task it already had. For finish, leave task empty.
