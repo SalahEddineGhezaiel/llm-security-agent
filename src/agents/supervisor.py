@@ -65,7 +65,7 @@ SUPERVISOR_PROMPT = """You are the supervisor of a team that answers questions a
   defend against it.
 - data: looks up exact facts in the security database: the OWASP risk ids (LLM01-LLM10) and names, how each risk maps
   to frameworks such as MITRE ATLAS or CWE, and real incidents linked to each risk. It holds one line per risk, so it
-  cannot explain what a risk is or how to defend against it: that is research.
+  cannot explain what a risk is: that is research.
 - report: writes a security report from the findings. Only when the user asked for a report, after the findings cover it.
 - finish: the findings answer every part of the question, or nothing more can be found, or no worker is needed.
 whole: true when the chosen worker alone can answer the user's entire question (the usual case); false when the
