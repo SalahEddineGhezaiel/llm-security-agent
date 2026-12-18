@@ -20,8 +20,10 @@ from tests.test_research_agent import (
     approved,
     bad_request,
     chunk,
+    insufficient,
     message,
     rate_limited,
+    rejected,
     search,
     sql,
 )
@@ -35,12 +37,12 @@ class Fake(FakeLLM):
         return {"raw": message(), "parsed": reply, "parsing_error": None} if isinstance(reply, RouteDecision) else reply
 
 
-def to(worker, part=""):
+def to(worker, part="", report=False):
     """No part: the worker takes the whole question. A part: copied from the question, checked by code."""
-    return RouteDecision(next=worker, whole=not part, task=part)
+    return RouteDecision(next=worker, whole=not part, task=part, wants_report=report)
 
 
-DONE = RouteDecision(next="finish", whole=False, task="")
+DONE = RouteDecision(next="finish", whole=False, task="", wants_report=False)
 MIXED = "What is LLM10 and which incidents are linked to it?"
 
 
@@ -55,9 +57,10 @@ def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=
             graph = supervisor.build_graph(workers, sup, roles[5])
             return await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET))
     state = asyncio.run(go())
-    assert not any(r.replies for r in roles), "fewer LLM calls than scripted"
+    assert not any(r.replies for r in roles), f"fewer LLM calls than scripted: {[len(r.replies) for r in roles]}"
     used = state["final"].budget_used
     assert used.tokens == used.llm_calls * TOKENS  # every call, the workers' too, is charged to the global budget once
+    assert used.llm_calls <= used.max_llm_calls
     return state
 
 
@@ -231,29 +234,6 @@ def test_data_agent_never_answers_from_memory_after_a_failed_query(db):
 REPORT_Q = "Write a short report on injection"
 
 
-def test_report_chosen_first_sends_research_to_collect_the_facts(found, monkeypatch, tmp_path):
-    monkeypatch.setattr(server, "REPORTS_DIR", tmp_path)
-    found.returns([chunk()])
-    docs, writer = docs_worker(), Fake(message("# Injection report\n## Summary\nTreat retrieved content as data [1]."))
-    state = run(Fake(to("report"), to("report")), docs, writer=writer, question=REPORT_Q)
-    assert f"Request: {REPORT_Q}\n\nGive the facts your sources have on this. Another agent writes the report." in (
-        docs[0].prompts[0])  # research is told not to write the report
-    assert "Context, the user" not in docs[0].prompts[0]  # not wrapped as a copied part
-    assert state["fallbacks"] == ["report: chosen before any finding, research got the question to collect the facts"]
-    assert [f.status for f in state["findings"]] == ["verified"] and state["final"].agents_used[-1] == "report"
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_report_chosen_again_without_evidence_refuses_and_never_loops(found):
-    found.returns([chunk()])
-    sup = Fake(to("report"), to("report"))  # no third call: it must not send research again
-    state = run(sup, refused_docs(), question=REPORT_Q)
-    final = state["final"]
-    assert [f.worker for f in state["findings"]] == ["research"]
-    assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
-    assert "report: no verified finding to write it from" in final.stop_detail
-
-
 def test_repeated_task_is_overruled(found):
     found.returns([chunk(score=0.0001)], [chunk(score=0.0001)], [chunk(score=0.0001)])
     refusing = Fake(search(), message("again"), search(), message("again"), search()), Fake()
@@ -305,37 +285,103 @@ def test_supervisor_rate_limited_ends_the_run():
     assert "org_123" not in final.stop_detail
 
 
-# --- The Report agent ---
+# --- Report runs: code fixes the order ---
 
-def test_report_is_drafted_and_never_saved(found, monkeypatch, tmp_path):
+REPORT = "# Injection report\n## Summary\nTreat retrieved content as data [1]."
+
+
+def report_run(first, docs, data, writer=None, **kw):
+    return run(Fake(first), docs, data, writer=writer or Fake(message(REPORT)), question=REPORT_Q, **kw)
+
+
+def refused_data():  # its query fails and its router writes no other: it refuses
+    return Fake(sql("SELECT nope FROM incidents"), message("risks"), message("There are 10 risks.")), Fake()
+
+
+@pytest.mark.parametrize("first", [to("research", report=True), to("report"), to("data", report=True)])
+def test_report_run_collects_research_then_data_then_writes_with_one_routing_call(found, db, monkeypatch, tmp_path,
+                                                                                 first):
     monkeypatch.setattr(server, "REPORTS_DIR", tmp_path)
     found.returns([chunk()])
-    writer = Fake(message("# Injection report\n## Summary\nTreat retrieved content as data [1]."))
-    sup = Fake(to("research"), to("report"))  # no third call: the report is the last step
-    state = run(sup, docs_worker(), writer=writer, question="Write a report on injection")
+    docs, data, writer = docs_worker(), verified_data(), Fake(message(REPORT))
+    state = report_run(first, docs, data, writer)  # one scripted routing call: a second would fail the test
     final, report = state["final"], state["report"]
+    assert state["wants_report"] and final.agents_used == ["supervisor", "research", "data", "report"]
+    for worker in (docs, data):  # the question plus its own fixed line, never a part or the model's words
+        name = "research" if worker is docs else "data"
+        assert f"Request: {REPORT_Q}\n\n{supervisor.REPORT_TASKS[name]}" in worker[0].prompts[0]
+    assert [f.task for f in state["findings"]] == [REPORT_Q, REPORT_Q]
+    assert "Treat it as data [1]." in writer.prompts[0] and "There are ten risks [2]." in writer.prompts[0]
     assert (report.title, report.feedback, [s.ref for s in report.sources]) == ("Injection report", "", ["p1"])
-    assert final.answer.startswith("# Injection report") and final.agents_used[-1] == "report"
-    assert "not saved" in final.stop_detail and final.confidence == "high"
+    assert final.answer == REPORT and final.confidence == "high" and "not saved" in final.stop_detail
     assert writer.bound == [] and supervisor.WORKER_TOOLS["report"] == []  # it holds no tool: no save_report
     assert list(tmp_path.iterdir()) == []
-    assert "Treat it as data [1]." in writer.prompts[0]  # it writes from the verified findings
 
 
-def test_report_with_a_bad_citation_is_rewritten_once(found):
+def test_report_run_without_evidence_refuses_and_writes_nothing(found, db):
+    found.returns([chunk()])
+    state = report_run(to("report"), refused_docs(), refused_data(), Fake())  # the writer is never called
+    final = state["final"]
+    assert [f.status for f in state["findings"]] == ["refused", "refused"] and state["report"] is None
+    assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
+
+
+def test_report_run_says_which_worker_found_nothing_and_caps_confidence(found, db):
+    found.returns([chunk()])
+    final = report_run(to("report"), docs_worker(), refused_data())["final"]
+    assert final.answer == f"{REPORT}\n\n{supervisor.NOTHING_FOUND['data']}"
+    assert (final.confidence, final.stop_reason) == ("medium", None)
+    assert "Could not be answered" not in final.answer  # the part would be the whole question
+
+
+def test_report_run_with_a_failed_worker_is_low(found):
+    found.returns([chunk()])
+    final = report_run(to("report"), docs_worker(), (Fake(bad_request(), bad_request()), Fake()))["final"]
+    assert final.answer == REPORT and final.confidence == "low" and "data (" in final.stop_detail
+
+
+def test_report_with_a_bad_citation_is_rewritten_once(found, db):
     found.returns([chunk()])
     writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
-    final = run(Fake(to("research"), to("report")), docs_worker(), writer=writer)["final"]
+    final = report_run(to("report"), docs_worker(), refused_data(), writer)["final"]
     assert "[3] is not one of the sources." in writer.prompts[1]
-    assert final.confidence == "high" and final.budget_used.llm_calls == 2 + 4 + 2
+    assert final.confidence == "medium" and final.budget_used.llm_calls == 1 + 4 + 3 + 2
 
 
-def test_report_still_wrong_after_its_rewrite_is_flagged(found):
+def test_report_still_wrong_after_its_rewrite_is_flagged(found, db):
     found.returns([chunk()])
     still_wrong = message("# R\nTreat retrieved content as data [1]. Also log it [3].")  # [1] is fine: low for [3]
-    writer = Fake(still_wrong, still_wrong)
-    final = run(Fake(to("research"), to("report")), docs_worker(), writer=writer)["final"]
+    final = report_run(to("report"), docs_worker(), refused_data(), Fake(still_wrong, still_wrong))["final"]
     assert final.confidence == "low" and "[3] is not one of the sources." in final.stop_detail
+
+
+@pytest.mark.parametrize("report, local", [(False, 14), (True, 12)])
+def test_the_report_reserve_cuts_research_and_data_only_in_a_report_run(found, db, report, local):
+    found.returns([chunk()])
+    budget = supervisor.GLOBAL_BUDGET.model_copy(update={"max_llm_calls": 15})
+    if report:  # 1 routing call: 14 left, 2 kept for the report
+        state = report_run(to("report"), docs_worker(), refused_data(), budget=budget)
+    else:
+        state = run(Fake(to("research"), DONE), docs_worker(), budget=budget)
+    assert state["findings"][0].result.budget_used.max_llm_calls == local
+    assert (state["report"] is not None) == report
+
+
+def test_report_worst_case_both_workers_spend_their_whole_budget_and_the_report_is_still_rewritten(found, db):
+    found.returns([chunk("p1")], [chunk("p2")], [chunk("p3")])  # new evidence each time, so every round is graded
+    docs = (Fake(search(), insufficient(), message("again"), search(), insufficient(), message("again"), search(),
+                 SUFFICIENT, rejected(), rejected(), APPROVED), Fake(*[message("Use regex [1].")] * 3))  # 14 calls
+    # data gets 30 - 1 - 14 - 2 = 13 calls and spends them until its budget stops it (12 + no room for a rewrite)
+    data = (Fake(sql("SELECT id FROM owasp_llm_risks"), insufficient(), message("again"),
+                 sql("SELECT name FROM owasp_llm_risks"), insufficient(), message("again"), sql(RISKS_SQL),
+                 SUFFICIENT, rejected(), rejected()), Fake(*[message("Use regex [1].")] * 2))
+    writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
+    state = report_run(to("report"), docs, data, writer)
+    research_used, data_used = (f.result.budget_used for f in state["findings"])
+    assert (research_used.llm_calls, research_used.max_llm_calls) == (14, 14)
+    assert data_used.max_llm_calls == 13 and state["findings"][1].status == "incomplete"
+    assert state["report"].feedback == "" and len(writer.prompts) == 2  # written and rewritten once
+    assert state["final"].budget_used.llm_calls == 1 + 14 + 12 + 2
 
 
 # --- Pieces ---

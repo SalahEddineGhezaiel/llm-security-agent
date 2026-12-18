@@ -148,7 +148,7 @@ Split (2026-12-17, quota and context): **6a** = graph, workers, budgets, verific
    - data: "Give only the incidents, counts or mappings in the database on this subject. Another agent explains the subject, and another writes the report."
    This replaces `REPORT_FACTS` and the report fallback (6b). Remove the code and prompt lines that are no longer used (the report rule in `SUPERVISOR_PROMPT` and its example, `REPORT_FACTS`, the fallback branch in `supervisor`, their tests).
 4. If a worker finds nothing in a report run, add a one-line note to the final answer and cap confidence at medium. Use low only if a worker failed, was not approved, or was stopped by the budget or a rate limit.
-5. Reserve 2 LLM calls (and some tokens) of the global budget for the report when setting the local budgets of research and data. Test the worst case: both workers use their full budget and the report can still be written and rewritten once.
+5. Only when `wants_report` is true (user clarification, 2026-12-18): reserve 2 LLM calls (and some tokens) of the global budget for the report when setting the local budgets of research and data, and in their "room for a worker" check. The report itself uses the real global budget. Normal questions keep the full budget. Test both cases, and the worst case: both workers use their full budget and the report can still be written and rewritten once.
 - Decision log must say why the order is fixed in code: three prompt rules didn't hold (6a: "never add parts" did not stop the task widening; 6b: the mixed-question rule, the research task was widened again; 6b: "choose report only when those parts have been tried", see the 6b handoff).
 
 *Then 2 routing calls only (2 requests):*
