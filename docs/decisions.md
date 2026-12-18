@@ -309,9 +309,11 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 ### A part left without evidence is said in the answer (user decision)
 - A research or data finding that is not evidence, with no later run of the same worker that is, is "unanswered". When the answer cites anything, `finish` adds one line per such part: "Could not be answered from the sources: <part>" (after a fallback the part is the whole question), and confidence is "low". A refusal already says it, so it gets no line.
 
-### No worker ran: one fixed reply (user decision)
+### No worker ran: one fixed reply (user decision, corrected the same day)
 - Seen live (6b run 5): asked to "say politely what you cover", the routing model answered "The capital of Australia is Canberra."
-- `RouteDecision.reply` is gone: the routing model's own text never reaches the user. When the supervisor finishes and no worker ran, without a budget or rate-limit stop, `finish` returns `SCOPE_REPLY` (what the assistant covers + 2 example questions), confidence low. It covers off-topic requests, greetings and "what can you do", and also a report asked for with no evidence (no worker ran).
+- `RouteDecision.reply` is gone: the routing model's own text never reaches the user. `SCOPE_REPLY` (what the assistant covers + 2 example questions, confidence low) is used **only when the routing model itself chose to finish and no worker ran**: off-topic requests, greetings, "what can you do".
+- A run that ends before any worker for another reason gets the normal refusal with its own `stop_reason` and `stop_detail`: the global budget (before the routing call, or no room for a worker), the supervisor's run cap (code overruling the model), or a rate limit (its usual `RATE_LIMITED` message). Each finish that code forces before a worker carries a stop_reason, which is how `finish` tells them apart (one test per case).
+- First version (replaced): any finish with no worker and no stop got `SCOPE_REPLY`, so a report asked for before any finding would have answered "I answer questions about LLM security…".
 
 ### The quote check rejects a dropped negation (user request)
 - Checked first: the source "should not be treated as a security boundary" and the quote "should be treated as a security boundary" **passed** the tolerant check (6 of 7 words in one run, nothing added).
@@ -320,3 +322,9 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 
 ### Question 1's answer is a recorded case for step 10 (user decision)
 - `evals/recorded_cases.json` (the step 10 folder): 6b run 1's final answer, its source text, the trace id, and its two errors: "emails, web pages" are in the OWASP Top 10 passage, not the cited cheat sheet; "deterministic" is on the wrong checks (the source: "rely on cheaper deterministic checks for routine traffic"). The judge approved both with exact quotes, so the quote check cannot see them: they are meaning errors. Not tuned for now.
+
+### A report needs findings first: prompt rule + one research fallback (user decision)
+- **Seen live (6b, routing call alone):** for "Write a short security report on prompt injection with real incidents", the routing model chose `report` with no findings. Code overruled it and finished, so the user got no report.
+- **Prompt:** a report is written only from findings; for a report request, first collect every part it needs (research for explanations and defenses, data for incidents, counts and mappings), and choose report only when those parts have been tried. The example is a different question (data poisoning + MITRE ATLAS).
+- **Code fallback:** if the model still picks report with no evidence and research has not run, research gets the user's question plus a fixed line, "Give the facts your sources have on this. Another agent writes the report." (`REPORT_FACTS`; not wrapped as a copied part), so it collects facts instead of writing the report. It is recorded in `fallbacks`. If research already ran and there is still no evidence, the run finishes with the refusal (`no_evidence`, "report: no verified finding to write it from"). It runs at most once, and the run cap and repeat check still apply: it cannot loop (tested).
+- **Alternatives:** re-ask the routing model with "a report needs findings" (one more call, and it can pick report again); send both workers (the data part may not exist in the question).

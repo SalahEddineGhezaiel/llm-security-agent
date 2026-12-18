@@ -130,6 +130,22 @@ def test_an_overruled_part_records_no_fallback(found, monkeypatch):
     assert state["fallbacks"] == [] and state["findings"] == []
 
 
+@pytest.mark.parametrize("sup, limits, answer, reason, detail", [
+    (lambda: Fake(), {"max_llm_calls": 0}, REFUSAL, "budget", "global budget: LLM calls 0/0"),  # before the routing call
+    (lambda: Fake(to("research")), {"max_llm_calls": 2}, REFUSAL, "budget", "global budget: LLM calls 1/2"),
+    (lambda: Fake(rate_limited()), {}, research.RATE_LIMITED, "rate_limit", "Limit reached"),
+    (lambda: Fake(to("research")), "no runs", REFUSAL, "budget", "supervisor: 0 worker runs used"),  # code overrules
+])
+def test_no_worker_ran_because_of_a_stop_gets_the_refusal_not_the_scope_reply(monkeypatch, sup, limits, answer, reason,
+                                                                             detail):
+    if limits == "no runs":
+        monkeypatch.setattr(supervisor, "MAX_WORKER_RUNS", 0)
+        limits = {}
+    final = run(sup(), budget=supervisor.GLOBAL_BUDGET.model_copy(update=limits))["final"]
+    assert (final.answer, final.stop_reason, final.confidence, final.agents_used) == (answer, reason, "low", ["supervisor"])
+    assert detail in final.stop_detail
+
+
 @pytest.mark.parametrize("question", ["What is the capital of Australia?", "Hello!", "What can you do?"])
 def test_no_worker_gets_the_fixed_reply_never_the_models_words(question):
     final = run(Fake(DONE), question=question)["final"]
@@ -212,9 +228,30 @@ def test_data_agent_never_answers_from_memory_after_a_failed_query(db):
 
 # --- What code overrules ---
 
-def test_report_without_evidence_is_overruled():
-    final = run(Fake(to("report")))["final"]
-    assert (final.answer, final.agents_used) == (supervisor.SCOPE_REPLY, ["supervisor"])  # no worker ran
+REPORT_Q = "Write a short report on injection"
+
+
+def test_report_chosen_first_sends_research_to_collect_the_facts(found, monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "REPORTS_DIR", tmp_path)
+    found.returns([chunk()])
+    docs, writer = docs_worker(), Fake(message("# Injection report\n## Summary\nTreat retrieved content as data [1]."))
+    state = run(Fake(to("report"), to("report")), docs, writer=writer, question=REPORT_Q)
+    assert f"Request: {REPORT_Q}\n\nGive the facts your sources have on this. Another agent writes the report." in (
+        docs[0].prompts[0])  # research is told not to write the report
+    assert "Context, the user" not in docs[0].prompts[0]  # not wrapped as a copied part
+    assert state["fallbacks"] == ["report: chosen before any finding, research got the question to collect the facts"]
+    assert [f.status for f in state["findings"]] == ["verified"] and state["final"].agents_used[-1] == "report"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_report_chosen_again_without_evidence_refuses_and_never_loops(found):
+    found.returns([chunk()])
+    sup = Fake(to("report"), to("report"))  # no third call: it must not send research again
+    state = run(sup, refused_docs(), question=REPORT_Q)
+    final = state["final"]
+    assert [f.worker for f in state["findings"]] == ["research"]
+    assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
+    assert "report: no verified finding to write it from" in final.stop_detail
 
 
 def test_repeated_task_is_overruled(found):

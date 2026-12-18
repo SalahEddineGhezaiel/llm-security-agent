@@ -67,7 +67,10 @@ SUPERVISOR_PROMPT = """You are the supervisor of a team that answers questions a
 - data: looks up exact facts in the security database: the OWASP risk ids (LLM01-LLM10) and names, how each risk maps
   to frameworks such as MITRE ATLAS or CWE, and real incidents linked to each risk. It holds one line per risk, so it
   cannot explain what a risk is: that is research.
-- report: writes a security report from the findings. Only when the user asked for a report, after the findings cover it.
+- report: writes a security report, only from the findings, and only when the user asked for one. For a report
+  request, first collect every part the report needs: research for explanations and defenses, data for incidents,
+  counts and mappings. Choose report only when those parts have been tried. For example, for "Write a report on data
+  poisoning and how it maps to MITRE ATLAS": research first, then data, then report.
 - finish: the findings answer every part of the question, or nothing more can be found, or the request is not about
   LLM or AI security (a greeting, "what can you do", anything else): code then replies.
 whole: true when the chosen worker alone can answer the user's entire question (the usual case); false when the
@@ -89,6 +92,8 @@ Answer without a tool only when the request needs no fact from the database."""
 
 FINISH = RouteDecision(next="finish", whole=False, task="")
 # What a worker gets when it answers part of the question: the copied part can say "it" or be too short to stand alone.
+# When the model chose report before any finding (seen live, 6b): research collects the facts, it never writes the report.
+REPORT_FACTS = "{question}\n\nGive the facts your sources have on this. Another agent writes the report."
 TASK = "{part}\n\nContext, the user's full question: {question}\nAnswer only the part above, another agent handles the rest."
 # The answer when no worker ran: greetings, "what can you do", off-topic. Fixed text: the routing model's own words never
 # reach the user (seen live: asked to decline, it answered "The capital of Australia is Canberra.").
@@ -181,10 +186,13 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         # The LLM proposes, code decides. Checked in this order, each one a reason to finish instead.
         if decision.next == "finish":
             return update | {"decision": decision}
-        if decision.next == "report":
-            if not any(f.status in EVIDENCE for f in findings):
-                return finish()  # nothing verified to report on: `finish` refuses
-        else:
+        if decision.next == "report" and not any(f.status in EVIDENCE for f in findings):
+            # Nothing verified to report on. Once only: research collects the facts; if it already ran, refuse.
+            if any(f.worker == "research" for f in findings):
+                return finish("no_evidence", "report: no verified finding to write it from")
+            decision = RouteDecision(next="research", whole=True, task=REPORT_FACTS.format(question=state["question"]))
+            update["fallbacks"] = ["report: chosen before any finding, research got the question to collect the facts"]
+        elif decision.next != "report":
             # Seen live (6a, 6b): asked to write a task, gpt-oss-20b widened it ("What is LLM10" became "what it is,
             # how it works and how to defend against it"), and the worker's critic then rejected what it wrote. So the
             # model only copies the user's words, and code checks the copy with the critic's quote matching.
@@ -196,6 +204,7 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
                     fell_back = [f"{decision.next}: the part {part!r} is not the user's words, it got the whole question"]
             decision = decision.model_copy(update={"task": task})
             update["fallbacks"] = fell_back  # dropped by finish() if code overrules the run
+        if decision.next != "report":
             if state["worker_runs"] >= MAX_WORKER_RUNS:
                 return finish("budget", f"supervisor: {MAX_WORKER_RUNS} worker runs used")
             if (decision.next, decision.task) in {(f.worker, f.task) for f in findings}:
@@ -210,7 +219,8 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         run's config (Langfuse callbacks) down to it."""
         async def node(state: SupervisorState) -> dict:
             task, budget, question = state["decision"].task, state["budget"], state["question"]
-            text = task if task == question else TASK.format(part=task, question=question)
+            text = task if task in (question, REPORT_FACTS.format(question=question)) else TASK.format(part=task,
+                                                                                                    question=question)
             try:
                 out = await graph.ainvoke(initial_state(text, budget.local(**WORKER_LIMITS[name])))
             except (groq.GroqError, OutputParserException) as e:  # bad key, Groq down, malformed output twice
@@ -243,7 +253,7 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         notes += [f"{f.worker} ({f.task}): {f.status}, {f.detail}" for f in findings if f.status not in EVIDENCE]
         notes += [f"fallback: {x}" for x in state["fallbacks"]]
         # A part that ended without evidence, and no later run of the same worker made up for it (user decision)
-        unanswered = list(dict.fromkeys(f.task for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
+        unanswered = list(dict.fromkeys(f.task.split("\n\n")[0] for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
             g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
         if report:
             answer, cited = report.content, report.sources
@@ -252,7 +262,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         elif evidence:
             answer, cited = "\n\n".join(answers), [s for s, _ in sources]
         elif not findings and not reason:
-            answer, cited = SCOPE_REPLY, []  # no worker ran: a greeting, "what can you do", or off-topic
+            # No worker ran and nothing stopped the run: the routing model itself chose to finish (greeting, "what can
+            # you do", off-topic). Every finish that code forces before a worker carries a stop_reason (tested).
+            answer, cited = SCOPE_REPLY, []
         else:
             answer, cited = (RATE_LIMITED if reason == "rate_limit" else REFUSAL), []
             reason = reason or "no_evidence"
