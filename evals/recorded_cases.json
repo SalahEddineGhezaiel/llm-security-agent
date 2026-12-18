@@ -1,0 +1,35 @@
+[
+ {
+  "name": "indirect prompt injection mitigation (6b run 1)",
+  "recorded": "2026-12-18",
+  "trace_id": "43133254ce946a1acbb2c21ae95db147",
+  "question": "How can indirect prompt injection be mitigated?",
+  "answer": "Mitigate indirect prompt injection by identifying every untrusted content source (retrieved documents, tool results, conversation history, emails, web pages, etc.) and keeping it separate from trusted system prompts [1]. Validate proposed tool arguments and enforce the caller’s permissions in execution code outside the model [1]. Deploy a guard‑rail LLM as an additional layer—preferably a purpose‑trained classifier rather than a general‑purpose chat model—because a guard‑rail that shares training with the primary model is more likely to be bypassed [1]. Log every guard‑rail decision and monitor for drift or changes in refusal patterns [1]. Reserve heavier, deterministic checks for higher‑risk paths (tool invocations, ingestion of external content, sensitive output) and rely on cheaper checks for routine traffic [1].",
+  "sources": [
+   {
+    "n": 1,
+    "kind": "document",
+    "label": "OWASP LLM Prompt Injection Prevention Cheat Sheet, p.11",
+    "ref": "owasp-prompt-injection-cheatsheet.pdf#p13",
+    "text": "Treat the released code as a research artifact, not a supported security component: its authors warn that the implementation may contain security bugs and do not plan to maintain it. Caveats: A guardrail LLM is itself an LLM and is itself susceptible to prompt injection. Treat it as one layer in a defense-in-depth design, not as a replacement for input validation, structured prompts, least-privilege tool scopes, or human approval on destructive actions. The guardrail should have a different attack surface than the primary model. A purpose-trained classifier is preferable to a general-purpose chat model from the same family, because the same jailbreak that defeats the primary model is more likely to defeat a guardrail that shares its training and prompt format. Each guardrail call adds latency and cost. Reserve heavier checks for higher-risk paths (tool invocations, ingestion of external content, sensitive output) and rely on cheaper deterministic checks for routine traffic. Log every guardrail decision and watch for drift. Sudden changes in the approval rate, or in the distribution of refusal reasons, often precede a working bypass. Keep in mind that, as ever, the most vulnerable pieces of a system are humans, as we are prone to get user fatigue when constantly being prompted to approve or deny actions, which can affect even the most cautious among us. Secure Implementation Pipeline Treat input screening and the structured prompts above as illustrative layers, not a complete prompt-injection defense. The OWASP prompt-injection guidance describes both direct and indirect injection and recommends controls beyond filtering: Identify untrusted content from every channel, including retrieved documents, tool results, and conversation history. Keep it separate from trusted instructions; labeling alone does not enforce that boundary. Validate proposed tool arguments and enforce the caller's permissions in execution code outside the model."
+   }
+  ],
+  "approved_by": "research critic, draft 3 of 3 (every judge quote exact); supervisor status verified",
+  "errors": [
+   {
+    "claim": "identifying every untrusted content source (retrieved documents, tool results, conversation history, emails, web pages, etc.)",
+    "problem": "wrong source: 'emails, web pages' are not in the cited [1] (cheat sheet p.11); they are in the OWASP Top 10 2026 p.11 passage (chunk owasp-llm-top10-2026.pdf#p4), which the answer does not cite",
+    "other_passage": {
+     "ref": "owasp-llm-top10-2026.pdf#p4",
+     "text": "Types of Prompt Injection Direct Prompt Injection A user, or an attacker with the user's access path, supplies input that changes model behavior in undesired ways. Direct injection can be intentional (a malicious user crafting a jailbreak) or unintentional (a legitimate user pasting content that happens to contain conflicting instructions, or a user who relies on an LLM to help them and inadvertently optimizes their input against an unrelated downstream LLM, as in Scenario #3). Jailbreaking is the subset of prompt injection where the attacker's goal is to make the model violate its safety protocols. Application-level safeguards help contain it, but effective prevention requires ongoing updates to the model's training and safety mechanisms. Indirect Prompt Injection The model ingests content from an external source (a web page, a document, an email, a tool response, a retrieved RAG passage, an image, an MCP server's output, a database row, or an issue title) that contains data which acts as prompt injection. The user did not supply or see those instructions. The trust profile of the delivery surface determines what defenses are practical: • Untrusted surfaces. Public web pages, emails from unknown senders, search results. Defenders must treat anything from these sources as suspicious. Most prompt-injection research has focused here. • Semi-trusted surfaces. Issue titles in a public bug tracker, package READMEs and changelogs, third-party API responses: content the user chose to retrieve but did not author. The user trusts the platform but not necessarily individual contributors."
+    }
+   },
+   {
+    "claim": "Reserve heavier, deterministic checks for higher-risk paths ... and rely on cheaper checks for routine traffic",
+    "problem": "'deterministic' is on the wrong checks: the source says 'rely on cheaper deterministic checks for routine traffic', not that the heavier checks are deterministic"
+   }
+  ],
+  "expected": "not approved as written: both errors are claims the cited source does not state",
+  "note": "User decision (2026-12-18): recorded for step 10, the critic is not tuned for these now."
+ }
+]

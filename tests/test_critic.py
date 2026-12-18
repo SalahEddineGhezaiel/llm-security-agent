@@ -128,3 +128,13 @@ def test_a_fact_added_to_a_near_copy_fails():
     assert not is_quote(copy.replace("arguments", "arguments with regex"), source, claim)
     assert is_quote(copy.replace("arguments", "arguments with regex"), source, "")  # the claim is what makes it fail
 
+
+@pytest.mark.parametrize("quote, passes", [
+    ("should be treated as a security boundary", False),  # drops the negation
+    ("A guardrail LLM should not be treated as a security boundary", True),
+    ("A guardrail LLM should not be treated as a boundary on its own", True),  # drops "security": no negation
+    ("A guardrail LLM should never be treated as a security boundary on its own", True),  # same meaning: not flipped
+])
+def test_a_quote_that_drops_a_negation_fails(quote, passes):
+    source = "A guardrail LLM should not be treated as a security boundary on its own."
+    assert is_quote(quote, source, "Guardrails are a security boundary.") == passes

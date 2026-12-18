@@ -35,11 +35,13 @@ class Fake(FakeLLM):
         return {"raw": message(), "parsed": reply, "parsing_error": None} if isinstance(reply, RouteDecision) else reply
 
 
-def to(worker, task="the task", whole=False):
-    return RouteDecision(next=worker, whole=whole, task=task, reply="")
+def to(worker, part=""):
+    """No part: the worker takes the whole question. A part: copied from the question, checked by code."""
+    return RouteDecision(next=worker, whole=not part, task=part)
 
 
-DONE = RouteDecision(next="finish", whole=False, task="", reply="")
+DONE = RouteDecision(next="finish", whole=False, task="")
+MIXED = "What is LLM10 and which incidents are linked to it?"
 
 
 def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None):
@@ -67,22 +69,24 @@ def docs_worker(answer="Treat it as data [1]."):
 
 def test_documents_question(found):
     found.returns([chunk()])
-    sup, docs = Fake(to("research", "How to stop injection?"), DONE), docs_worker()
-    state = run(sup, docs)
+    sup, docs = Fake(to("research"), DONE), docs_worker()
+    state = run(sup, docs, question="How to stop injection?")
     final = state["final"]
     assert final.answer == "Treat it as data [1]."
     assert [(s.n, s.ref) for s in final.sources] == [(1, "p1")]
     assert (final.agents_used, final.tools_used) == (["supervisor", "research"], ["search_documents"])
     assert (final.confidence, final.stop_reason, final.budget_used.llm_calls) == ("high", None, 6)
     assert docs[0].bound == [{"search_documents"}]  # least privilege: research holds no SQL tool
-    assert "Request: How to stop injection?" in docs[0].prompts[0]  # the worker sees its task, not the whole question
+    assert "Request: How to stop injection?" in docs[0].prompts[0]
     assert "result: verified\n  answer: Treat it as data [1]." in sup.prompts[1]
 
 
 def test_mixed_question_uses_both_workers_and_renumbers(found, db):
     found.returns([chunk()])
     data = Fake(sql(RISKS_SQL), SUFFICIENT, approved("LLM01")), Fake(message("There are ten risks [1]."))
-    state = run(Fake(to("research"), to("data", "List the risks"), DONE), docs_worker(), data)
+    docs = docs_worker()
+    state = run(Fake(to("research", "What is LLM10"), to("data", "which incidents are linked to it"), DONE), docs, data,
+                question=MIXED)
     final = state["final"]
     assert final.answer == "Treat it as data [1].\n\nThere are ten risks [2]."
     assert [(s.n, s.kind) for s in final.sources] == [(1, "document"), (2, "sql")]
@@ -90,21 +94,75 @@ def test_mixed_question_uses_both_workers_and_renumbers(found, db):
     assert final.tools_used == ["search_documents", "query_sql"] and final.confidence == "high"
     assert data[0].bound == [{"query_sql"}] and "You are the data agent" in data[0].prompts[0]  # its own prompt
     assert [f.status for f in state["findings"]] == ["verified", "verified"]
+    # each worker gets its copied part, with the whole question as context; the finding keeps the part
+    assert f"Request: What is LLM10\n\nContext, the user's full question: {MIXED}\nAnswer only the part" in docs[0].prompts[0]
+    assert [f.task for f in state["findings"]] == ["What is LLM10", "which incidents are linked to it"]
+    assert state["fallbacks"] == [] and "fallback" not in final.stop_detail
 
 
-def test_off_topic_is_answered_by_the_supervisor_alone():
-    reply = RouteDecision(next="finish", whole=False, task="", reply="I only cover LLM security.")
-    final = run(Fake(reply))["final"]
-    assert (final.answer, final.agents_used, final.confidence, final.stop_reason) == (
-        "I only cover LLM security.", ["supervisor"], "low", None)
+@pytest.mark.parametrize("part, copied", [
+    ("which incidents are linked to it", True),
+    ("Which incidents are linked to LLM10?", True),  # "LLM10" is added, but it is the question's own word
+    ("What is LLM10?", True),
+    ("Explain what LLM10 is, how it works, and how to defend against it", False),  # 6b live: widened
+    ("List the real incidents linked to LLM10, including incident IDs and brief descriptions.", False),
+    ("What is LLM10 and which incidents are linked to it since 2020", False),  # 10 of 12 words copied, adds a year
+    ("", False),
+])
+def test_a_part_must_be_the_users_words(part, copied):
+    assert supervisor.is_copied(part, MIXED) == copied
 
 
-def test_a_worker_that_can_answer_everything_gets_the_users_own_words(found):
+def test_a_rewritten_part_falls_back_to_the_whole_question_visibly(found):
     found.returns([chunk()])
     docs = docs_worker()
-    run(Fake(to("research", "Definitions, attacks and mitigations of X per three documents", whole=True), DONE), docs,
-        question="How can X be mitigated?")
-    assert "Request: How can X be mitigated?" in docs[0].prompts[0]
+    state = run(Fake(to("research", "Explain what LLM10 is and how to defend against it"), DONE), docs, question=MIXED)
+    assert f"Request: {MIXED}" in docs[0].prompts[0] and "Context, the user" not in docs[0].prompts[0]
+    assert state["findings"][0].task == MIXED
+    assert state["fallbacks"] == [("research: the part 'Explain what LLM10 is and how to defend against it' is not the "
+                                  "user's words, it got the whole question")]
+    assert "fallback: research: the part" in state["final"].stop_detail
+
+
+def test_an_overruled_part_records_no_fallback(found, monkeypatch):
+    monkeypatch.setattr(supervisor, "MAX_WORKER_RUNS", 0)
+    state = run(Fake(to("research", "Explain LLM10 in depth")), question=MIXED)
+    assert state["fallbacks"] == [] and state["findings"] == []
+
+
+@pytest.mark.parametrize("question", ["What is the capital of Australia?", "Hello!", "What can you do?"])
+def test_no_worker_gets_the_fixed_reply_never_the_models_words(question):
+    final = run(Fake(DONE), question=question)["final"]
+    assert (final.answer, final.agents_used, final.confidence, final.stop_reason, final.sources) == (
+        supervisor.SCOPE_REPLY, ["supervisor"], "low", None, [])
+
+
+def refused_docs():
+    return Fake(search(), SUFFICIENT), Fake(message(REFUSAL))
+
+
+def verified_data():
+    return Fake(sql(RISKS_SQL), SUFFICIENT, approved("LLM01")), Fake(message("There are ten risks [1]."))
+
+
+@pytest.mark.parametrize("research_part, missing", [
+    ("What is LLM10", "What is LLM10"),
+    ("Explain LLM10 in depth", MIXED),  # after a fallback the part was the whole question
+])
+def test_a_part_left_without_evidence_is_named_and_lowers_confidence(found, db, research_part, missing):
+    found.returns([chunk()])
+    sup = Fake(to("research", research_part), to("data", "which incidents are linked to it"), DONE)
+    final = run(sup, refused_docs(), verified_data(), question=MIXED)["final"]
+    assert final.answer == f"There are ten risks [1].\n\nCould not be answered from the sources: {missing}"
+    assert (final.confidence, final.stop_reason) == ("low", None)
+
+
+def test_a_later_run_of_the_same_worker_makes_up_for_its_failed_part(found):
+    found.returns([chunk()], [chunk()])
+    docs = Fake(search(), SUFFICIENT, search(), SUFFICIENT, APPROVED), Fake(message(REFUSAL), message("It is X [1]."))
+    final = run(Fake(to("research", "What is LLM10"), to("research", "What is LLM10?"), DONE), docs,
+                question=MIXED)["final"]
+    assert final.answer == "It is X [1]." and final.confidence == "high"
 
 
 # --- Checking worker results ---
@@ -135,7 +193,7 @@ def test_failed_worker_is_an_observation_not_a_crash(found):
     sup = Fake(to("research"), DONE)
     final = run(sup, research_llms)["final"]
     assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
-    assert "research (the task): failed, BadRequestError" in final.stop_detail
+    assert "research (Q?): failed, BadRequestError" in final.stop_detail
     assert "result: failed (BadRequestError" in sup.prompts[1]
 
 
@@ -156,13 +214,13 @@ def test_data_agent_never_answers_from_memory_after_a_failed_query(db):
 
 def test_report_without_evidence_is_overruled():
     final = run(Fake(to("report")))["final"]
-    assert (final.answer, final.stop_reason) == (REFUSAL, "no_evidence")
+    assert (final.answer, final.agents_used) == (supervisor.SCOPE_REPLY, ["supervisor"])  # no worker ran
 
 
 def test_repeated_task_is_overruled(found):
     found.returns([chunk(score=0.0001)], [chunk(score=0.0001)], [chunk(score=0.0001)])
     refusing = Fake(search(), message("again"), search(), message("again"), search()), Fake()
-    state = run(Fake(to("research", "T"), to("research", "T")), refusing)
+    state = run(Fake(to("research", "What is LLM10"), to("research", "What is LLM10")), refusing, question=MIXED)
     assert len(state["findings"]) == 1 and state["final"].answer == REFUSAL
 
 

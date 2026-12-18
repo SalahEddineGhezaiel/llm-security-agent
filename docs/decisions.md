@@ -297,3 +297,26 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 - **Fix (prompt only):** `SUPERVISOR_PROMPT` says data holds one line per risk and cannot explain a risk, and gives a mixed example (with LLM05, not the test question) where `whole` is false and each worker gets its own part. The split path, merge and renumbering were already tested with fakes (`test_mixed_question_uses_both_workers_and_renumbers`).
 - The "Not covered by the sources:" line of a partial answer (6a's known limit) should not appear when each worker gets only its part. Left as is, checked on the live run.
 - **Alternative:** a code rule forcing two workers when a question names a risk id and "incidents" (brittle keyword matching).
+- **Seen live afterwards (6b run 3):** the split happened (research, then data), but the supervisor wrote research's part as "Explain what LLM10 is, how it works, and how to defend against it". The writer added defenses the LLM10 passage does not state, the research critic rejected all 3 drafts (correctly), and the final answer had no definition but confidence "medium". Replaced by the next entry.
+
+### A worker's part is the user's own words, checked by code (user decision)
+- `RouteDecision.task` is now the words of the question this worker answers, copied. `is_copied(part, question)` = the critic's `is_quote(part, question, part)`: an exact copy passes; otherwise 80% of its words must sit in 4-word runs of the question, and every word it adds must be in the question. "which incidents are linked to it", "Which incidents are linked to LLM10?" and "What is LLM10?" pass; "Explain what LLM10 is, how it works, and how to defend against it" fails (tested, with the 6b live strings).
+- A copied part can say "it" or be too short to stand alone, so code builds the worker's text: the part, then "Context, the user's full question: …", then "Answer only the part above, another agent handles the rest." The finding keeps the part, and the repeat check compares parts.
+- A part that fails the check: the worker gets the whole question, and `SupervisorState.fallbacks` records it (in the supervisor span's output, and as a `fallback:` note in `stop_detail`). A fallback for a run that code then overrules is dropped.
+- **Risk to watch:** inside the worker, the built text is its whole "question": the grader ("every part of the question"), the writer and the judge's `missing` check read the context too, and may treat the other part as missing.
+- **Alternatives:** the model writes a standalone task (widened it twice live); the part alone, no context ("real incidents", "it").
+
+### A part left without evidence is said in the answer (user decision)
+- A research or data finding that is not evidence, with no later run of the same worker that is, is "unanswered". When the answer cites anything, `finish` adds one line per such part: "Could not be answered from the sources: <part>" (after a fallback the part is the whole question), and confidence is "low". A refusal already says it, so it gets no line.
+
+### No worker ran: one fixed reply (user decision)
+- Seen live (6b run 5): asked to "say politely what you cover", the routing model answered "The capital of Australia is Canberra."
+- `RouteDecision.reply` is gone: the routing model's own text never reaches the user. When the supervisor finishes and no worker ran, without a budget or rate-limit stop, `finish` returns `SCOPE_REPLY` (what the assistant covers + 2 example questions), confidence low. It covers off-topic requests, greetings and "what can you do", and also a report asked for with no evidence (no worker ran).
+
+### The quote check rejects a dropped negation (user request)
+- Checked first: the source "should not be treated as a security boundary" and the quote "should be treated as a security boundary" **passed** the tolerant check (6 of 7 words in one run, nothing added).
+- Rule (tolerant path only): reject when the quote skips 1 to 3 source words between two of its parts that are adjacent in the quote, and the skipped words hold a negation (`NEGATIONS`: not, no, never, nor, cannot, without, and "t" for "don't"). The limit of 3 matters: without it, 3 of the recorded stitched quotes are rejected, because a skipped sentence holds a "not" (tested). All 33 recorded quotes keep their labels.
+- Not covered: a quote that adds a negation, or swaps one meaning for another. "not" → "never" passes (same meaning, tested).
+
+### Question 1's answer is a recorded case for step 10 (user decision)
+- `evals/recorded_cases.json` (the step 10 folder): 6b run 1's final answer, its source text, the trace id, and its two errors: "emails, web pages" are in the OWASP Top 10 passage, not the cited cheat sheet; "deterministic" is on the wrong checks (the source: "rely on cheaper deterministic checks for routine traffic"). The judge approved both with exact quotes, so the quote check cannot see them: they are meaning errors. Not tuned for now.

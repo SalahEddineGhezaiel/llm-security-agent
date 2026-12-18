@@ -122,9 +122,8 @@ class RouteDecision(BaseModel):
     next: Literal["research", "data", "report", "finish"]
     whole: bool = Field(description="true when this worker alone can answer the user's entire question: it then gets "
                                     "the question in the user's own words, and task is ignored")
-    task: str = Field(description="For a worker: what it must find, as one standalone question. Empty for finish.")
-    reply: str = Field(description="Only to finish when no worker was needed (a greeting or a request that is not about "
-                                   "LLM or AI security): one or two sentences to the user. Otherwise empty.")
+    task: str = Field(description="When whole is false: the words of the user's question this worker answers, copied. "
+                                  "Empty otherwise.")
 
 
 class ReportDraft(BaseModel):
@@ -141,6 +140,7 @@ class SupervisorState(TypedDict):
     findings: Annotated[list[Finding], operator.add]  # checked results; `supervisor` appends after `verify`
     report: ReportDraft | None  # written by `report`; saving it waits for human approval (step 7)
     worker_runs: int  # the supervisor's own local budget
+    fallbacks: Annotated[list[str], operator.add]  # copied parts code rejected: that worker got the whole question
     budget: Budget  # the global budget: every node charges it
     stop_reason: StopReason | None
     stop_detail: str
@@ -149,5 +149,5 @@ class SupervisorState(TypedDict):
 
 
 def initial_supervisor_state(question: str, budget: Budget) -> SupervisorState:
-    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0,
+    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0, fallbacks=[],
                            budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=None)

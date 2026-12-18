@@ -11,6 +11,7 @@ approved, never the model.
 import difflib
 import re
 import unicodedata
+from itertools import pairwise
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,6 +27,7 @@ NOT_COVERED = "Not covered by the sources:"
 # invented ones and claims echoed as quotes <= 0.79.
 QUOTE_MATCH = 0.8
 QUOTE_RUN = 4
+NEGATIONS = {"not", "no", "never", "nor", "cannot", "without", "t"}  # "t": _plain splits "don't" into "don t"
 
 JUDGE_PROMPT = """You check an answer about LLM security against the sources it cites. You do not use your own knowledge.
 Return one check for every numbered claim:
@@ -139,7 +141,11 @@ def is_quote(quote: str, source: str, claim: str = "") -> bool:
     blocks = difflib.SequenceMatcher(None, words, src, autojunk=False).get_matching_blocks()
     matched = {i for b in blocks if b.size >= QUOTE_RUN for i in range(b.a, b.a + b.size)}
     added = {w for i, w in enumerate(words) if i not in matched} & set(_plain(claim).split()) - set(src)
-    return bool(words) and len(matched) >= QUOTE_MATCH * len(words) and not added
+    # A word or two the quote deletes from inside a sentence must not flip it: "should not be" copied as "should be".
+    # (Up to 3 words: a stitched quote skips whole sentences, which may hold a "not" of their own.)
+    flips = any(x.a + x.size == y.a and 0 < y.b - x.b - x.size <= 3 and NEGATIONS & set(src[x.b + x.size:y.b])
+                for x, y in pairwise(blocks) if x.size and y.size)
+    return bool(words) and len(matched) >= QUOTE_MATCH * len(words) and not added and not flips
 
 
 def _said(text: str) -> str:
