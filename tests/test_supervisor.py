@@ -381,7 +381,9 @@ def test_report_run_without_evidence_refuses_and_writes_nothing(found, db):
 
 def test_report_run_says_which_worker_found_nothing_and_caps_confidence(found, db):
     found.returns([chunk()])
-    final = report_run(to("report", subject="injection"), docs_worker(), refused_data())["final"]
+    # the judge also says the incidents are missing: coverage is code's note, not a reason to rewrite the report
+    final = report_run(to("report", subject="injection"), docs_worker(), refused_data(),
+                       reviews=(approved(missing="the real incidents"),))["final"]
     assert final.answer == f"{REPORT}\n\n{supervisor.NOTHING_FOUND['data']}"
     assert (final.confidence, final.stop_reason) == ("medium", None)
     assert "Could not be answered" not in final.answer  # the part would be the whole question
