@@ -327,7 +327,7 @@ def report_run(first, docs, data, writer=None, **kw):
 
 
 RESEARCH_Q, DATA_Q = ("What do the documents say about injection?",
-                      "What incidents or framework mappings does the database have on injection?")
+                      "What incidents does the database have on injection?")
 
 
 def refused_data():  # its query fails and its router writes no other: it refuses
@@ -382,10 +382,28 @@ def test_report_run_says_which_worker_found_nothing_and_caps_confidence(found, d
     assert "Could not be answered" not in final.answer  # the part would be the whole question
 
 
-def test_report_run_with_a_failed_worker_is_low(found):
+def not_approved_data():  # the judge rejects all 3 drafts
+    return (Fake(sql(RISKS_SQL), SUFFICIENT, *[rejected()] * 3), Fake(*[message("Use regex [1].")] * 3))
+
+
+def stopped_data():  # its local budget ends before its answer is checked
+    return Fake(sql(RISKS_SQL), SUFFICIENT), Fake(message("There are ten risks [1]."))
+
+
+@pytest.mark.parametrize("data, status", [
+    (lambda: (Fake(bad_request(), bad_request()), Fake()), "failed"),
+    (not_approved_data, "not_approved"),
+    (stopped_data, "incomplete"),
+])
+def test_report_run_says_which_worker_could_not_be_verified_and_is_low(found, db, data, status):
     found.returns([chunk()])
-    final = report_run(to("report", subject="injection"), docs_worker(), (Fake(bad_request(), bad_request()), Fake()))["final"]
-    assert final.answer == REPORT and final.confidence == "low" and "data (" in final.stop_detail
+    # data's local budget: 1 routing + 4 research used; 6 left for a stopped worker (2 kept for the report), else plenty
+    calls = 1 + 4 + 3 + 2 if status == "incomplete" else 30
+    state = report_run(to("report", subject="injection"), docs_worker(), data(),
+                       budget=supervisor.GLOBAL_BUDGET.model_copy(update={"max_llm_calls": calls}))
+    final = state["final"]
+    assert state["findings"][1].status == status
+    assert final.answer == f"{REPORT}\n\n{supervisor.NOT_VERIFIED['data']}" and final.confidence == "low"
 
 
 def test_report_with_a_bad_citation_is_rewritten_once(found, db):

@@ -347,3 +347,14 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 - **Rule:** `RouteDecision.subject`, the topic of this worker's part copied from the question ("LLM10", "prompt injection"). `is_subject` (code) checks its words appear together and in order in the question, case and punctuation ignored. A split question's worker gets "<part> (subject: <subject>)", and every node in the worker sees just that, so `research.py` is unchanged. A failed subject: the whole question, recorded in `fallbacks`. `whole=true`: the question verbatim, subject ignored. Findings keep the copied part; the repeat check compares parts.
 - **Report runs:** code writes each worker's question from the subject: research "What do the documents say about <subject>?", data "What incidents or framework mappings does the database have on <subject>?" (replaces the fixed lines appended to the user's question). The report worker still gets the user's question. A failed subject: both workers get the user's question, recorded in `fallbacks`.
 - **Alternatives:** the context only for the router (above); the model writes a standalone question (it widened tasks in 6a and 6b).
+
+### A report run asks the data worker for incidents only (user decision)
+- **Seen live (6c, question 4, trace b7e07c35369e8e24ef1f312ab29ce544):** asked "What incidents or framework mappings does the database have on prompt injection?", the data worker listed 5 correct incidents, and the judge rejected all 3 drafts with "missing: Any additional framework mappings beyond the LLM01 identifier": it read "or" as two parts that both had to be covered. The report was written without incidents.
+- **Rule:** the data question in a report run is "What incidents does the database have on <subject>?".
+- **Known limit (`shortcut:` comment):** a report never includes framework mappings yet, even when the user asks for them. Not built now.
+
+### A report run says which worker could not be verified (user decision)
+- Every research or data worker that ended without evidence adds one note line to the final answer. Found nothing (`refused`, `empty`): `NOTHING_FOUND`, confidence capped at medium. Not approved, failed or stopped early: `NOT_VERIFIED` ("…could not be verified, so it is not included"), confidence low. One test per status.
+
+### The extra generation in the traces is a failed request, not an uncharged call (checked)
+- Q3 (12 generations, 11 calls charged) and Q4 (20 vs 19): each trace has one generation at level ERROR with no output: Groq's 400 `json_validate_failed` with an empty `failed_generation`, from the strict JSON mode. `structured()` then gets the same schema through a tool call (`with_fallbacks`). `ask` wraps both and charges one call (the time of both). No code change. It does use one Groq request of the daily quota.

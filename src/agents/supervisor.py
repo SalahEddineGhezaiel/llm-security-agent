@@ -108,10 +108,15 @@ SCOPE_REPLY = (
 # In a report run code writes each worker's question from the subject: the user's ("...with real incidents") would make
 # research look for incidents it doesn't hold.
 REPORT_QUESTIONS = {"research": "What do the documents say about {subject}?",
-                    "data": "What incidents or framework mappings does the database have on {subject}?"}
-# A worker that found nothing in a report run: said in the answer, confidence capped at medium.
+                    # Incidents only: asked "incidents or framework mappings", the judge required both (6c live, Q4).
+                    # shortcut: a report never includes framework mappings, even when asked; add a mapping run if needed
+                    "data": "What incidents does the database have on {subject}?"}
+# A report-run worker that ended without evidence, said in the answer. Found nothing: confidence capped at medium.
 NOTHING_FOUND = {"research": "Note: the documents had nothing on this subject.",
-                 "data": "Note: the database had no incidents, counts or mappings on this subject."}
+                 "data": "Note: the database had no incidents on this subject."}
+# Not approved, failed or stopped early: confidence low.
+NOT_VERIFIED = {"research": "Note: what the documents say could not be verified, so it is not included.",
+                "data": "Note: the incidents from the database could not be verified, so they are not included."}
 # Kept for the report while research and data run, in a report run only: two calls (draft + one rewrite). The report's
 # prompt holds only the findings' answers, so 10K tokens covers both calls (revisit after the live runs).
 REPORT_RESERVE = {"llm_calls": 2, "tokens": 10_000}
@@ -295,9 +300,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         notes += [f"{f.worker} ({f.task}): {f.status}, {f.detail}" for f in findings if f.status not in EVIDENCE]
         notes += [f"fallback: {x}" for x in state["fallbacks"]]
         wants = state["wants_report"]
-        # A report run: each worker had the whole subject, so say which one found nothing (not "which part")
+        # A report run: each worker had the whole subject, so say which worker ended without evidence, and why
         nothing = [f.worker for f in findings if wants and f.status in ("refused", "empty")]
-        weak = wants and any(f.status in ("failed", "not_approved", "incomplete") for f in findings)
+        weak = [f.worker for f in findings if wants and f.status in ("failed", "not_approved", "incomplete")]
         # A part that ended without evidence, and no later run of the same worker made up for it (user decision)
         unanswered = [] if wants else list(dict.fromkeys(f.task for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
             g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
@@ -316,8 +321,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
             reason = reason or "no_evidence"
         if cited and unanswered:  # a refusal already says it; an answer must say which part is missing
             answer += "\n\n" + "\n".join(f"Could not be answered from the sources: {t}" for t in unanswered)
-        if cited and nothing:
-            answer += "\n\n" + "\n".join(NOTHING_FOUND[w] for w in nothing)
+        if cited and (nothing or weak):
+            answer += "\n\n" + "\n".join(
+                (NOTHING_FOUND if f.worker in nothing else NOT_VERIFIED)[f.worker] for f in findings if f.worker in nothing + weak)
         levels = ["low", "medium", "high"]
         if reason or not cited or unanswered or weak or (report and report.feedback):
             confidence = "low"
