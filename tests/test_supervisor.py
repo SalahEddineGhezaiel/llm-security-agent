@@ -1,16 +1,19 @@
 """The supervisor graph, offline: real worker graphs on the in-memory MCP server, scripted models instead of Groq.
 Each role has its own fake, so a test shows who was asked what."""
 import asyncio
+import json
 
 import pytest
 
 from src.agents import research, supervisor
-from src.agents.report import merge
+from src.agents.critic import ClaimCheck, Review, code_checks, judge_feedback, split_claims
+from src.agents.report import body, merge, without_recommendations, write_report
 from src.agents.state import FinalAnswer, Finding, RouteDecision, Source, initial_supervisor_state
 from src.core.budgets import Budget
+from src.core.config import ROOT
 from src.core.mcp_client import open_tools
 from src.mcp_server import server
-from src.rag.generate import REFUSAL
+from src.rag.generate import REFUSAL, check_citations
 from tests.test_research_agent import (
     APPROVED,
     RISKS_SQL,
@@ -42,6 +45,7 @@ def to(worker, part="", subject="LLM10", report=False):
     return RouteDecision(next=worker, whole=not part, task=part, subject=subject, wants_report=report)
 
 
+RECORDED = ROOT / "evals" / "recorded_cases.json"
 DONE = RouteDecision(next="finish", whole=False, task="", subject="", wants_report=False)
 MIXED = "What is LLM10 and which incidents are linked to it?"
 
@@ -322,8 +326,9 @@ def test_supervisor_rate_limited_ends_the_run():
 REPORT = "# Injection report\n## Summary\nTreat retrieved content as data [1]."
 
 
-def report_run(first, docs, data, writer=None, **kw):
-    return run(Fake(first), docs, data, writer=writer or Fake(message(REPORT)), question=REPORT_Q, **kw)
+def report_run(first, docs, data, writer=None, reviews=(APPROVED,), **kw):
+    """reviews: the report judge's answers. It is the fast model, so the supervisor's fake gives them."""
+    return run(Fake(first, *reviews), docs, data, writer=writer or Fake(message(REPORT)), question=REPORT_Q, **kw)
 
 
 RESEARCH_Q, DATA_Q = ("What do the documents say about injection?",
@@ -341,7 +346,7 @@ def test_report_run_collects_research_then_data_then_writes_with_one_routing_cal
     monkeypatch.setattr(server, "REPORTS_DIR", tmp_path)
     found.returns([chunk()])
     docs, data, writer = docs_worker(), verified_data(), Fake(message(REPORT))
-    state = report_run(first, docs, data, writer)  # one scripted routing call: a second would fail the test
+    state = report_run(first, docs, data, writer)  # one routing call, then the judge: a second route would fail
     final, report = state["final"], state["report"]
     assert state["wants_report"] and final.agents_used == ["supervisor", "research", "data", "report"]
     # code writes each worker's question from the subject; only the report sees the user's request
@@ -368,7 +373,7 @@ def test_report_subject_not_in_the_question_gives_both_workers_the_question_visi
 
 def test_report_run_without_evidence_refuses_and_writes_nothing(found, db):
     found.returns([chunk()])
-    state = report_run(to("report", subject="injection"), refused_docs(), refused_data(), Fake())  # the writer is never called
+    state = report_run(to("report", subject="injection"), refused_docs(), refused_data(), Fake(), reviews=())
     final = state["final"]
     assert [f.status for f in state["findings"]] == ["refused", "refused"] and state["report"] is None
     assert (final.answer, final.stop_reason, final.confidence) == (REFUSAL, "no_evidence", "low")
@@ -398,7 +403,7 @@ def stopped_data():  # its local budget ends before its answer is checked
 def test_report_run_says_which_worker_could_not_be_verified_and_is_low(found, db, data, status):
     found.returns([chunk()])
     # data's local budget: 1 routing + 4 research used; 6 left for a stopped worker (2 kept for the report), else plenty
-    calls = 1 + 4 + 3 + 2 if status == "incomplete" else 30
+    calls = 1 + 4 + 3 + 4 if status == "incomplete" else 30
     state = report_run(to("report", subject="injection"), docs_worker(), data(),
                        budget=supervisor.GLOBAL_BUDGET.model_copy(update={"max_llm_calls": calls}))
     final = state["final"]
@@ -410,22 +415,23 @@ def test_report_with_a_bad_citation_is_rewritten_once(found, db):
     found.returns([chunk()])
     writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
     final = report_run(to("report", subject="injection"), docs_worker(), refused_data(), writer)["final"]
-    assert "[3] is not one of the sources." in writer.prompts[1]
-    assert final.confidence == "medium" and final.budget_used.llm_calls == 1 + 4 + 3 + 2
+    assert "[3] is not one of the sources." in writer.prompts[1]  # the code checks fail: no judge call for that draft
+    assert final.confidence == "medium" and final.budget_used.llm_calls == 1 + 4 + 3 + 2 + 1
 
 
 def test_report_still_wrong_after_its_rewrite_is_flagged(found, db):
     found.returns([chunk()])
     still_wrong = message("# R\nTreat retrieved content as data [1]. Also log it [3].")  # [1] is fine: low for [3]
-    final = report_run(to("report", subject="injection"), docs_worker(), refused_data(), Fake(still_wrong, still_wrong))["final"]
+    final = report_run(to("report", subject="injection"), docs_worker(), refused_data(), Fake(still_wrong, still_wrong),
+                       reviews=())["final"]
     assert final.confidence == "low" and "[3] is not one of the sources." in final.stop_detail
 
 
-@pytest.mark.parametrize("report, local", [(False, 14), (True, 12)])
+@pytest.mark.parametrize("report, local", [(False, 14), (True, 10)])
 def test_the_report_reserve_cuts_research_and_data_only_in_a_report_run(found, db, report, local):
     found.returns([chunk()])
     budget = supervisor.GLOBAL_BUDGET.model_copy(update={"max_llm_calls": 15})
-    if report:  # 1 routing call: 14 left, 2 kept for the report
+    if report:  # 1 routing call: 14 left, 4 kept for the report
         state = report_run(to("report", subject="injection"), docs_worker(), refused_data(), budget=budget)
     else:
         state = run(Fake(to("research"), DONE), docs_worker(), budget=budget)
@@ -433,21 +439,70 @@ def test_the_report_reserve_cuts_research_and_data_only_in_a_report_run(found, d
     assert (state["report"] is not None) == report
 
 
-def test_report_worst_case_both_workers_spend_their_whole_budget_and_the_report_is_still_rewritten(found, db):
+def test_report_worst_case_both_workers_spend_their_whole_budget_and_the_report_is_still_judged_twice(found, db):
     found.returns([chunk("p1")], [chunk("p2")], [chunk("p3")])  # new evidence each time, so every round is graded
     docs = (Fake(search(), insufficient(), message("again"), search(), insufficient(), message("again"), search(),
                  SUFFICIENT, rejected(), rejected(), APPROVED), Fake(*[message("Use regex [1].")] * 3))  # 14 calls
-    # data gets 30 - 1 - 14 - 2 = 13 calls and spends them until its budget stops it (12 + no room for a rewrite)
+    # data gets 30 - 1 - 14 - 4 = 11 calls and spends them until its budget stops it (10 + no room for a rewrite)
     data = (Fake(sql("SELECT id FROM owasp_llm_risks"), insufficient(), message("again"),
                  sql("SELECT name FROM owasp_llm_risks"), insufficient(), message("again"), sql(RISKS_SQL),
-                 SUFFICIENT, rejected(), rejected()), Fake(*[message("Use regex [1].")] * 2))
-    writer = Fake(message("# R\nTreat retrieved content as data [3]."), message("# R\nTreat retrieved content as data [1]."))
-    state = report_run(to("report", subject="injection"), docs, data, writer)
+                 SUFFICIENT, rejected()), Fake(message("Use regex [1].")))
+    draft = message("# R\nTreat retrieved content as data [1].")
+    writer = Fake(draft, draft)  # draft, judge (rejects), rewrite, judge (approves): all 4 kept calls
+    state = report_run(to("report", subject="injection"), docs, data, writer, reviews=(rejected(), APPROVED))
     research_used, data_used = (f.result.budget_used for f in state["findings"])
     assert (research_used.llm_calls, research_used.max_llm_calls) == (14, 14)
-    assert data_used.max_llm_calls == 13 and state["findings"][1].status == "incomplete"
-    assert state["report"].feedback == "" and len(writer.prompts) == 2  # written and rewritten once
-    assert state["final"].budget_used.llm_calls == 1 + 14 + 12 + 2
+    assert (data_used.llm_calls, data_used.max_llm_calls) == (10, 11) and state["findings"][1].status == "incomplete"
+    assert state["report"].feedback == "" and len(writer.prompts) == 2 and "regex" in writer.prompts[1]
+    assert state["final"].budget_used.llm_calls == 1 + 14 + 10 + 4
+
+
+def test_report_rejected_by_the_judge_twice_is_low_and_names_the_claims(found, db):
+    found.returns([chunk()])
+    draft = message("# R\nTreat retrieved content as data [1].")
+    state = report_run(to("report", subject="injection"), docs_worker(), refused_data(), Fake(draft, draft),
+                       reviews=(rejected(), rejected()))
+    final = state["final"]
+    assert final.answer.startswith("# R") and final.confidence == "low"  # returned, for the human reviewer (step 7)
+    assert '"Treat retrieved content as data." [1]: the cited source does not state: regex' in final.stop_detail
+
+
+def test_report_without_room_for_its_judge_is_not_checked():
+    # Through the graph the reserve always leaves the judge room; here only the draft fits (1 call left)
+    finding = Finding(worker="research", task="t", result=answer(), status="verified",
+                      sources=[(Source(n=1, kind="document", label="Doc", ref="p1"), "Treat retrieved content as data.")])
+    writer, judge = Fake(message(REPORT)), Fake()
+    draft, used = asyncio.run(write_report(writer, judge, "Q?", [finding], Budget(max_llm_calls=2, llm_calls=1)))
+    assert draft.feedback == "- The report was not checked against its sources (budget)." and used.llm_calls == 2
+
+
+def test_no_research_evidence_means_no_recommendations_section(found, db):
+    found.returns([chunk()])
+    writer = Fake(message("# R\n## Incidents\nThere are ten risks [1].\n## Recommendations\n- Patch promptly [1].\n"
+                          "## Sources\nThe database [1]."))
+    state = report_run(to("report", subject="injection"), refused_docs(), verified_data(), writer,
+                       reviews=(approved("LLM01 | Prompt Injection", "LLM01 | Prompt Injection"),))
+    content = state["report"].content
+    assert "Recommendations" not in content and "Patch" not in content and "## Sources" in content
+
+
+def test_recorded_report_recommendations_are_rejected_and_removed():
+    """6c Q4 run 2 (evals/recorded_cases.json): three recommendation bullets cited the incidents table."""
+    case = next(c for c in json.loads(RECORDED.read_text(encoding="utf-8")) if "recommendations" in c["name"])
+    sources = [(Source(**{k: v for k, v in s.items() if k != "text"}), s["text"]) for s in case["sources"]]
+    draft = check_citations(case["answer"], 0)["text"]
+    claims = [c.text for c in split_claims(body(draft))]
+    bullets = [e["claim"] for e in case["errors"]]
+    assert all(b in claims for b in bullets) and code_checks(body(draft), sources) == ""  # what let them through
+    # a scripted judge: every claim quoted from the table, the bullets flagged in the judge's usual words
+    quote = "EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711)"
+    review = Review(missing="", checks=[ClaimCheck(claim=n, quote=quote, unsupported=(
+        "the recommendation itself, which the incidents do not give" if c in bullets else ""))
+        for n, c in enumerate(claims, 1)])
+    feedback = judge_feedback(review, body(draft), sources)
+    assert all(f'"{b}" [1]: the cited source does not state' in feedback for b in bullets)
+    kept = without_recommendations(draft)
+    assert not any(b[:30] in kept for b in bullets) and "## Information Disclosure" in kept
 
 
 # --- Pieces ---

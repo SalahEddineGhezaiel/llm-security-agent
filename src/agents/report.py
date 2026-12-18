@@ -5,8 +5,10 @@ with LangGraph's `interrupt`. Least privilege is enforced by what the agent hold
 """
 import re
 
-from src.agents.critic import cited_in, code_checks
-from src.agents.research import ask
+from langchain_core.exceptions import OutputParserException
+
+from src.agents.critic import JUDGE_PROMPT, Review, cited_in, code_checks, judge_feedback, judge_request
+from src.agents.research import ask, structured
 from src.agents.state import Finding, ReportDraft, Source
 from src.core.budgets import Budget
 from src.rag.generate import check_citations
@@ -39,26 +41,57 @@ def merge(findings: list[Finding]) -> tuple[list[str], list[tuple[Source, str]]]
     return answers, sources
 
 
+RECOMMENDATIONS = re.compile(r"^#+\s*.*(recommend|mitigat|prevent|defen)", re.IGNORECASE | re.MULTILINE)
+
+
+def without_recommendations(content: str) -> str:
+    """Drop a recommendations section: from its heading to the next heading of the same or a higher level."""
+    if not (m := RECOMMENDATIONS.search(content)):
+        return content
+    level = len(m[0]) - len(m[0].lstrip("#"))
+    end = re.compile(rf"^#{{1,{level}}}\s", re.MULTILINE).search(content, m.end())
+    return (content[:m.start()] + (content[end.start():] if end else "")).strip()
+
+
 def body(content: str) -> str:
     """Headings are titles, not claims: the citation checks would flag a long one as uncited."""
     return "\n".join(line for line in content.splitlines() if not line.lstrip().startswith("#"))
 
 
-async def write_report(strong, question: str, findings: list[Finding], budget: Budget) -> tuple[ReportDraft, Budget]:
-    """One draft, the free code checks (the critic's), and one rewrite if they fail and the budget allows it.
-    No LLM judge: every finding was already approved by its worker's critic, and the checks catch a report that
-    cites a source that doesn't exist or adds an id or number the cited source lacks."""
+async def write_report(strong, fast, question: str, findings: list[Finding], budget: Budget,
+                       recommendations: bool = True) -> tuple[ReportDraft, Budget]:
+    """Draft, then the free code checks, then the critic's judge (fast model); one rewrite if either rejects it, and the
+    same checks again. Still rejected: returned with the problems in `feedback` (the human reviewer of step 7 needs
+    them). recommendations=False (no verified research finding): code removes that section, the facts can't back it
+    (seen live, 6c Q4: three recommendation bullets cited the incidents table)."""
     answers, sources = merge(findings)
     user = f"Request: {question}\n\nFindings:\n\n" + "\n\n".join(answers)
+
+    async def checked(content: str, budget: Budget) -> tuple[str, Budget]:
+        if feedback := code_checks(body(content), sources):
+            return feedback, budget
+        if budget.short_of(llm_calls=1):
+            return "- The report was not checked against its sources (budget).", budget
+        reply, budget = await ask(structured(fast, Review), fast.model_name, budget, JUDGE_PROMPT,
+                                  judge_request(question, body(content), sources))
+        if not (review := reply["parsed"]):
+            raise OutputParserException(f"The model returned no valid Review: {reply['parsing_error']}")
+        # Coverage is not the judge's to decide here: code adds a note for every part a worker could not give
+        return judge_feedback(review.model_copy(update={"missing": ""}), body(content), sources), budget
+
+    def written(msg) -> str:
+        content = check_citations(str(msg.text), 0)["text"].strip()
+        return content if recommendations else without_recommendations(content)
+
     msg, budget = await ask(strong, strong.model_name, budget, REPORT_PROMPT, user)
-    content = check_citations(str(msg.text), 0)["text"].strip()
-    feedback = code_checks(body(content), sources)
-    if feedback and not budget.short_of(llm_calls=1):
+    content = written(msg)
+    feedback, budget = await checked(content, budget)
+    if feedback and not budget.short_of(llm_calls=2):  # the rewrite and its check
         msg, budget = await ask(strong, strong.model_name, budget, REPORT_PROMPT,
                                 f"{user}\n\nYour report:\n{content}\n\nIt was rejected:\n{feedback}\n\n"
                                 "Write the corrected report only. Remove what the findings do not state. Keep the rest.")
-        content = check_citations(str(msg.text), 0)["text"].strip()
-        feedback = code_checks(body(content), sources)
+        content = written(msg)
+        feedback, budget = await checked(content, budget)
     first = content.splitlines()[0] if content else ""
     title = first.lstrip("# ").strip() if first.startswith("#") else question
     cited = set(cited_in(content))

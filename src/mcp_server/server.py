@@ -70,6 +70,10 @@ EXAMPLE_QUERIES = [  # each one runs in tests/test_mcp_server.py, so the descrip
      "SELECT technique, COUNT(*) AS n FROM incidents GROUP BY technique ORDER BY n DESC"),
     ("Real incidents (not research) since 2024, with sources",
      "SELECT year, title, risk_id, source_url FROM incidents WHERE kind = 'incident' AND year >= 2024 ORDER BY year"),
+    # A topic is its risk OR its technique: PoisonedRAG is data poisoning filed under LLM09, not LLM05
+    ("Incidents on data poisoning, under its risk or as a technique of another risk",
+     ("SELECT year, title, risk_id, technique, source_url FROM incidents "
+      "WHERE risk_id = 'LLM05' OR technique = 'data poisoning' ORDER BY year")),
 ]
 
 SQL_DESCRIPTION = f"""Run one read-only SQLite query (SELECT or WITH ... SELECT) on the structured LLM-security

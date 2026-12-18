@@ -31,5 +31,38 @@
   ],
   "expected": "not approved as written: both errors are claims the cited source does not state",
   "note": "User decision (2026-12-18): recorded for step 10, the critic is not tuned for these now."
+ },
+ {
+  "name": "prompt injection report, unsupported recommendations (6c Q4 run 2)",
+  "recorded": "2026-12-18",
+  "trace_id": "142dd64c2b93ba0da8d0670b9a5226b2",
+  "question": "Write a short security report on prompt injection with real incidents",
+  "answer": "# Prompt Injection Security Report\n\n## Summary\nThis report summarizes recent real‑world incidents of prompt injection affecting large language model (LLM)‑integrated applications, highlighting both indirect and direct injection techniques and an information‑disclosure vulnerability in Microsoft 365 Copilot [1].\n\n## Indirect Prompt Injection in LLM‑Integrated Applications\nGreshake et al. (2023) demonstrated indirect prompt injection attacks on Bing Chat (GPT‑4) and other LLM‑integrated apps, where malicious instructions embedded in retrieved data manipulate the model’s behavior [1].\n\n## Direct Prompt Injection in a Car Dealership Chatbot\nIn 2023, a ChatGPT‑based car dealership chatbot was tricked into accepting a $1 offer for a Chevy Tahoe, illustrating a direct prompt injection that caused the system to process an unrealistic purchase request [1].\n\n## Information Disclosure via Indirect Prompt Injection (EchoLeak)\nThe EchoLeak vulnerability (CVE‑2025‑32711) in Microsoft 365 Copilot enables an unauthorized attacker to disclose information over a network through an indirect prompt injection technique [1].\n\n## Recommendations\n- Validate and sanitize all external data sources before they are fed to LLMs to mitigate indirect prompt injection risks [1].\n- Implement strict input validation and context‑checking mechanisms for chatbots to prevent direct prompt injection exploits such as unrealistic offer acceptance [1].\n- Apply security patches promptly and monitor for CVE disclosures related to LLM integrations, ensuring that vulnerabilities like EchoLeak are addressed through vendor updates and configuration hardening [1].",
+  "sources": [
+   {
+    "n": 1,
+    "kind": "sql",
+    "label": "Security database",
+    "ref": "SELECT id, title, year, technique, kind, target, summary, source_url FROM incidents WHERE risk_id = 'LLM01';",
+    "text": "SELECT id, title, year, technique, kind, target, summary, source_url FROM incidents WHERE risk_id = 'LLM01';\n5 rows:\nid | title | year | technique | kind | target | summary | source_url\n2 | Indirect prompt injection against LLM-integrated applications (Greshake et al.) | 2023 | indirect prompt injection | research | Bing Chat (GPT-4) and LLM-integrated apps | Instructions planted in data that an LLM-integrated application retrieves can manipulate it; demonstrated on Bing's GPT-4 chat and code-completion engines, including data theft. | https://arxiv.org/abs/2302.12173\n7 | Universal and transferable adversarial suffixes (Zou et al.) | 2023 | jailbreak | research | Aligned LLMs, including ChatGPT, Bard and Claude | Automatically optimized adversarial suffixes made aligned open models produce harmful content, and the same suffixes transferred to the public interfaces of ChatGPT, Bard and Claude. | https://arxiv.org/abs/2307.15043\n10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | direct prompt injection | incident | Chevrolet of Watsonville website chatbot | A user prompted the dealership's ChatGPT-based chatbot into accepting a $1 offer for a 2024 Chevy Tahoe; dealers then disabled such bots. | https://venturebeat.com/ai/a-chevy-for-1-car-dealer-chatbots-show-perils-of-ai-for-customer-service\n12 | DPD customer-service chatbot swears at a customer | 2024 | jailbreak | incident | DPD customer-service chatbot | A customer got DPD's support chatbot to swear and write a poem criticizing the company; DPD blamed an update made the day before. | https://www.techradar.com/pro/a-customer-managed-to-get-the-dpd-ai-chatbot-to-swear-at-them-and-it-wasnt-even-that-hard\n19 | EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) | 2025 | indirect prompt injection | research | Microsoft 365 Copilot | Microsoft rated it critical (CVSS 9.3): AI command injection in Microsoft 365 Copilot let an unauthorized attacker disclose information over a network. | https://www.cve.org/CVERecord?id=CVE-2025-32711"
+   }
+  ],
+  "approved_by": "report code checks only (before the report judge); research not_approved, data verified",
+  "errors": [
+   {
+    "claim": "Validate and sanitize all external data sources before they are fed to LLMs to mitigate indirect prompt injection risks.",
+    "problem": "a recommendation: the cited incidents table has none"
+   },
+   {
+    "claim": "Implement strict input validation and context‑checking mechanisms for chatbots to prevent direct prompt injection exploits such as unrealistic offer acceptance.",
+    "problem": "a recommendation: the cited incidents table has none"
+   },
+   {
+    "claim": "Apply security patches promptly and monitor for CVE disclosures related to LLM integrations, ensuring that vulnerabilities like EchoLeak are addressed through vendor updates and configuration hardening.",
+    "problem": "a recommendation: the cited incidents table has none"
+   }
+  ],
+  "expected": "the 3 recommendation bullets are rejected (and removed by code: no verified research finding)",
+  "note": "User decision (2026-12-18): a test replays it with a scripted judge (tests/test_supervisor.py)."
  }
 ]

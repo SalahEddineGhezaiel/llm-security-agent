@@ -358,3 +358,19 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 
 ### The extra generation in the traces is a failed request, not an uncharged call (checked)
 - Q3 (12 generations, 11 calls charged) and Q4 (20 vs 19): each trace has one generation at level ERROR with no output: Groq's 400 `json_validate_failed` with an empty `failed_generation`, from the strict JSON mode. `structured()` then gets the same schema through a tool call (`with_fallbacks`). `ask` wraps both and charges one call (the time of both). No code change. It does use one Groq request of the daily quota.
+
+### The report is judged, with one rewrite (user decision)
+- **Seen live (6c, question 4, trace 142dd64c2b93ba0da8d0670b9a5226b2):** the report's "Recommendations" had 3 bullets citing the incidents table, which holds no recommendations. `code_checks` passed them: the citation number was valid. Recorded in `evals/recorded_cases.json`. A test replays it with a scripted judge: the 3 bullets are rejected, and code removes the section.
+- **Rule (`report.write_report`):** draft → `code_checks` → the critic's judge (fast model, `JUDGE_PROMPT`) → one rewrite if either rejects it → the same checks again. Still rejected: the report is returned, confidence low, and the rejected claims are in `stop_detail` (step 7's human reviewer needs them). No room for the judge: "not checked", confidence low.
+- The judge's `missing` is ignored for the report: coverage is code's (a note for every worker that gave no evidence).
+- **Reserve:** `REPORT_RESERVE` = 4 LLM calls (draft, judge, rewrite, judge) and 20K tokens (the judge's prompt holds the cited sources), report local limit 4 calls. Worst case, tested: 1 routing + research 14 + data 10 (its local budget is 11) + report 4 = 29/30.
+- **No research evidence, no recommendations:** without a verified or partial research finding, code removes a recommendations/mitigation section from the report (`without_recommendations`), before its checks.
+
+### The judge's objections are checked in code (user decision)
+- **Checked first (6c Q4 trace):** the claim "Prevention is intrinsic to current generative AI … bound the blast radius once injection succeeds" [4]. The judge received the whole passage (1,986 characters, not cut) and [4] was the right citation. It still said the source does not state "intrinsic to current generative AI", "no reliable prevention mechanism exists today", "defense‑in‑depth" or "bounding the blast radius"; the first three are in it word for word.
+- **Rule (`critic.stated`):** when the judge says the cited source lacks facts, code drops the objection if the source states every fact it names: the phrases it quotes, else the items of its list, each at least 3 words and passing `is_quote` (negation rule included). The claim still needs a valid quote.
+- **Replay (2026-12-18):** all 202 generations in Langfuse, 42 judge calls (35 distinct), 48 objections. 2 dropped, both wrong objections ("in undesired ways", "outside the model": in the source word for word). No correct rejection flipped.
+- **Known limit:** Q4's claim 5 is still rejected: "bounding the blast radius" is the judge's paraphrase of "bound the blast radius", so it fails the word-for-word check. Recorded as a step 10 case (judge false alarms).
+
+### query_sql example: a topic is its risk or its technique
+- Added to `EXAMPLE_QUERIES`: incidents on data poisoning, `WHERE risk_id = 'LLM05' OR technique = 'data poisoning'`. PoisonedRAG is data poisoning filed under LLM09. Seen live (6c Q4): asked for prompt-injection incidents, the data worker filtered on `risk_id = 'LLM01'` and missed Google Bard and Slack AI (indirect prompt injection, filed under LLM10). A different topic, so the prompt doesn't hand it the answer.

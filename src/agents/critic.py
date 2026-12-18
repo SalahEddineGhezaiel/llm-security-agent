@@ -148,6 +148,19 @@ def is_quote(quote: str, source: str, claim: str = "") -> bool:
     return bool(words) and len(matched) >= QUOTE_MATCH * len(words) and not added and not flips
 
 
+def named_facts(unsupported: str) -> list[str]:
+    """The facts the judge says the source lacks: the phrases it quotes, else the items of its list."""
+    quoted = re.findall(r'[“"]([^”"]+)[”"]', unsupported)
+    return quoted or [re.sub(r"^\s*(?:and|or)\s+", "", x) for x in re.split(r"[,;]", unsupported)]
+
+
+def stated(unsupported: str, source: str, claim: str) -> bool:
+    """Does the cited source state every fact the judge names (seen live, 6c Q4: "does not mention 'defense-in-depth'",
+    which the source has)? Each fact needs 3+ words and must pass the quote check, negation rule included."""
+    facts = [f for f in named_facts(unsupported) if f.strip()]
+    return bool(facts) and all(len(_plain(f).split()) >= 3 and is_quote(f, source, claim) for f in facts)
+
+
 def _said(text: str) -> str:
     """Models sometimes write "none" in a field they were told to leave empty."""
     text = text.strip()
@@ -157,10 +170,12 @@ def _said(text: str) -> str:
 def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]) -> str:
     checks, problems = {c.claim: c for c in review.checks}, []
     for n, claim in enumerate(split_claims(draft), 1):
-        check = checks.get(n)
-        if check and (added := _said(check.unsupported)):
+        check, cited = checks.get(n), cited_text(claim, sources)
+        # The judge's objection is checked too: dropped when the source states every fact it names (then the quote
+        # check below still applies)
+        if check and (added := _said(check.unsupported)) and not stated(added, cited, claim.text):
             problem = f"the cited source does not state: {added}"
-        elif not (check and is_quote(check.quote, cited_text(claim, sources), claim.text)):
+        elif not (check and is_quote(check.quote, cited, claim.text)):
             # Seen live (6a): the claim came from [2] but cited [1][4], and "not found" alone never made the writer
             # change the number in 3 drafts. When the quote is in another source, say which.
             other = [s.n for s, text in sources if check and s.n not in claim.cites

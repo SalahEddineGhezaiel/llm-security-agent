@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from src.agents import critic
 from src.agents.critic import (
     ClaimCheck,
     Review,
@@ -138,3 +139,41 @@ def test_a_fact_added_to_a_near_copy_fails():
 def test_a_quote_that_drops_a_negation_fails(quote, passes):
     source = "A guardrail LLM should not be treated as a security boundary on its own."
     assert is_quote(quote, source, "Guardrails are a security boundary.") == passes
+
+
+# --- The judge's objections, checked in code (6c) ---
+
+P13 = ("Apply the controls below as defense-in-depth, since no single control is sufficient. Others bound the blast "
+       "radius once injection succeeds. Prompt injection is intrinsic to current generative AI: so no reliable "
+       "prevention mechanism exists today. Validate proposed tool arguments and enforce the caller's permissions in "
+       "execution code outside the model. It should not be treated as a security boundary.")
+
+
+@pytest.mark.parametrize("unsupported, dropped", [
+    # Replayed on every recorded judge call: these 2 were the only objections dropped, both wrong
+    ("the source mentions validation but does not explicitly say \u201coutside the model.\u201d", True),
+    ('does not explicitly say "in execution code"', True),
+    # 6c Q4: 3 of its 4 facts are in the source, "bounding the blast radius" is not word for word: kept
+    (("does not state that prevention is \u201cintrinsic to current generative AI\u201d or \u201cno reliable prevention "
+     "mechanism exists today.\u201d It also does not mention \u201cdefense\u2011in\u2011depth\u201d or \u201cbounding the "
+     "blast radius\u201d"), False),
+    ("does not mention \u201cdefense\u2011in\u2011depth\u201d", True),
+    ('"should be treated as a security boundary"', False),  # the negation rule: the source says "should not be"
+    ('"in depth"', False),  # under 3 words: not checked, kept
+    ("regex, policy filters", False),  # a list with no quotes: each item must be in the source
+    ("the recommendation itself, which the incidents do not give", False),
+    ("", False),
+])
+def test_an_objection_is_dropped_only_when_the_source_states_every_fact_it_names(unsupported, dropped):
+    assert critic.stated(unsupported, P13, "claim") == dropped
+
+
+def test_a_dropped_objection_still_needs_a_valid_quote():
+    sources = [(Source(n=1, kind="document", label="OWASP", ref="p8"), P13)]
+    draft = "Apply the controls as defense-in-depth [1]."
+    objection = 'does not mention "defense-in-depth"'
+    good = Review(checks=[ClaimCheck(claim=1, quote="Apply the controls below as defense-in-depth",
+                                     unsupported=objection)], missing="")
+    bad = good.model_copy(update={"checks": [good.checks[0].model_copy(update={"quote": "made up words here today"})]})
+    assert critic.judge_feedback(good, draft, sources) == ""
+    assert "nothing in the cited source was found to support it" in critic.judge_feedback(bad, draft, sources)

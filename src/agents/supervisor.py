@@ -54,7 +54,7 @@ from src.rag.generate import REFUSAL
 # Least privilege: the MCP tools each worker is given. The report agent gets none (no save_report before step 7).
 WORKER_TOOLS: dict[Worker, list[str]] = {"research": ["search_documents"], "data": ["query_sql"], "report": []}
 # Each worker's own limits; Budget.local cuts them to what is left of the global budget. {} = Budget's defaults.
-WORKER_LIMITS: dict[Worker, dict] = {"research": {}, "data": {}, "report": {"max_llm_calls": 2, "max_tool_calls": 0}}
+WORKER_LIMITS: dict[Worker, dict] = {"research": {}, "data": {}, "report": {"max_llm_calls": 4, "max_tool_calls": 0}}
 MAX_WORKER_RUNS = 4  # the supervisor's local budget: research and data runs (the report runs at most once)
 # Why (user decision): two workers at their worst (14 calls each) can't both fit, so the global limit really binds;
 # 240 s of waiting because several workers share gpt-oss-20b's 8K tokens a minute.
@@ -117,9 +117,9 @@ NOTHING_FOUND = {"research": "Note: the documents had nothing on this subject.",
 # Not approved, failed or stopped early: confidence low.
 NOT_VERIFIED = {"research": "Note: what the documents say could not be verified, so it is not included.",
                 "data": "Note: the incidents from the database could not be verified, so they are not included."}
-# Kept for the report while research and data run, in a report run only: two calls (draft + one rewrite). The report's
-# prompt holds only the findings' answers, so 10K tokens covers both calls (revisit after the live runs).
-REPORT_RESERVE = {"llm_calls": 2, "tokens": 10_000}
+# Kept for the report while research and data run, in a report run only: draft, judge, rewrite, judge. The judge's
+# prompt holds the cited sources' text, so 20K tokens (revisit after the live runs).
+REPORT_RESERVE = {"llm_calls": 4, "tokens": 20_000}
 ANSWER_CHARS = 600  # of a finding's answer, in the supervisor's prompt: enough to judge coverage
 
 
@@ -255,7 +255,7 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         # answers instead of going to the report; rare with the reserve, upgrade if the eval shows it
         reserved = wants and decision.next != "report"
         if short := (budget.charge(**REPORT_RESERVE) if reserved else budget).short_of(llm_calls=2):  # a worker needs 2
-            return finish("budget", f"global budget: {short}" + (" (2 calls kept for the report)" if reserved else ""))
+            return finish("budget", f"global budget: {short}" + (f" ({REPORT_RESERVE['llm_calls']} calls kept for the report)" if reserved else ""))
         return update | {"decision": decision, "worker_runs": state["worker_runs"] + (decision.next != "report")}
 
     def worker(name: Worker, graph: CompiledStateGraph):
@@ -285,7 +285,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         budget = state["budget"]
         evidence = [f for f in state["findings"] if f.status in EVIDENCE]
         try:
-            draft, used = await write_report(strong, state["question"], evidence, budget.local(**WORKER_LIMITS["report"]))
+            draft, used = await write_report(strong, fast, state["question"], evidence,
+                                             budget.local(**WORKER_LIMITS["report"]),
+                                             recommendations=any(f.worker == "research" for f in evidence))
         except RateLimited as e:
             return {"stop_reason": "rate_limit", "stop_detail": str(e), "budget": budget.add(e.budget)}
         return {"report": draft, "budget": budget.add(used)}
