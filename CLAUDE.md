@@ -151,8 +151,9 @@ Report agent proposes a report → `interrupt` shows the proposal → human appr
 ### Milestone (after step 7): presentable minimum
 All core course concepts work: from here the project can be presented, even if the steps below are cut or resized.
 
-### Step 7.5: Keep the judge's approved claims in a report (before the presentation)
-**TODO (user, 2026-12-19), to discuss before building.** One wrong verdict from the judge drops the whole research part of a report: research ends `not_approved` after 3 drafts, so it is not evidence, and the report only says the documents could not be verified. It happened in 2 of the 3 live Q4 runs (traces 142dd64c2b93ba0da8d0670b9a5226b2, 246d1eb35cccf765585edf977547c124; the last one is in `evals/recorded_cases.json`). Idea: in a report run, keep only the claims the judge approved from research's last draft, and say in the report that the rest was left out.
+### Step 7.5: Make the report judge reliable, then keep its approved claims (before the presentation)
+**TODO (user, 2026-12-19), to discuss before building.** In the live step 7 run, the judge rejected 12 claims and 10 were true, because it copied the claim instead of the source. Keeping only approved claims would delete true ones. So first make the judge reliable: code numbers the source sentences and the judge returns sentence ids, not quotes. Only then, if a claim is still rejected, drop that claim instead of the whole part.
+The step 7 run, with the judge's answer for each of the 12 rejected claims and the hand verdicts (10 yes, 1 partly, 1 no), is the 4th case in `evals/recorded_cases.json` (trace 024cd7e7fa3ecf7125701a27e0013629). The earlier problem it builds on: one wrong verdict drops the whole research part of a report (6c Q4 runs, traces 142dd64c2b93ba0da8d0670b9a5226b2, 246d1eb35cccf765585edf977547c124).
 
 ### Step 8: API + UI
 **Scope to be confirmed when the cahier des charges arrives.**
@@ -307,7 +308,7 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 6c: DONE
 - Step 7: DONE
 - **Milestone: presentable minimum** (all core course concepts work): REACHED (2026-12-19)
-- Step 7.5 (keep the judge's approved claims in a report): NEXT, before the presentation
+- Step 7.5 (make the report judge reliable, then keep its approved claims): NEXT, before the presentation
 - Step 8: TODO (scope to be confirmed)
 - Step 9: TODO (scope to be confirmed)
 - Step 9.5 (retrieval housekeeping): TODO
@@ -324,7 +325,7 @@ _(Newest first. One short block per finished step.)_
 - Found and fixed while building: (1) a decision that failed validation inside `approve` made the thread unusable (LangGraph replays the stored resume value), so now it pauses again with the error; (2) `approve` recomputed the shown text on resume, so a code change could alter what was approved, so the proposal is now stored in the State.
 - Tests: fast suite 304 pass; `tests/test_hitl.py` 29 tests. 15 one-line mutations of the new rules, all caught (2 only after strengthening a test). `pytest -m slow`: 35 pass (76 s, a23 did not flake). Ruff clean.
 - Live (tracing on): one report run before the stored-proposal fix (its checkpoints moved to `storage/checkpoints-before-proposal.db`; it can't be resumed with the new State, delete it when you like), then one on the final code, "Write a short security report on prompt injection with real incidents": 15 LLM calls, 67 s of rate-limit wait, paused (thread 17b920e2cbd443f985f2d5e7a1390b0e, trace 024cd7e7fa3ecf7125701a27e0013629). Then, each in a new process: `--status`, `--approve` (saved `reports/20261219-180817-prompt-injection-in-large-language-model-applications-securi.md`, byte-identical to the draft shown), `--approve` again ("already finished"), unknown thread ("No run with this thread id."), `--reject` on a copy of the checkpoints (nothing saved). Langfuse read back: `approve`, `save`, our `save_report` span and the server's `TOOL save_report` span are in the run's trace.
-- **Report quality, for step 7.5 / 10:** that report has confidence low and 12 rejected claims, most "nothing in the cited source was found to support it". In the trace, the judge approved those claims but wrote the claim itself as its "quote", so code's quote check rejected them (the echoed-quote problem from 6b). The human sees all of them in the proposal. Research was verified this time.
+- **Report quality, for step 7.5 / 10:** that report has confidence low and 12 rejected claims. Checked by hand: 10 are true, 1 partly (claim 3), 1 has the wrong citation (claim 9). For 10 of them the judge wrote the claim itself as its "quote", so code's quote check rejected them (the echoed-quote problem from 6b). The human sees all of them in the proposal. Research and data were both verified. Recorded as the 4th case in `evals/recorded_cases.json`.
 - Groq used: about 32 requests (2 report runs). Not done: the API/UI (step 8), the server-side approval token (step 9).
 
 **Step 6c (2026-12-19): report order in code, subjects, report judge, live check. Step 6 DONE.**
@@ -340,7 +341,7 @@ _(Newest first. One short block per finished step.)_
 
 - Q4's two earlier runs on older code failed (traces b7e07c35369e8e24ef1f312ab29ce544, 142dd64c2b93ba0da8d0670b9a5226b2) and led to 6c-3. In Q4 one Groq 400 `json_validate_failed` on research's grade was asked again (not counted as an LLM call).
 - Known limits, listed in step 10; the research rejection is in step 7.5.
-- Recorded: `evals/recorded_cases.json` now has 3 cases (6b Q1, 6c Q4 report recommendations, 6c Q4 research false rejection).
+- Recorded: `evals/recorded_cases.json` had 3 cases (6b Q1, 6c Q4 report recommendations, 6c Q4 research false rejection).
 
 **Step 6b (2026-12-18): critic fixes, copied parts, fixed scope reply. Live check not finished: continues in 6c.**
 - Why the 6a question 1 run was refused: the judge approved every claim, and code's quote check rejected them. One rejection was a real miscitation (a claim taken from [2] cited [1][4], and the feedback never said which source to cite). The other was a supported claim the judge copied badly ("the guardrail LLM" for "it").
