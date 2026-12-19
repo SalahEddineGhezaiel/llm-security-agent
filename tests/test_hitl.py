@@ -89,6 +89,7 @@ def test_the_proposal_names_unverified_parts_and_rejected_claims(found, db, repo
     assert "## Claims the checks could not verify\n" in shown["content"] and "[3] is not one of the sources." in shown[
         "rejected_claims"]
     assert "data (" in shown["notes"]  # why data is not evidence
+    assert shown["rejected_claims"] not in shown["notes"]  # listed once, apart
     assert saved(reports) == [shown["content"]]
 
 

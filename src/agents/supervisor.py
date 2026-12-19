@@ -269,7 +269,8 @@ def proposal(state: SupervisorState) -> dict:
     title, content = document(state)
     final = conclude(state)
     return {"title": title, "content": content, "confidence": final.confidence,
-            "sources": [source_line(s) for s in final.sources], "notes": final.stop_detail,
+            "sources": [source_line(s) for s in final.sources],
+            "notes": final.stop_detail.replace(state["report"].feedback, "").strip(),  # the claims are listed apart
             "rejected_claims": state["report"].feedback}
 
 
@@ -671,6 +672,8 @@ def main() -> None:
         sys.exit(state)
     if "__interrupt__" in state:
         show_pending(state["__interrupt__"][0].value, state["thread_id"])
+        if state["trace_id"]:
+            print(f"trace: {langfuse.get_trace_url(trace_id=state['trace_id']) or state['trace_id']}")
     else:
         show(state)
 

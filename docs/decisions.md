@@ -374,3 +374,41 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 
 ### query_sql example: a topic is its risk or its technique
 - Added to `EXAMPLE_QUERIES`: incidents on data poisoning, `WHERE risk_id = 'LLM05' OR technique = 'data poisoning'`. PoisonedRAG is data poisoning filed under LLM09. Seen live (6c Q4): asked for prompt-injection incidents, the data worker filtered on `risk_id = 'LLM01'` and missed Google Bard and Slack AI (indirect prompt injection, filed under LLM10). A different topic, so the prompt doesn't hand it the answer.
+
+## 2026-12-19, step 7: Human-in-the-Loop
+
+### A report run pauses at a separate `approve` node, and code saves (user decision)
+- **Graph:** `report → supervisor → approve → (save | finish)`, `save → (approve | finish)`. `after_supervisor` sends any written report to `approve`; a normal question never reaches it, so it never pauses (tested).
+- **Why a separate node:** on resume LangGraph runs the interrupted node again from its first line (docs, "Interrupts"; `interrupt` docstring in langgraph 1.3.3). So nothing before `interrupt` may call an LLM or have a side effect: `approve` only reads the State, then calls `interrupt`.
+- **Why a separate `save` node:** the side effect runs once, after the decision, and is its own checkpointed step. Code calls `save_report` through its own MCP session (`open_tools(["save_report"])`), opened only on this path. No worker and no LLM holds that tool (`WORKER_TOOLS`, tested).
+- **Not retried:** a retry after a lost answer could save the report twice.
+- **Alternatives:** `interrupt` inside the report node (it would redo the LLM calls on resume); `interrupt_before=["save"]` (static breakpoint: no payload, no edit).
+
+### What the human sees is fixed once and kept in the State (user decision + found live)
+- The proposal is `supervisor.proposal(state)`: title, the exact file text, confidence, sources, notes, rejected claims. The supervisor node computes it once when the report arrives and stores it in `SupervisorState.proposal`; `approve` shows it plus the last `error`.
+- **The file makes sense alone (user decision):** `document(state)` = the report, its notes on missing or unverified parts (`NOTHING_FOUND` / `NOT_VERIFIED`), "## Claims the checks could not verify" (the judge's rejections) and "## Sources" with the list its [n] point to.
+- **Why stored, not recomputed:** the first version recomputed it in `approve` on resume. Live, a code fix between the pause and the resume would have changed the text being approved. Stored, approve saves exactly what was shown (test: `document` replaced between pause and resume, the saved file is still the shown text).
+- **Approve** saves the stored title and content, whatever else the client sends. **Edit** saves exactly the human's text (note: "edited by a human, not checked against the sources"). **Reject** writes nothing.
+- The CLI writes the text to `reports/drafts/<thread_id>.md`, so an edit starts from it.
+
+### The decision is checked, and a bad one never blocks the run (found in tests)
+- `Approval` (Pydantic, `extra="forbid"`): `approve | edit | reject`; an edit needs a title and a content within save_report's own limits (`MAX_REPORT_TITLE`, `MAX_REPORT_CHARS`, moved to `src/core/config.py` so the server and the check share them).
+- **Found:** a decision that failed validation inside `approve` raised, and LangGraph keeps the resume value: every later resume replayed it and failed the same way, so the run was stuck. Now `approve` catches the `ValidationError`, `after_approve` goes back to `approve`, and it pauses again with "Decision refused: …". The CLI also validates before sending.
+
+### A failed save goes back to the human (user decision)
+- `save` catches a tool error (`isError`), an unreachable server and a timeout (`SAVE_TIMEOUT` = 30 s) as one line in `error`. `after_save` then goes back to `approve`: it pauses again with the same report and the error; retry, edit or reject. No LLM call, so the approved report is not lost (a new run costs about 17 Groq requests).
+- A timeout says the file may already be in `reports/` and should be checked before retrying.
+
+### Resume from any process, by thread id; a decision only at the approval interrupt (user decision)
+- `AsyncSqliteSaver` (`langgraph-checkpoint-sqlite` 3.2.0) on `storage/checkpoints.db`. `run` gives each run a `thread_id` (uuid4). `resume(thread_id, approval)` / `pending(thread_id)` build the graph without models or search tools (`decision_graph`): after the pause only approve, save and finish run.
+- `not_waiting(snapshot)`: a decision is accepted only when `snapshot.next == ("approve",)` and an interrupt is pending. Unknown thread (empty values), finished run ("already finished: Report saved as …", so a second approval is refused) and a run that stopped while saving (`next` is `save`, no interrupt: "check reports/, this run will not save it again") each get a message. Tested by killing the process inside `save` (a `BaseException`).
+- **Shortcut (user decision):** two processes resuming the same thread at the same moment could both save. No file lock: step 9's single-use approval token on the server closes it.
+
+### What survives the checkpoint
+- The supervisor State with our Pydantic models. The serializer gets an explicit `allowed_msgpack_modules` list (Approval, Budget, FinalAnswer, Finding, ReportDraft, RouteDecision, Source): any other type in a checkpoint is refused, not built (the default builds anything, with a warning; a checkpoint file is data). Tested with an importable subclass.
+- The worker graphs compile with `checkpointer=False`: they never pause, so they don't write their chunks into the checkpoint database at every step (tested: only the root namespace).
+
+### Budget and tracing across the pause
+- `Budget.seconds` already counts only LLM and tool time, so the human's waiting time is never charged (tested: 1.5 s of waiting, the budget unchanged). The save is charged as 1 tool call and its seconds, and is never blocked by the budget: a human approved it.
+- The supervisor routes a report to `approve` before every budget and stop check (user decision): a report that used the last LLM call is still shown (tested at exactly the limit).
+- Langfuse: `run` puts the trace id into the State; `resume` opens its root span ("supervisor: human decision") with `trace_context={"trace_id": …}`, so the approval, the save and the MCP server's `TOOL save_report` span join the run's trace (checked live).
