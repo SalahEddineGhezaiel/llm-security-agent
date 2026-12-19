@@ -219,7 +219,6 @@ def conclude(state: SupervisorState) -> FinalAnswer:
         g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
     if report:
         answer, cited = report.content, report.sources
-        notes.append("Report drafted, not saved: saving needs a human's approval (step 7).")
         notes += [report.feedback] if report.feedback else []
     elif evidence:
         answer, cited = "\n\n".join(answers), [s for s, _ in sources]
@@ -265,12 +264,13 @@ def document(state: SupervisorState) -> tuple[str, str]:
 
 
 def proposal(state: SupervisorState) -> dict:
-    """What the human sees at the approval. Plain JSON: LangGraph stores it with the checkpoint."""
+    """What the human sees at the approval. Plain JSON, kept in the State: computed once, so a code change between the
+    pause and the resume cannot change the text the human approves."""
     title, content = document(state)
     final = conclude(state)
     return {"title": title, "content": content, "confidence": final.confidence,
             "sources": [source_line(s) for s in final.sources], "notes": final.stop_detail,
-            "rejected_claims": state["report"].feedback, "error": state["error"]}
+            "rejected_claims": state["report"].feedback}
 
 
 def not_waiting(snapshot: StateSnapshot) -> str | None:
@@ -319,7 +319,8 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
             return kept | {"decision": FINISH} | stop
 
         if state["report"]:  # to the human, before every stop check (user decision): a report that used the last LLM
-            return update    # call, or the last second, is still shown. `after_supervisor` sends it to `approve`.
+            # call, or the last second, is still shown. `after_supervisor` sends it to `approve`.
+            return update | {"proposal": proposal(state)}
         if state["stop_reason"]:  # the report node was rate limited
             return finish()
         if short := state["budget"].short_of(llm_calls=1):
@@ -424,8 +425,8 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
 
     def approve(state: SupervisorState) -> dict:
         """Human-in-the-Loop. On resume LangGraph runs this node again from its first line, so nothing before
-        `interrupt` may call an LLM or have a side effect: `proposal` is a pure function of the checkpointed State."""
-        shown = proposal(state)
+        `interrupt` may call an LLM or have a side effect: it only reads the checkpointed State."""
+        shown = {**state["proposal"], "error": state["error"]}
         reply = interrupt(shown)  # pauses here; on resume, returns the human's answer
         try:
             decision = Approval.model_validate(reply)
@@ -616,7 +617,7 @@ def show_pending(proposal: dict, thread_id: str) -> None:
     run_ = "uv run python -m src.agents.supervisor --resume " + thread_id
     print(f"\nThe text above is in {draft}. Decide (any time, from any terminal):\n"
           f"  {run_} --approve        save it as shown\n"
-          f"  {run_} --edit {draft}   save your edited file instead (first line: # Title)\n"
+          f"  {run_} --edit \"{draft}\"   save your edited file instead (first line: # Title)\n"
           f"  {run_} --reject         save nothing")
 
 

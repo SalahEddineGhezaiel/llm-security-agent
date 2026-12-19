@@ -211,6 +211,14 @@ def test_resume_from_another_process_with_the_same_state(found, db, reports, tmp
     assert saved(reports) == [shown["content"]] and state["final"].answer == shown["content"]
 
 
+def test_approve_saves_the_text_shown_even_if_the_code_changed_since(found, db, reports, tmp_path, monkeypatch):
+    db_path = tmp_path / "c.db"
+    shown = a_report(found, checkpoints=db_path, pause=True)["__interrupt__"][0].value
+    monkeypatch.setattr(supervisor, "document", lambda state: ("New", "# New\nNot what the human saw."))
+    asyncio.run(supervisor.resume("t", Approval(decision="approve"), server.mcp, db_path))
+    assert saved(reports) == [shown["content"]]
+
+
 def test_unknown_finished_and_double_approval(found, db, reports, tmp_path):
     db_path = tmp_path / "c.db"
     a_report(found, checkpoints=db_path, pause=True)

@@ -161,6 +161,7 @@ class SupervisorState(TypedDict):
     result: Finding | None  # a worker's raw result, not checked yet: only `supervisor` reads it
     findings: Annotated[list[Finding], operator.add]  # checked results; `supervisor` appends after `verify`
     report: ReportDraft | None  # written by `report`; saving it waits for a human's approval
+    proposal: dict | None  # what the human is shown (`supervisor.proposal`), fixed once; approve saves its title and content
     approval: Approval | None  # the human's decision, written by `approve`; its title and content are what `save` saves
     saved: str  # the file name save_report returned; "" = not saved
     error: str  # the last failed save or refused decision, shown at the next approval; "" = none
@@ -176,7 +177,7 @@ class SupervisorState(TypedDict):
 
 
 def initial_supervisor_state(question: str, budget: Budget, trace_id: str | None = None) -> SupervisorState:
-    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, approval=None, saved="",
+    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, proposal=None, approval=None, saved="",
                            error="", worker_runs=0, wants_report=False, report_subject="",
                            fallbacks=[],
                            budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=trace_id)

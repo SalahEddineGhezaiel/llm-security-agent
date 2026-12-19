@@ -1,7 +1,7 @@
 """The Report agent: turns the supervisor's verified findings into a Markdown report. It only drafts.
 
-It is given no MCP tools at all, so it cannot call `save_report`: saving needs a human's approval, which step 7 adds
-with LangGraph's `interrupt`. Least privilege is enforced by what the agent holds, not asked for in its prompt.
+It is given no MCP tools at all, so it cannot call `save_report`: saving needs a human's approval (the supervisor's
+`approve` node, LangGraph's `interrupt`), and then code calls the tool (`save`). Least privilege is enforced by what the agent holds, not asked for in its prompt.
 """
 import re
 
