@@ -4,6 +4,8 @@ import asyncio
 import json
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 
 from src.agents import research, supervisor
 from src.agents.critic import ClaimCheck, Review, code_checks, judge_feedback, split_claims
@@ -45,23 +47,47 @@ def to(worker, part="", subject="LLM10", report=False):
     return RouteDecision(next=worker, whole=not part, task=part, subject=subject, wants_report=report)
 
 
+THREAD = {"configurable": {"thread_id": "t"}}
 RECORDED = ROOT / "evals" / "recorded_cases.json"
 DONE = RouteDecision(next="finish", whole=False, task="", subject="", wants_report=False)
 MIXED = "What is LLM10 and which incidents are linked to it?"
 
 
-def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None):
-    """research_llms / data_llms: (fast, strong) for that worker. writer: the report's strong model."""
+REJECT = {"decision": "reject"}
+
+
+def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None, decisions=(REJECT,), checkpoints=None,
+        pause=False):
+    """research_llms / data_llms: (fast, strong) for that worker. writer: the report's strong model. decisions: the
+    human's answers, one per pause, in order (a callable is called first: it can change the world between pauses).
+    checkpoints: a SQLite file (default: in memory). pause: stop at the first pause, as a closed CLI would. The result
+    also holds "proposals": what each pause showed."""
     roles = [sup, *(research_llms or (Fake(), Fake())), *(data_llms or (Fake(), Fake())), writer or Fake()]
 
-    async def go():
+    async def go(saver):
         async with (open_tools(["search_documents"], server.mcp) as docs, open_tools(["query_sql"], server.mcp) as tables):
             workers = {"research": research.build_graph(docs, *roles[1:3], name="research"),
                        "data": research.build_graph(tables, *roles[3:5], name="data", route_prompt=supervisor.DATA_PROMPT)}
-            graph = supervisor.build_graph(workers, sup, roles[5])
-            return await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET))
-    state = asyncio.run(go())
+            graph = supervisor.build_graph(workers, sup, roles[5], server.mcp, saver)
+            state = await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET), THREAD)
+            proposals = []
+            for decision in () if pause else decisions:
+                if "__interrupt__" not in state:
+                    break
+                proposals.append(state["__interrupt__"][0].value)
+                state = await graph.ainvoke(Command(resume=decision() if callable(decision) else decision), THREAD)
+            assert pause or "__interrupt__" not in state, "the run still waits for a human"
+            return {**state, "proposals": proposals}
+
+    async def with_saver():
+        if not checkpoints:
+            return await go(InMemorySaver(serde=supervisor.SERDE))
+        async with supervisor.checkpointer(checkpoints) as saver:
+            return await go(saver)
+    state = asyncio.run(with_saver())
     assert not any(r.replies for r in roles), f"fewer LLM calls than scripted: {[len(r.replies) for r in roles]}"
+    if pause:
+        return state
     used = state["final"].budget_used
     assert used.tokens == used.llm_calls * TOKENS  # every call, the workers' too, is charged to the global budget once
     assert used.llm_calls <= used.max_llm_calls

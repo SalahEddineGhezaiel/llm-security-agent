@@ -8,6 +8,9 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
+# save_report's limits, shared by the MCP server and the human's edit (Approval), so an edit that fits is never refused
+MAX_REPORT_TITLE = 200
+MAX_REPORT_CHARS = 100_000  # a long report is ~20k characters; this only stops a runaway or injected payload
 
 
 class Settings(BaseSettings):

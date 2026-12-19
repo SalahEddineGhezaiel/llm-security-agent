@@ -1,6 +1,7 @@
 """The Supervisor: a multi-agent LangGraph graph over one shared State (diagram: docs/supervisor_graph.md).
 
 supervisor -> (research | data | report) -> supervisor -> ... -> finish. Workers always go back to the supervisor.
+A report run then pauses at `approve` for a human (Human-in-the-Loop); `save` writes it only once approved.
 
 - Multi-Agent: each worker has its own instructions, tools and context. research = the step 4-5 graph with only
   `search_documents`; data = the same graph with only `query_sql` and an SQL prompt; report = one writer, no tools.
@@ -12,22 +13,33 @@ supervisor -> (research | data | report) -> supervisor -> ... -> finish. Workers
 
 Needs the MCP server:  uv run python -m src.mcp_server.server
 Ask a question:        uv run python -m src.agents.supervisor "What is LLM10 and which incidents are linked to it?"
+Decide on a report:    uv run python -m src.agents.supervisor --resume <thread_id> --approve | --reject | --edit FILE
 Redraw the diagram:    uv run python -m src.agents.supervisor --draw
 """
 import argparse
 import asyncio
 import re
 import sys
+import time
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
+import aiosqlite
 import groq
 from fastmcp import FastMCP
 from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models import BaseChatModel
 from langfuse.langchain import CallbackHandler
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import RetryPolicy
+from langgraph.types import Command, RetryPolicy, StateSnapshot, interrupt
+from pydantic import ValidationError
 
 from src.agents import research
 from src.agents.critic import is_quote
@@ -35,9 +47,12 @@ from src.agents.report import merge, write_report
 from src.agents.research import RATE_LIMITED, RateLimited, ask, numbered_sources, structured
 from src.agents.state import (
     EVIDENCE,
+    Approval,
     FinalAnswer,
     Finding,
+    ReportDraft,
     RouteDecision,
+    Source,
     SupervisorState,
     Worker,
     initial_state,
@@ -51,7 +66,7 @@ from src.core.tracing import langfuse
 from src.rag.config import LLM_TEMPERATURE
 from src.rag.generate import REFUSAL
 
-# Least privilege: the MCP tools each worker is given. The report agent gets none (no save_report before step 7).
+# Least privilege: the MCP tools each worker is given. The report agent gets none: only code calls save_report (`save`).
 WORKER_TOOLS: dict[Worker, list[str]] = {"research": ["search_documents"], "data": ["query_sql"], "report": []}
 # Each worker's own limits; Budget.local cuts them to what is left of the global budget. {} = Budget's defaults.
 WORKER_LIMITS: dict[Worker, dict] = {"research": {}, "data": {}, "report": {"max_llm_calls": 4, "max_tool_calls": 0}}
@@ -167,16 +182,129 @@ def describe(f: Finding) -> str:
 
 # --- Conditional edge ---
 
-def after_supervisor(state: SupervisorState) -> Literal["research", "data", "report", "finish"]:
-    """Only reads the decision: the supervisor node already applied every rule."""
-    return state["decision"].next
+def after_supervisor(state: SupervisorState) -> Literal["research", "data", "report", "approve", "finish"]:
+    """Only reads the State: the supervisor node already applied every rule. A written report always goes to the human;
+    a normal question never does, so it never pauses."""
+    return "approve" if state["report"] else state["decision"].next
+
+
+def after_approve(state: SupervisorState) -> Literal["approve", "save", "finish"]:
+    if not state["approval"]:  # the decision was refused: ask again
+        return "approve"
+    return "finish" if state["approval"].decision == "reject" else "save"
+
+
+def after_save(state: SupervisorState) -> Literal["approve", "finish"]:
+    """A failed save goes back to the human, not to the end: the approved report is not lost (user decision)."""
+    return "approve" if state["error"] else "finish"
+
+
+# --- The answer, and the report a human approves ---
+
+def conclude(state: SupervisorState) -> FinalAnswer:
+    """Every path ends here: FinalAnswer from the verified findings only. No LLM call: the answers are joined, not
+    rewritten, so each part keeps its worker critic's approval (user decision)."""
+    findings, report, reason = state["findings"], state["report"], state["stop_reason"]
+    evidence = [f for f in findings if f.status in EVIDENCE]
+    answers, sources = merge(evidence)
+    notes = [state["stop_detail"]] if state["stop_detail"] else []
+    notes += [f"{f.worker} ({f.task}): {f.status}, {f.detail}" for f in findings if f.status not in EVIDENCE]
+    notes += [f"fallback: {x}" for x in state["fallbacks"]]
+    wants = state["wants_report"]
+    # A report run: each worker had the whole subject, so say which worker ended without evidence, and why
+    nothing = [f.worker for f in findings if wants and f.status in ("refused", "empty")]
+    weak = [f.worker for f in findings if wants and f.status in ("failed", "not_approved", "incomplete")]
+    # A part that ended without evidence, and no later run of the same worker made up for it (user decision)
+    unanswered = [] if wants else list(dict.fromkeys(f.task for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
+        g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
+    if report:
+        answer, cited = report.content, report.sources
+        notes.append("Report drafted, not saved: saving needs a human's approval (step 7).")
+        notes += [report.feedback] if report.feedback else []
+    elif evidence:
+        answer, cited = "\n\n".join(answers), [s for s, _ in sources]
+    elif not findings and not reason:
+        # No worker ran and nothing stopped the run: the routing model itself chose to finish (greeting, "what can
+        # you do", off-topic). Every finish that code forces before a worker carries a stop_reason (tested).
+        answer, cited = SCOPE_REPLY, []
+    else:
+        answer, cited = (RATE_LIMITED if reason == "rate_limit" else REFUSAL), []
+        reason = reason or "no_evidence"
+    if cited and unanswered:  # a refusal already says it; an answer must say which part is missing
+        answer += "\n\n" + "\n".join(f"Could not be answered from the sources: {t}" for t in unanswered)
+    if cited and (nothing or weak):
+        answer += "\n\n" + "\n".join(
+            (NOTHING_FOUND if f.worker in nothing else NOT_VERIFIED)[f.worker] for f in findings if f.worker in nothing + weak)
+    levels = ["low", "medium", "high"]
+    if reason or not cited or unanswered or weak or (report and report.feedback):
+        confidence = "low"
+    else:
+        confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(nothing), key=levels.index)
+    workers = [f.worker for f in findings] + (["report"] if report else [])
+    return FinalAnswer(
+        answer=answer, sources=cited, agents_used=["supervisor", *dict.fromkeys(workers)],
+        tools_used=list(dict.fromkeys(t for f in findings if f.result for t in f.result.tools_used)),
+        confidence=confidence, budget_used=state["budget"], stop_reason=reason, stop_detail="\n".join(notes))
+
+
+def source_line(s: Source) -> str:
+    return f"[{s.n}] {s.label}" + (f": {' '.join(s.ref.split())}" if s.kind == "sql" else "")
+
+
+def document(state: SupervisorState) -> tuple[str, str]:
+    """The report as a file that makes sense alone (user decision): the report with its notes on missing or unverified
+    parts, the claims the checks rejected, and the list its [n] point to. A pure function of the State: the `approve`
+    node computes it again on resume and gets the same text, which is what the human saw."""
+    final, report = conclude(state), state["report"]
+    text = final.answer
+    if report.feedback:
+        text += "\n\n## Claims the checks could not verify\n" + report.feedback
+    if final.sources:
+        text += "\n\n## Sources\n" + "\n".join(map(source_line, final.sources))
+    return report.title, text
+
+
+def proposal(state: SupervisorState) -> dict:
+    """What the human sees at the approval. Plain JSON: LangGraph stores it with the checkpoint."""
+    title, content = document(state)
+    final = conclude(state)
+    return {"title": title, "content": content, "confidence": final.confidence,
+            "sources": [source_line(s) for s in final.sources], "notes": final.stop_detail,
+            "rejected_claims": state["report"].feedback, "error": state["error"]}
+
+
+def not_waiting(snapshot: StateSnapshot) -> str | None:
+    """Why this thread cannot take a decision now; None when it waits at the approval interrupt, the only time a
+    decision is accepted (user decision). So a run that stopped while saving is never saved a second time."""
+    values = snapshot.values
+    if not values:
+        return "No run with this thread id."
+    if snapshot.next == ("approve",) and snapshot.interrupts:
+        return None
+    if not snapshot.next:
+        return f"This run is already finished: {saved_note(values) or 'no report to approve.'}"
+    if "save" in snapshot.next:
+        return ("This run stopped while saving the report: the file may be in reports/ already. Check there; this run "
+                "will not save it again.")
+    return f"This run stopped at {', '.join(snapshot.next)}, not at the approval: it cannot take a decision."
+
+
+def saved_note(state: SupervisorState) -> str:
+    """The human's decision, for the final answer's notes."""
+    approval = state["approval"]
+    if state["saved"]:
+        edited = " Edited by a human: the edit was not checked against the sources." if approval.decision == "edit" else ""
+        return f"Report saved as {state['saved']} in reports/.{edited}"
+    return "Report rejected by a human: not saved." if approval else ""
 
 
 # --- The graph ---
 
-def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, strong: BaseChatModel) -> CompiledStateGraph:
+def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, strong: BaseChatModel,
+                server: str | FastMCP | None = None, checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     """workers: the compiled research and data graphs (research.build_graph). fast routes, strong writes the report.
-    Passed in so the tests can use fakes."""
+    Passed in so the tests can use fakes. server: where `save` finds save_report. checkpointer: needed by a report run,
+    which pauses for the human; the State is saved there, so another process can resume it by its thread_id."""
 
     async def supervisor(state: SupervisorState) -> dict:
         update, findings = {}, state["findings"]
@@ -190,7 +318,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
             kept = {k: v for k, v in update.items() if k != "fallbacks"}  # overruled: no worker gets that task
             return kept | {"decision": FINISH} | stop
 
-        if state["stop_reason"] or state["report"]:  # the report node was rate limited, or the report is the last step
+        if state["report"]:  # to the human, before every stop check (user decision): a report that used the last LLM
+            return update    # call, or the last second, is still shown. `after_supervisor` sends it to `approve`.
+        if state["stop_reason"]:  # the report node was rate limited
             return finish()
         if short := state["budget"].short_of(llm_calls=1):
             return finish("budget", f"global budget: {short}")
@@ -292,50 +422,54 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
             return {"stop_reason": "rate_limit", "stop_detail": str(e), "budget": budget.add(e.budget)}
         return {"report": draft, "budget": budget.add(used)}
 
+    def approve(state: SupervisorState) -> dict:
+        """Human-in-the-Loop. On resume LangGraph runs this node again from its first line, so nothing before
+        `interrupt` may call an LLM or have a side effect: `proposal` is a pure function of the checkpointed State."""
+        shown = proposal(state)
+        reply = interrupt(shown)  # pauses here; on resume, returns the human's answer
+        try:
+            decision = Approval.model_validate(reply)
+        except ValidationError as e:
+            # Not raised: LangGraph keeps the resume value, so every later resume would fail on it again. Back to the
+            # human instead (`after_approve`), with the reason.
+            return {"approval": None, "error": f"Decision refused: {e.errors()[0]['msg']}"}
+        if decision.decision == "approve":  # exactly the text shown, whatever else the client sent
+            decision = decision.model_copy(update={"title": shown["title"], "content": shown["content"]})
+        return {"approval": decision, "error": ""}
+
+    async def save(state: SupervisorState) -> dict:
+        """Code calls save_report: no LLM ever holds that tool. Its own MCP session, opened only on this path. Charged
+        to the budget as one tool call, but never stopped by it: a human approved it. Not retried: a retry after a lost
+        answer could save the report twice."""
+        approval, budget, start = state["approval"], state["budget"], time.perf_counter()
+        with langfuse.start_as_current_observation(name="save_report", as_type="tool",
+                                                   input={"title": approval.title}) as span:
+            error = ""
+            try:
+                async with open_tools(["save_report"], server) as tools:
+                    msg = await asyncio.wait_for(tools[0].ainvoke(
+                        {"name": "save_report", "args": {"title": approval.title, "content": approval.content},
+                         "id": "save", "type": "tool_call"}, config={"callbacks": []}), SAVE_TIMEOUT)
+                if msg.status == "error":  # the tool refused, e.g. "<name> already exists: retry in a second"
+                    error = f"save_report failed: {msg.text}"
+            except TimeoutError:
+                error = (f"save_report gave no answer after {SAVE_TIMEOUT} s: the file may already be in reports/. "
+                         "Check there before you retry.")
+            except Exception as e:  # noqa: BLE001 - the server is down or the connection broke (many types)
+                error = f"save_report failed: the MCP server could not be reached ({type(e).__name__})"
+            span.update(output=error or msg.artifact["structured_content"]["result"], level="ERROR" if error else None)
+        budget = budget.charge(tool_calls=1, seconds=time.perf_counter() - start)
+        if error:
+            return {"error": error, "budget": budget}
+        return {"saved": msg.artifact["structured_content"]["result"], "budget": budget}
+
     def finish(state: SupervisorState) -> dict:
-        """Every path ends here: FinalAnswer from the verified findings only. No LLM call: the answers are joined, not
-        rewritten, so each part keeps its worker critic's approval (user decision)."""
-        findings, report, reason = state["findings"], state["report"], state["stop_reason"]
-        evidence = [f for f in findings if f.status in EVIDENCE]
-        answers, sources = merge(evidence)
-        notes = [state["stop_detail"]] if state["stop_detail"] else []
-        notes += [f"{f.worker} ({f.task}): {f.status}, {f.detail}" for f in findings if f.status not in EVIDENCE]
-        notes += [f"fallback: {x}" for x in state["fallbacks"]]
-        wants = state["wants_report"]
-        # A report run: each worker had the whole subject, so say which worker ended without evidence, and why
-        nothing = [f.worker for f in findings if wants and f.status in ("refused", "empty")]
-        weak = [f.worker for f in findings if wants and f.status in ("failed", "not_approved", "incomplete")]
-        # A part that ended without evidence, and no later run of the same worker made up for it (user decision)
-        unanswered = [] if wants else list(dict.fromkeys(f.task for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
-            g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
-        if report:
-            answer, cited = report.content, report.sources
-            notes.append("Report drafted, not saved: saving needs a human's approval (step 7).")
-            notes += [report.feedback] if report.feedback else []
-        elif evidence:
-            answer, cited = "\n\n".join(answers), [s for s, _ in sources]
-        elif not findings and not reason:
-            # No worker ran and nothing stopped the run: the routing model itself chose to finish (greeting, "what can
-            # you do", off-topic). Every finish that code forces before a worker carries a stop_reason (tested).
-            answer, cited = SCOPE_REPLY, []
-        else:
-            answer, cited = (RATE_LIMITED if reason == "rate_limit" else REFUSAL), []
-            reason = reason or "no_evidence"
-        if cited and unanswered:  # a refusal already says it; an answer must say which part is missing
-            answer += "\n\n" + "\n".join(f"Could not be answered from the sources: {t}" for t in unanswered)
-        if cited and (nothing or weak):
-            answer += "\n\n" + "\n".join(
-                (NOTHING_FOUND if f.worker in nothing else NOT_VERIFIED)[f.worker] for f in findings if f.worker in nothing + weak)
-        levels = ["low", "medium", "high"]
-        if reason or not cited or unanswered or weak or (report and report.feedback):
-            confidence = "low"
-        else:
-            confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(nothing), key=levels.index)
-        workers = [f.worker for f in findings] + (["report"] if report else [])
-        return {"final": FinalAnswer(
-            answer=answer, sources=cited, agents_used=["supervisor", *dict.fromkeys(workers)],
-            tools_used=list(dict.fromkeys(t for f in findings if f.result for t in f.result.tools_used)),
-            confidence=confidence, budget_used=state["budget"], stop_reason=reason, stop_detail="\n".join(notes))}
+        final = conclude(state)
+        if state["report"]:
+            note = saved_note(state)
+            answer = state["approval"].content if state["saved"] else final.answer
+            final = final.model_copy(update={"answer": answer, "stop_detail": "\n".join(filter(None, [final.stop_detail, note]))})
+        return {"final": final}
 
     retry = RetryPolicy(max_attempts=2, retry_on=(groq.BadRequestError, OutputParserException))  # as in research.py
 
@@ -345,13 +479,17 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
         graph.add_node(name, worker(name, sub))
         graph.add_edge(name, "supervisor")  # workers always report back
     graph.add_node("report", report, retry_policy=retry)
+    graph.add_node("approve", approve)
+    graph.add_node("save", save)
     graph.add_node("finish", finish)
 
     graph.add_edge(START, "supervisor")
-    graph.add_conditional_edges("supervisor", after_supervisor, ["research", "data", "report", "finish"])
+    graph.add_conditional_edges("supervisor", after_supervisor, ["research", "data", "report", "approve", "finish"])
     graph.add_edge("report", "supervisor")
+    graph.add_conditional_edges("approve", after_approve, ["approve", "save", "finish"])
+    graph.add_conditional_edges("save", after_save, ["approve", "finish"])
     graph.add_edge("finish", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def build_workers(docs, sql, fast, strong) -> dict[str, CompiledStateGraph]:
@@ -360,22 +498,86 @@ def build_workers(docs, sql, fast, strong) -> dict[str, CompiledStateGraph]:
             "data": research.build_graph(sql, fast, strong, name="data", route_prompt=DATA_PROMPT)}
 
 
-async def run(question: str, budget: Budget | None = None, server: str | FastMCP | None = None) -> SupervisorState:
-    """Answer one question with the team. The result is in state["final"]."""
+# The checkpoints of paused and finished runs (git-ignored, like all of storage/)
+CHECKPOINTS = ROOT / "storage" / "checkpoints.db"
+DRAFTS = ROOT / "reports" / "drafts"  # the CLI writes the text to approve here, so an edit starts from it
+# Only these types are rebuilt from a checkpoint; any other is refused, not loaded (the default loads anything, with a
+# warning). A checkpoint file is data: it should never be able to name a Python class to build.
+SERDE = JsonPlusSerializer(allowed_msgpack_modules=[Approval, Budget, FinalAnswer, Finding, ReportDraft, RouteDecision,
+                                                    Source])
+SAVE_TIMEOUT = 30  # seconds; writing one file takes milliseconds
+
+
+@asynccontextmanager
+async def checkpointer(path: Path = CHECKPOINTS) -> AsyncIterator[AsyncSqliteSaver]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(path) as conn:
+        yield AsyncSqliteSaver(conn, serde=SERDE)
+
+
+def config(thread_id: str) -> dict:
+    return {"configurable": {"thread_id": thread_id}, "callbacks": [CallbackHandler()]}
+
+
+def outcome(state: dict) -> dict:
+    """For the Langfuse root span."""
+    return state["final"].model_dump() if state.get("final") else {"waiting_for": "approval"}
+
+
+async def run(question: str, budget: Budget | None = None, server: str | FastMCP | None = None,
+              checkpoints: Path = CHECKPOINTS) -> dict:
+    """Answer one question with the team. The result is in state["final"]. A report run pauses for the human instead:
+    state["__interrupt__"][0].value is what to review, state["thread_id"] the run to give to `resume`."""
+    thread_id = uuid.uuid4().hex
     async with (open_tools(WORKER_TOOLS["research"], server) as docs,
-                open_tools(WORKER_TOOLS["data"], server) as sql):
+                open_tools(WORKER_TOOLS["data"], server) as sql,
+                checkpointer(checkpoints) as saver):
         fast, strong = fast_chat_model(), chat_model(settings.llm_model, LLM_TEMPERATURE)
-        graph = build_graph(build_workers(docs, sql, fast, strong), fast, strong)
+        graph = build_graph(build_workers(docs, sql, fast, strong), fast, strong, server, saver)
         with langfuse.start_as_current_observation(name="supervisor", as_type="agent", input=question) as root:
-            state = await graph.ainvoke(initial_supervisor_state(question, budget or GLOBAL_BUDGET),
-                                        config={"callbacks": [CallbackHandler()]})
-            root.update(output=state["final"].model_dump())
-            return {**state, "trace_id": langfuse.get_current_trace_id()}
+            # the trace id goes into the State, so a resume from another process joins this same trace
+            state = await graph.ainvoke(initial_supervisor_state(question, budget or GLOBAL_BUDGET,
+                                                                 langfuse.get_current_trace_id()), config(thread_id))
+            root.update(output=outcome(state))
+    return {**state, "thread_id": thread_id}
+
+
+def decision_graph(server, saver: BaseCheckpointSaver) -> CompiledStateGraph:
+    """The same graph, without models or search tools: after the pause only approve, save and finish run."""
+    return build_graph(build_workers([], [], None, None), None, None, server, saver)
+
+
+async def pending(thread_id: str, checkpoints: Path = CHECKPOINTS) -> tuple[str | None, dict]:
+    """(why it cannot take a decision, None if it can; the proposal waiting for the human, {} if none)."""
+    async with checkpointer(checkpoints) as saver:
+        snapshot = await decision_graph(None, saver).aget_state({"configurable": {"thread_id": thread_id}})
+    why = not_waiting(snapshot)
+    return why, {} if why else snapshot.interrupts[0].value
+
+
+async def resume(thread_id: str, approval: Approval, server: str | FastMCP | None = None,
+                 checkpoints: Path = CHECKPOINTS) -> dict | str:
+    """Give the human's decision to a paused run, from any process. A str: why the run could not take it."""
+    async with checkpointer(checkpoints) as saver:
+        graph = decision_graph(server, saver)
+        snapshot = await graph.aget_state({"configurable": {"thread_id": thread_id}})
+        if why := not_waiting(snapshot):
+            return why
+        # shortcut: two processes resuming the same thread at the same moment could both save it; step 9's
+        # single-use approval token on the server closes that (user decision: no file lock)
+        trace_id = snapshot.values["trace_id"]
+        with langfuse.start_as_current_observation(
+                name="supervisor: human decision", as_type="agent", input=approval.decision,
+                trace_context={"trace_id": trace_id} if trace_id else None) as root:
+            state = await graph.ainvoke(Command(resume=approval.model_dump()), config(thread_id))
+            root.update(output=outcome(state))
+    return {**state, "thread_id": thread_id}
 
 
 def diagram() -> str:
     return ("# Supervisor graph\n\nGenerated by `uv run python -m src.agents.supervisor --draw`: do not edit.\n"
-            "Dotted arrows are the conditional edge `after_supervisor`. `research` and `data` each run the Research "
+            "Dotted arrows are the conditional edges `after_supervisor`, `after_approve` and `after_save`. `approve` pauses "
+            "the run for a human (`interrupt`); `save` calls save_report only after an approval or an edit. `research` and `data` each run the Research "
             "agent graph (docs/research_graph.md) as a subgraph, with their own prompt and tools.\n\n"
             f"```mermaid\n{build_graph(build_workers([], [], None, None), None, None).get_graph().draw_mermaid().strip()}\n```\n")
 
@@ -402,25 +604,74 @@ def show(state: SupervisorState) -> None:
         print(f"trace: {langfuse.get_trace_url(trace_id=state['trace_id']) or state['trace_id']}")
 
 
+def show_pending(proposal: dict, thread_id: str) -> None:
+    """What the human must decide on, and how to answer from a new terminal."""
+    DRAFTS.mkdir(parents=True, exist_ok=True)
+    draft = DRAFTS / f"{thread_id}.md"
+    draft.write_text(proposal["content"], encoding="utf-8", newline="\n")
+    print(f"=== Report waiting for your approval (nothing is saved yet) ===\n\n{proposal['content']}\n")
+    if proposal["error"]:
+        print(f"Not done: {proposal['error']}\n")
+    print(f"confidence {proposal['confidence']}" + (f"\nNotes:\n{proposal['notes']}" if proposal["notes"] else ""))
+    run_ = "uv run python -m src.agents.supervisor --resume " + thread_id
+    print(f"\nThe text above is in {draft}. Decide (any time, from any terminal):\n"
+          f"  {run_} --approve        save it as shown\n"
+          f"  {run_} --edit {draft}   save your edited file instead (first line: # Title)\n"
+          f"  {run_} --reject         save nothing")
+
+
+def edited(path: Path) -> Approval:
+    content = path.read_text(encoding="utf-8")
+    first = content.splitlines()[0] if content.strip() else ""
+    if not first.startswith("# "):
+        raise ValueError(f"{path}: the first line must be the title, as '# Title'")
+    return Approval(decision="edit", title=first[2:].strip(), content=content)
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("question", nargs="?")
     parser.add_argument("--draw", action="store_true", help=f"write the graph diagram to docs/{DIAGRAM.name}")
     parser.add_argument("--max-llm-calls", type=int, help="lower the global LLM call limit (to see the budget stop)")
+    parser.add_argument("--status", metavar="THREAD_ID", help="show the report a paused run waits on")
+    parser.add_argument("--resume", metavar="THREAD_ID", help="give a paused run your decision (with one below)")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--approve", action="store_true", help="save the report exactly as shown")
+    choice.add_argument("--reject", action="store_true", help="save nothing")
+    choice.add_argument("--edit", type=Path, metavar="FILE", help="save this file instead (first line: # Title)")
+    parser.add_argument("--checkpoints", type=Path, default=CHECKPOINTS, help="the checkpoint database (default: %(default)s)")
     args = parser.parse_args()
     if args.draw:
         DIAGRAM.write_text(diagram(), encoding="utf-8", newline="\n")
         return
-    if not args.question:
-        parser.error("give a question, or --draw")
-    budget = GLOBAL_BUDGET.model_copy(update={"max_llm_calls": args.max_llm_calls}) if args.max_llm_calls else None
     try:
-        show(asyncio.run(run(args.question, budget)))
+        if args.status:
+            why, proposal = asyncio.run(pending(args.status, args.checkpoints))
+            print(why) if why else show_pending(proposal, args.status)
+            return
+        if args.resume:
+            if not (args.approve or args.reject or args.edit):
+                parser.error("--resume needs --approve, --reject or --edit FILE")
+            approval = edited(args.edit) if args.edit else Approval(decision="approve" if args.approve else "reject")
+            state = asyncio.run(resume(args.resume, approval, checkpoints=args.checkpoints))
+        elif args.question:
+            budget = GLOBAL_BUDGET.model_copy(update={"max_llm_calls": args.max_llm_calls}) if args.max_llm_calls else None
+            state = asyncio.run(run(args.question, budget, checkpoints=args.checkpoints))
+        else:
+            parser.error("give a question, --status, --resume or --draw")
+    except (ValueError, OSError) as e:  # an edit that breaks save_report's limits (ValidationError), an unreadable file
+        sys.exit(f"Error: {e}")
     except (groq.GroqError, OutputParserException) as e:  # the supervisor's own call: no key, Groq down
         sys.exit(f"LLM error: {e}")
     except RuntimeError as e:  # FastMCP's client could not connect
         sys.exit(f"Error: {e}\nStart the MCP server first: uv run python -m src.mcp_server.server")
+    if isinstance(state, str):
+        sys.exit(state)
+    if "__interrupt__" in state:
+        show_pending(state["__interrupt__"][0].value, state["thread_id"])
+    else:
+        show(state)
 
 
 if __name__ == "__main__":

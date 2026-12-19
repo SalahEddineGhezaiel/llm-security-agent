@@ -24,14 +24,13 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import Field
 
-from src.core.config import ROOT, settings
+from src.core.config import MAX_REPORT_CHARS, MAX_REPORT_TITLE, ROOT, settings
 from src.data.query import MAX_ROWS, ROW_CAP, QueryResult, run_query
 from src.data.seed import SCHEMA
 from src.rag import Chunk, search
 from src.rag.config import DOCS, MAX_PARENTS, MIN_RERANK_SCORE, TOP_K_CHILDREN
 
 REPORTS_DIR = ROOT / "reports"
-MAX_REPORT_CHARS = 100_000  # a long report is ~20k characters; this only stops a runaway or injected payload
 
 mcp = FastMCP("llm-security", mask_error_details=True)
 
@@ -107,7 +106,7 @@ def query_sql(
 @mcp.tool(annotations={"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False,
                        "openWorldHint": False})
 def save_report(
-    title: Annotated[str, Field(min_length=1, max_length=200, description="Report title, used for the file name")],
+    title: Annotated[str, Field(min_length=1, max_length=MAX_REPORT_TITLE, description="Report title, used for the file name")],
     content: Annotated[str, Field(min_length=1, max_length=MAX_REPORT_CHARS, description="The full report, Markdown")],
 ) -> str:
     """Save a security report as a new Markdown file in the reports/ folder and return its file name.

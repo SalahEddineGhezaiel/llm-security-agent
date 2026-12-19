@@ -425,7 +425,9 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
     graph.add_edge("generate", "critic")
     graph.add_conditional_edges("critic", after_critic)
     graph.add_edge("finish", END)
-    return graph.compile()
+    # checkpointer=False: inside the supervisor it never pauses, so it doesn't inherit the supervisor's checkpointer:
+    # its chunks would otherwise be written to the checkpoint database at every step
+    return graph.compile(checkpointer=False)
 
 
 async def run(question: str, budget: Budget | None = None, server: str | FastMCP | None = None) -> ResearchState:

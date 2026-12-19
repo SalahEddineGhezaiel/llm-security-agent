@@ -3,9 +3,10 @@ import operator
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.messages import ToolCall
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.core.budgets import Budget
+from src.core.config import MAX_REPORT_CHARS, MAX_REPORT_TITLE
 from src.data.query import QueryResult
 from src.rag import Chunk
 
@@ -137,12 +138,32 @@ class ReportDraft(BaseModel):
     feedback: str = ""  # what the code checks still found wrong; "" = passed
 
 
+class Approval(BaseModel):
+    """The human's decision on the report, sent on resume. A trust boundary: checked here, before the graph uses it.
+    approve: the `approve` node fills title and content with the exact text it showed. edit: the human's text, which
+    must fit save_report's own limits, so an edit is refused now rather than when saving."""
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["approve", "edit", "reject"]
+    title: str = Field("", max_length=MAX_REPORT_TITLE)
+    content: str = Field("", max_length=MAX_REPORT_CHARS)
+
+    @model_validator(mode="after")
+    def edit_has_text(self) -> "Approval":
+        if self.decision == "edit" and not (self.title.strip() and self.content.strip()):
+            raise ValueError("an edit needs a title and a content")
+        return self
+
+
 class SupervisorState(TypedDict):
     question: str  # the user's words, never changed
     decision: RouteDecision | None  # written by `supervisor`, read by `after_supervisor` and the worker it names
     result: Finding | None  # a worker's raw result, not checked yet: only `supervisor` reads it
     findings: Annotated[list[Finding], operator.add]  # checked results; `supervisor` appends after `verify`
-    report: ReportDraft | None  # written by `report`; saving it waits for human approval (step 7)
+    report: ReportDraft | None  # written by `report`; saving it waits for a human's approval
+    approval: Approval | None  # the human's decision, written by `approve`; its title and content are what `save` saves
+    saved: str  # the file name save_report returned; "" = not saved
+    error: str  # the last failed save or refused decision, shown at the next approval; "" = none
     worker_runs: int  # the supervisor's own local budget
     wants_report: bool  # set once by the routing model, never reset: code then fixes the order (research, data, report)
     report_subject: str  # a report run's checked subject; "" = it failed its check, the workers get the user's question
@@ -154,7 +175,8 @@ class SupervisorState(TypedDict):
     trace_id: str | None
 
 
-def initial_supervisor_state(question: str, budget: Budget) -> SupervisorState:
-    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, worker_runs=0, wants_report=False, report_subject="",
+def initial_supervisor_state(question: str, budget: Budget, trace_id: str | None = None) -> SupervisorState:
+    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, approval=None, saved="",
+                           error="", worker_runs=0, wants_report=False, report_subject="",
                            fallbacks=[],
-                           budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=None)
+                           budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=trace_id)
