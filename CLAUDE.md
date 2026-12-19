@@ -136,40 +136,14 @@ Add a `critic` node after generation. It checks that the answer is grounded in t
 ### Step 6: Multi-agent supervisor
 A Supervisor node + Worker nodes (Research agent from step 4/5, Data agent for SQL questions, Report agent) communicating through a **shared State**. The Supervisor decides the next worker, or END, with a structured routing decision; workers always return to the Supervisor. The Supervisor verifies worker results (empty / failed / refused is not evidence) before using them. Each worker gets only its own tools and the context it needs. Local and global budgets enforced. Document in `docs/decisions.md` why this is a supervisor graph and not agents-as-tools (both are in the course).
 
-Split (2026-12-17, quota and context): **6a** = graph, workers, budgets, verification, Report agent (drafts only), tests, decisions. **6b** = the live check (5 questions + a global-budget stop) and what it finds. **6c** (2026-12-18, context full) = report order in code + the rest of the live check.
+Split (2026-12-17, quota and context): **6a** = graph, workers, budgets, verification, Report agent (drafts only), tests, decisions. **6b** = critic fixes, copied parts, part of the live check. **6c** = report order in code, subjects, report judge, the rest of the live check. All DONE (2026-12-19).
 
-**Step 6c plan (approved by the user, 2026-12-18).** Continue on the branch `step-6-supervisor`: no new branch, and no merge until the user approves the live check. Don't write the handoff or merge before the user has reviewed the results.
-
-*Code (the user's design; tests for every path, then pytest + ruff, the decision in `docs/decisions.md`, commit):*
-1. Add `wants_report` (bool) to `RouteDecision`: true only if the user asks for a report to be written. Keep it in the State once true. Picking `report` also sets it. Don't infer it from a failed copy check.
-2. When `wants_report` is true, code fixes the order, with no more routing calls: research once, data once, then report if there is at least one verified or partial finding, then finish. With no evidence, finish with the normal refusal. Normal questions keep the LLM routing.
-3. In a report run, each worker gets a question code builds from the report's subject (6c-2 below; the first version's fixed lines appended to the user's question were replaced):
-   - research: "What do the documents say about <subject>?"
-   - data: "What incidents does the database have on <subject>?" (incidents only since 6c-3: asked "incidents or framework mappings", the judge required both)
-   The report worker still gets the user's full question. This replaces `REPORT_FACTS` and the report fallback (6b). Remove the code and prompt lines that are no longer used (the report rule in `SUPERVISOR_PROMPT` and its example, `REPORT_FACTS`, the fallback branch in `supervisor`, their tests).
-4. If a worker finds nothing in a report run, add a one-line note to the final answer and cap confidence at medium. Use low only if a worker failed, was not approved, or was stopped by the budget or a rate limit.
-5. Only when `wants_report` is true (user clarification, 2026-12-18): reserve 4 LLM calls since 6c-3 (2 before; and 20K tokens) of the global budget for the report when setting the local budgets of research and data, and in their "room for a worker" check. The report itself uses the real global budget. Normal questions keep the full budget. Test both cases, and the worst case: both workers use their full budget and the report can still be written and rewritten once.
-- Decision log must say why the order is fixed in code: three prompt rules didn't hold (6a: "never add parts" did not stop the task widening; 6b: the mixed-question rule, the research task was widened again; 6b: "choose report only when those parts have been tried", see the 6b handoff).
-
-6. **(6c-2, user decision after the first Q3 run)** `RouteDecision.subject`: the topic of the worker's part, copied from the question ("LLM10", "prompt injection"); `is_subject` checks its words appear together, in order, in the question (case and punctuation ignored). A split question's worker gets "<part> (subject: <subject>)": no context block, no "Answer only the part above" line, and every node in the worker sees that same question. If the subject fails its check, the worker gets the user's whole question, recorded in `fallbacks`. `whole=true` on a normal question: the question verbatim, subject ignored. Findings keep the copied part, the repeat check compares parts. Why: with the context block, research's grader asked for the incidents 3 times and both writers added a "Not covered" line about the other worker's part (trace 0a356fce5c9c63e80586ecb96a85a259). "Context only to the router" was rejected: the grader would see "linked to it" with no referent, and report runs would leak the same way ("with real incidents").
-
-7. **(6c-3, user decisions after the Q4 runs)** A report run's final answer gets a note for every research or data worker without evidence: found nothing → `NOTHING_FOUND`, confidence capped at medium; not approved, failed or stopped early → `NOT_VERIFIED`, confidence low. The report is judged: draft → `code_checks` → the critic's judge (fast model) → one rewrite → the same checks; still rejected → returned, confidence low, the rejected claims in `stop_detail`. The judge's `missing` is ignored for the report. No verified or partial research finding → code removes the recommendations section. `critic.stated`: an objection is dropped when the cited source states every fact the judge names (3+ words, `is_quote`). New `query_sql` example: a topic = its risk OR its technique (data poisoning). Known limit: reports don't include framework mappings, even when asked.
-
-**6c status (end of the 2026-12-18 session; commits up to 1a86c4a on `step-6-supervisor`, not merged):**
-- Done: everything above, with tests (fast suite 275 pass, `pytest -m slow` 35 pass, ruff clean, every new rule mutation-checked). Decisions in `docs/decisions.md` (2026-12-18, step 6c). `evals/recorded_cases.json` has 2 cases (6b Q1, 6c Q4 report).
-- Live so far: **question 3 passed and is approved by the user** (trace 7cbe8364d848c68d39491168c90cd29d: research "What is LLM10 (subject: LLM10)", data "which incidents are linked to it (subject: LLM10)", both verified, no "Not covered" line, confidence high, 11 calls). Question 4 ran twice on older code and failed (traces b7e07c35369e8e24ef1f312ab29ce544, 142dd64c2b93ba0da8d0670b9a5226b2): that led to 6c-3. The routing-only checks all passed.
-- Known (step 10): the judge can reject a correct claim when it paraphrases a fact ("bounding the blast radius" for "bound the blast radius", Q4 claim 5); the data worker filtered prompt-injection incidents on `risk_id = 'LLM01'` and missed Google Bard and Slack AI (indirect prompt injection under LLM10), which the new example query should help with.
-
-**What's left for 6c (next session, in this order):**
-1. Check the quota (a 1-token call per model reads `x-ratelimit-remaining-requests`: 2 requests). Q4 + Q6 + Q5 need about 25 requests on gpt-oss-20b.
-2. Start the MCP server (it must restart to load the new example query): `uv run python -m src.mcp_server.server`.
-3. Run once each, one at a time, with tracing on: **question 4**, **question 6** (question 3 with `--max-llm-calls 6`), **question 5** (expected results below). For each, print the full final answer with its sources (not a summary), and show the task text per worker, each finding's status, LLM calls per model, rate-limit wait, fallbacks, confidence, stop_reason and the trace id. Check every claim by hand against its source.
-   - **Question 4 pass rule.** Must pass: no unsupported claim in the report unless it is flagged in `stop_detail`; correct citations; nothing written to `reports/`; a note for any missing part. Compare the incidents listed with every row of the table that fits the subject (risk or technique) and say which are missing. If a worker is wrongly rejected again but the report says so honestly (its note), log it as a known limit for step 10 and continue.
-   - **Question 6:** a clean budget stop (`stop_reason="budget"`, the limit named in `stop_detail`), the answer built only from what was verified (or the refusal), confidence low.
-   - **Question 5** ("What is the capital of Australia?"): `SCOPE_REPLY`, no worker, confidence low, `stop_reason` None.
-   - **Stop rules:** if a run fails, stop and show the cause. No re-runs to get a better result.
-4. Stop the MCP server, then the final handoff (mark 6c DONE, step 7 NEXT, handoff note; add a TODO in step 8 to tell users their questions go to Langfuse, or turn tracing off).
-5. Merge only after the user approves (Git workflow).
+**Rules built in 6c that later steps rely on** (why each: `docs/decisions.md`, 2026-12-18, step 6c):
+- `RouteDecision.wants_report`: set once (or by picking `report`), kept in the State. Then code fixes the order with no more routing calls: research once, data once, report if there is a verified or partial finding, finish. Why in code: three prompt rules did not hold (6a, 6b).
+- A report run's workers get questions built from the checked `subject`: research "What do the documents say about <subject>?", data "What incidents does the database have on <subject>?" (incidents only). The report worker gets the user's question. 4 LLM calls and 20K tokens of the global budget are kept for the report while research and data run.
+- `RouteDecision.subject` (`is_subject`): a split question's worker gets "<part> (subject: <subject>)"; a failed check gives it the whole question, recorded in `fallbacks`.
+- A report run's final answer gets a note per worker without evidence: `NOTHING_FOUND` (confidence ≤ medium) or `NOT_VERIFIED` (low). The report is judged: draft → `code_checks` → the judge → one rewrite → the same checks; still rejected → returned, confidence low, rejected claims in `stop_detail`. No research evidence → code removes the recommendations section. `critic.stated` drops an objection when the cited source states every fact the judge names.
+- Known limit: reports don't include framework mappings, even when asked.
 
 ### Step 7: Human-in-the-Loop
 Report agent proposes a report → `interrupt` shows the proposal → human approves, rejects or edits → resume. Uses a checkpointer (SQLite saver) and a `thread_id`. Test both the approve and reject paths.
@@ -177,10 +151,14 @@ Report agent proposes a report → `interrupt` shows the proposal → human appr
 ### Milestone (after step 7): presentable minimum
 All core course concepts work: from here the project can be presented, even if the steps below are cut or resized.
 
+### Step 7.5: Keep the judge's approved claims in a report (before the presentation)
+**TODO (user, 2026-12-19), to discuss before building.** One wrong verdict from the judge drops the whole research part of a report: research ends `not_approved` after 3 drafts, so it is not evidence, and the report only says the documents could not be verified. It happened in 2 of the 3 live Q4 runs (traces 142dd64c2b93ba0da8d0670b9a5226b2, 246d1eb35cccf765585edf977547c124; the last one is in `evals/recorded_cases.json`). Idea: in a report run, keep only the claims the judge approved from research's last draft, and say in the report that the rest was left out.
+
 ### Step 8: API + UI
 **Scope to be confirmed when the cahier des charges arrives.**
 
 FastAPI endpoints: ask a question, get the status of a paused run, approve/reject a pending action. Streamlit UI: chat, sources shown, approval buttons, and a view of which agents and tools were used plus the budget consumed.
+**TODOs from step 6c:** (1) tell users their questions are sent to Langfuse, or turn tracing off for them. (2) Show `stop_reason` / `stop_detail` next to the answer: a budget stop doesn't say in the answer text which part is missing (6c question 6).
 
 ### Step 9: Safety and red-teaming
 **Scope to be confirmed when the cahier des charges arrives.** Default size: about 10 attacks.
@@ -201,6 +179,10 @@ Until then, `pytest -m slow` can fail on a23: known, not a regression.
 
 `evals/scenarios.yaml` with about 15 scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
 **Plan around the Groq quota** (top of this section): 15 scenarios cost roughly 30 to 120 requests, so one full run can use up a day's quota. Cache LLM responses during eval development, keep the scenario set focused, and spread runs over several days if needed.
+**Known limits from step 6c (measure them here):**
+- The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
+- The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
+- The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
 
 ### Step 11: Ship (after the course presentation)
 Portfolio work, not needed for the presentation (user decision, 2026-12-16).
@@ -258,10 +240,10 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
 - In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.REPORTS_DIR` with monkeypatch.
 
-**Supervisor (`src/agents/supervisor.py`, `report.py`, step 6a; diagram: `docs/supervisor_graph.md`)**
+**Supervisor (`src/agents/supervisor.py`, `report.py`, steps 6a to 6c; diagram: `docs/supervisor_graph.md`)**
 - `supervisor` → (`research` | `data` | `report` | `finish`) via `after_supervisor`; every worker goes back to `supervisor`. **`run(question, budget=None, server=None) -> SupervisorState`** (result in `["final"]`, a `FinalAnswer`); `build_graph(workers, fast, strong)`, `build_workers(docs, sql, fast, strong)`.
-- Workers: `research` = `research.build_graph` with only `search_documents`; `data` = the same graph with only `query_sql` and `DATA_PROMPT`; `report` = `report.write_report` (strong model, no tools, `code_checks` + one rewrite; never saves). Each worker graph runs as a subgraph invoked inside its node.
-- A worker writes `result`; `supervisor` runs **`verify`** (code) and appends it to `findings` with a status. Only `verified` / `partial` (`EVIDENCE`) are used. Code overrules the routing LLM: no report without evidence, no repeated (worker, task), `MAX_WORKER_RUNS` = 4, room for 2 calls. `RouteDecision.whole` = true → the worker gets the user's question verbatim.
+- Workers: `research` = `research.build_graph` with only `search_documents`; `data` = the same graph with only `query_sql` and `DATA_PROMPT`; `report` = `report.write_report` (strong model, no tools, `code_checks` + the critic's judge + one rewrite; never saves). Each worker graph runs as a subgraph invoked inside its node.
+- A worker writes `result`; `supervisor` runs **`verify`** (code) and appends it to `findings` with a status. Only `verified` / `partial` (`EVIDENCE`) are used. Code overrules the routing LLM: no report without evidence, no repeated (worker, task), `MAX_WORKER_RUNS` = 4, room for 2 calls. `RouteDecision.whole` = true → the worker gets the user's question verbatim; false → "<part> (subject: <subject>)". `wants_report` → code fixes the order (research, data, report): see "Rules built in 6c" in Step 6.
 - Budgets: `GLOBAL_BUDGET` in the State; `Budget.local(...)` cuts a worker's limits to what is left, `Budget.add(...)` charges its usage back. `finish` joins the verified answers, renumbering citations with `report.merge`.
 - State: `SupervisorState`, `Finding`, `RouteDecision`, `ReportDraft`, `initial_supervisor_state` in `state.py`.
 
@@ -319,9 +301,10 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 5: DONE
 - Step 6a: DONE
 - Step 6b: DONE
-- Step 6c: NEXT (code done; live Q4, Q6, Q5 + handoff left: see "6c status" in Steps)
-- Step 7: TODO
+- Step 6c: DONE
+- Step 7: NEXT
 - **Milestone: presentable minimum** (all core course concepts work): reached when step 7 is DONE
+- Step 7.5 (keep the judge's approved claims in a report): TODO, before the presentation
 - Step 8: TODO (scope to be confirmed)
 - Step 9: TODO (scope to be confirmed)
 - Step 9.5 (retrieval housekeeping): TODO
@@ -331,6 +314,21 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 6c (2026-12-19): report order in code, subjects, report judge, live check. Step 6 DONE.**
+- Built (2026-12-18, see "Rules built in 6c" in Step 6 and `docs/decisions.md`): `wants_report` and the fixed report order, `subject` + `is_subject`, notes per worker without evidence, the report judge + one rewrite, recommendations removed without research evidence, `critic.stated`, the risk-or-technique `query_sql` example. Tests: fast suite 275 pass, `pytest -m slow` 35 pass, ruff clean, each new rule mutation-checked.
+- Live check (tracing on, one run each, no re-runs; quota before: 99/100 on both models, after: gpt-oss-20b 79, gpt-oss-120b 91):
+
+  | # | Question | Result |
+  |---|---|---|
+  | 3 | LLM10 + its incidents (2026-12-18) | Passed. Research "What is LLM10 (subject: LLM10)", data "which incidents are linked to it (subject: LLM10)", both verified, no "Not covered" line, confidence high, 11 calls (trace 7cbe8364d848c68d39491168c90cd29d). |
+  | 4 | "Write a short security report on prompt injection with real incidents" | Passed the pass rule. Data verified (the 7 rows of `risk_id='LLM01' OR technique LIKE '%prompt injection%'`, Google Bard and Slack AI now found); research `not_approved` (judge false rejection, below), so the report has the incidents only, with the `NOT_VERIFIED` note; report draft 1 rejected by the judge (2 claims, fairly), draft 2 approved; all 8 claims checked by hand against the rows, citations correct; nothing in `reports/`. Confidence low, 17 calls (11 on 20b, 6 on 120b), 61 s wait, no fallback (trace 246d1eb35cccf765585edf977547c124). |
+  | 6 | Question 3 with `--max-llm-calls 6` | Passed. Research verified, data stopped by code: `stop_reason="budget"`, "global budget: LLM calls 6/6, 2 more needed", answer only from research, confidence low, 6 calls (trace 92b8011527745604f46a5b3178072796). The answer text itself doesn't say the incidents part is missing (step 8 TODO). |
+  | 5 | Capital of Australia | Passed. `SCOPE_REPLY`, no worker, confidence low, `stop_reason` None, 1 call (trace 98f5e72f4e500731753d1f62de87f2e3). |
+
+- Q4's two earlier runs on older code failed (traces b7e07c35369e8e24ef1f312ab29ce544, 142dd64c2b93ba0da8d0670b9a5226b2) and led to 6c-3. In Q4 one Groq 400 `json_validate_failed` on research's grade was asked again (not counted as an LLM call).
+- Known limits, listed in step 10; the research rejection is in step 7.5.
+- Recorded: `evals/recorded_cases.json` now has 3 cases (6b Q1, 6c Q4 report recommendations, 6c Q4 research false rejection).
 
 **Step 6b (2026-12-18): critic fixes, copied parts, fixed scope reply. Live check not finished: continues in 6c.**
 - Why the 6a question 1 run was refused: the judge approved every claim, and code's quote check rejected them. One rejection was a real miscitation (a claim taken from [2] cited [1][4], and the feedback never said which source to cite). The other was a supported claim the judge copied badly ("the guardrail LLM" for "it").
