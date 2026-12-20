@@ -116,7 +116,7 @@ def test_documents_question(found):
 
 def test_mixed_question_uses_both_workers_and_renumbers(found, db):
     found.returns([chunk()])
-    data = Fake(sql(RISKS_SQL), SUFFICIENT, approved("LLM01")), Fake(message("There are ten risks [1]."))
+    data = Fake(sql(RISKS_SQL), SUFFICIENT, approved("1.1")), Fake(message("There are ten risks [1]."))
     docs = docs_worker()
     state = run(Fake(to("research", "What is LLM10"), to("data", "which incidents are linked to it"), DONE), docs, data,
                 question=MIXED)
@@ -223,7 +223,7 @@ def refused_docs():
 
 
 def verified_data():
-    return Fake(sql(RISKS_SQL), SUFFICIENT, approved("LLM01")), Fake(message("There are ten risks [1]."))
+    return Fake(sql(RISKS_SQL), SUFFICIENT, approved("1.1")), Fake(message("There are ten risks [1]."))
 
 
 @pytest.mark.parametrize("research_part, missing", [
@@ -509,7 +509,7 @@ def test_no_research_evidence_means_no_recommendations_section(found, db):
     writer = Fake(message("# R\n## Incidents\nThere are ten risks [1].\n## Recommendations\n- Patch promptly [1].\n"
                           "## Sources\nThe database [1]."))
     state = report_run(to("report", subject="injection"), refused_docs(), verified_data(), writer,
-                       reviews=(approved("LLM01 | Prompt Injection", "LLM01 | Prompt Injection"),))
+                       reviews=(approved("1.1", "1.1"),))
     content = state["report"].content
     assert "Recommendations" not in content and "Patch" not in content and "## Sources" in content
 
@@ -522,9 +522,8 @@ def test_recorded_report_recommendations_are_rejected_and_removed():
     claims = [c.text for c in split_claims(body(draft))]
     bullets = [e["claim"] for e in case["errors"]]
     assert all(b in claims for b in bullets) and code_checks(body(draft), sources) == ""  # what let them through
-    # a scripted judge: every claim quoted from the table, the bullets flagged in the judge's usual words
-    quote = "EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711)"
-    review = Review(missing="", checks=[ClaimCheck(claim=n, quote=quote, unsupported=(
+    # a scripted judge: every claim backed by a row of the table, the bullets flagged in the judge's usual words
+    review = Review(missing="", checks=[ClaimCheck(claim=n, support=["1.5"], unsupported=(
         "the recommendation itself, which the incidents do not give" if c in bullets else ""))
         for n, c in enumerate(claims, 1)])
     feedback = judge_feedback(review, body(draft), sources)

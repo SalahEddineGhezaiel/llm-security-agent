@@ -3,7 +3,9 @@
 The `critic` node in research.py runs them in this order, cheapest first:
 1. `code_checks`: citations that don't exist, sentences without one, numbers and ids the cited source doesn't contain.
 2. An LLM judge, only for what code can't see: a claim that cites a real source which doesn't say it.
-3. `judge_feedback`: code checks the judge. A claim it accepts must come with a quote that really is in the source.
+3. `judge_problems`: code checks the judge. Code numbers every source sentence (`numbered`), and the judge answers
+   with the ids of the sentences that state the claim: an id must exist and belong to a source the claim cites.
+   (Step 7.5: ids replaced quotes, because the judge often copied the claim instead of the source.)
 
 Each check returns the feedback for the writer, "" when there is nothing to fix. So code decides whether a draft is
 approved, never the model.
@@ -31,8 +33,8 @@ NEGATIONS = {"not", "no", "never", "nor", "cannot", "without", "t"}  # "t": _pla
 
 JUDGE_PROMPT = """You check an answer about LLM security against the sources it cites. You do not use your own knowledge.
 Return one check for every numbered claim:
-- quote: the passage of the cited source that best supports the claim, copied word for word. For an SQL result, copy one
-  row. Empty if nothing supports it.
+- support: the ids (such as "2.5") of the source sentences that state the claim's facts. You may give sentences of any
+  source, even one the claim does not cite. Empty if no sentence states them.
 - unsupported: the facts in the claim that its cited source does not state: a technique, tool, example, number, cause or
   effect that the writer added. Check examples in parentheses and each item of a list. Judge the meaning, not the
   wording: the same idea in other words is supported. Something merely true or plausible is not supported.
@@ -46,7 +48,7 @@ class ClaimCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")  # required by Groq's strict JSON schema mode
 
     claim: int = Field(description="The claim's number")
-    quote: str = Field(description="Copied word for word from the cited source. Empty if nothing supports the claim.")
+    support: list[str] = Field(description='Ids of the source sentences that state the claim, such as "2.5"')
     unsupported: str = Field(description="Facts in the claim that its source does not state. Empty if it states them all.")
 
 
@@ -90,7 +92,9 @@ def split_claims(draft: str) -> list[Claim]:
         line = re.sub(r"^\s*(?:[-*+•]|\d+[.)]|#+)\s+", "", line)
         for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z*\"“])|(?<=\])\s+(?=[A-Z*\"“])", line):
             text = re.sub(r"\s*\[[\d,\s]+\]", "", sentence).replace("**", "").strip()
-            if re.search(r"\w", text):
+            # A lead-in ("Documented incidents include:") introduces a list: not a claim, so not sent to the judge.
+            # shortcut: a false statement in a lead-in is not checked; check it if lead-ins start carrying facts
+            if re.search(r"\w", text) and not text.endswith(":"):
                 claims.append(Claim(text=text, cites=cited_in(sentence) or line_cites))
     return claims
 
@@ -113,12 +117,23 @@ def code_checks(draft: str, sources: list[tuple[Source, str]]) -> str:
     return "\n".join(problems)
 
 
+def numbered(source: Source, text: str) -> list[tuple[str, str]]:
+    """(id, sentence) for one source: "<n>.<k>". A document is split into sentences (and "•" items); an SQL result
+    into rows, its SQL, row count and header line kept without ids (context, not facts)."""
+    if source.kind == "sql":
+        lines = text.splitlines()
+        return [("", line) for line in lines[:3]] + [(f"{source.n}.{k}", row) for k, row in enumerate(lines[3:], 1)]
+    parts = [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z\"“(•])|\s+(?=•)", " ".join(text.split()))]
+    return [(f"{source.n}.{k}", x) for k, x in enumerate(filter(None, parts), 1)]
+
+
 def judge_request(question: str, draft: str, sources: list[tuple[Source, str]]) -> str:
-    """Only the cited sources: a claim must be backed by the source it cites, not by another one."""
+    """Every source, sentence by sentence: the judge may point to the source that really states a claim, and code then
+    names it in the feedback (seen live, 6a: a claim taken from [2] cited [1][4])."""
     claims = split_claims(draft)
     lines = [f"{n}. {claim.text} (cites {claim.where()})" for n, claim in enumerate(claims, 1)]
-    used = {n for claim in claims for n in claim.cites}
-    texts = "\n\n".join(f"[{s.n}] {s.label}\n{text}" for s, text in sources if s.n in used)
+    texts = "\n\n".join(f"[{s.n}] {s.label}\n" + "\n".join(f"[{i}] {x}" if i else x for i, x in numbered(s, text))
+                         for s, text in sources)
     return f"Question: {question}\n\nClaims:\n" + "\n".join(lines + gaps(draft)) + f"\n\nSources:\n{texts}"
 
 
@@ -177,21 +192,17 @@ def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]
 
 def judge_problems(review: Review, draft: str, sources: list[tuple[Source, str]]) -> dict[int, str]:
     """Claim number (as in `split_claims`) → why it is rejected. Claims not listed are approved."""
+    owner = {i: s.n for s, text in sources for i, _ in numbered(s, text) if i}  # sentence id → its source number
     checks, problems = {c.claim: c for c in review.checks}, {}
     for n, claim in enumerate(split_claims(draft), 1):
         check, cited = checks.get(n), cited_text(claim, sources)
-        # The judge's objection is checked too: dropped when the source states every fact it names (then the quote
-        # check below still applies)
+        found = sorted({owner[i.strip("[] ")] for i in check.support if i.strip("[] ") in owner}) if check else []
+        # The judge's objection is checked too: dropped when the source states every fact it names
         if check and (added := _said(check.unsupported)) and not stated(added, cited, claim.text):
-            problem = f"the cited source does not state: {added}"
-        elif not (check and is_quote(check.quote, cited, claim.text)):
-            # Seen live (6a): the claim came from [2] but cited [1][4], and "not found" alone never made the writer
-            # change the number in 3 drafts. When the quote is in another source, say which.
-            other = [s.n for s, text in sources if check and s.n not in claim.cites
-                     and is_quote(check.quote, text, claim.text)]
-            problem = (f"it is stated in {''.join(f'[{n}]' for n in other)}, not in {claim.where()}: cite that source"
-                       if other else "nothing in the cited source was found to support it")  # skipped, or invented
-        else:
-            continue
-        problems[n] = problem
+            problems[n] = f"the cited source does not state: {added}"
+        elif not set(found) & set(claim.cites):
+            # Seen live (6a): "not found" alone never made the writer change the number in 3 drafts, so say which
+            other = "".join(f"[{x}]" for x in found)
+            problems[n] = (f"it is stated in {other}, not in {claim.where()}: cite that source" if other
+                           else "nothing in the cited source was found to support it")  # no id, unknown ids, or invented
     return problems

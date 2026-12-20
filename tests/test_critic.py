@@ -22,17 +22,13 @@ from src.rag.generate import check_citations
 CASES = json.loads((Path(__file__).parent / "fixtures" / "critic_cases.json").read_text(encoding="utf-8"))
 BAD = CASES[0]  # the answer of step 4b's question 1: it cites [2] for words that are not in [2]
 
-
 def numbered(sources):
     return [(Source(n=n, kind="document", label=label, ref=""), text) for n, (label, text) in enumerate(sources, 1)]
 
-
 SOURCES = numbered([("Doc A, p.3", "Validate inputs. LLM01 covers filtering."), ("Doc B, p.9", "Ask a human — always.")])
 
-
 def review(*checks, missing=""):
-    return Review(checks=[ClaimCheck(claim=n, quote=q, unsupported=u) for n, q, u in checks], missing=missing)
-
+    return Review(checks=[ClaimCheck(claim=n, support=ids, unsupported=u) for n, ids, u in checks], missing=missing)
 
 def test_only_the_judge_can_see_the_bad_citation():
     """The bug behind this step: source 2 is real, so the code checks see nothing wrong with the claim."""
@@ -40,14 +36,12 @@ def test_only_the_judge_can_see_the_bad_citation():
     n, claim = next((n, c.text) for n, c in enumerate(split_claims(BAD["draft"]), 1) if "regex" in c.text)
     assert claim not in code_checks(BAD["draft"], sources)
     assert f"{n}. {claim} (cites [2])" in judge_request(BAD["question"], BAD["draft"], sources)
-    quote = "rely on cheaper deterministic checks for routine traffic"  # a real quote does not save it
-    assert "does not state: regex" in judge_feedback(review((n, quote, "regex")), BAD["draft"], sources)
-
+    # a real sentence id does not save it: [2.9] is "Reserve heavier checks ... cheaper deterministic checks ..."
+    assert "does not state: regex" in judge_feedback(review((n, ["2.9"], "regex")), BAD["draft"], sources)
 
 @pytest.mark.parametrize("case", [c for c in CASES if c["approve"]], ids=lambda c: c["name"])
 def test_correct_answers_pass_the_code_checks(case):
     assert code_checks(case["draft"], numbered(case["sources"])) == ""
-
 
 @pytest.mark.parametrize(("draft", "problem"), [
     ("Validate inputs [7].", "[7] is not one of the sources"),
@@ -60,12 +54,10 @@ def test_code_checks(draft, problem):
     assert problem in code_checks(draft, SOURCES)
     assert code_checks("LLM01 covers filtering, see page 3 [1]. Ask 1 human [2].", SOURCES) == ""
 
-
 def test_split_claims():
     draft = "# Title\n- **Validate** inputs (e.g. filters) [1]. Ask a human [2].\nFirst. Both end here [1, 2]."
     assert [(c.text, c.cites) for c in split_claims(draft)] == [
         ("Validate inputs (e.g. filters).", [1]), ("Ask a human.", [2]), ("First.", [1, 2]), ("Both end here.", [1, 2])]
-
 
 def test_a_table_is_cited_once():
     """Step 4b's question 3 answered with a table whose last row has the citation."""
@@ -73,37 +65,47 @@ def test_a_table_is_cited_once():
     assert check_citations(join_tables(draft), 1)["uncited"] == []
     assert [c.cites for c in split_claims(draft)] == [[1]]
 
-
 def test_saying_what_is_not_covered_needs_no_citation():
     draft = "Validate inputs [1].\n\n**Not covered by the sources:** how much each control costs."
     assert code_checks(draft, SOURCES) == "" and len(split_claims(draft)) == 1
     assert "how much each control costs" in judge_request("q", draft, SOURCES)  # or it would report the part as missing
 
-
 DRAFT = "Validate inputs [1]. Ask a human [2]."
 
-
 def test_code_checks_the_judge():
-    good = (1, "validate  INPUTS", ""), (2, "Ask a human - always", "None")
+    good = (1, ["1.1"], ""), (2, ["[2.1]"], "None")
     assert judge_feedback(review(*good), DRAFT, SOURCES) == ""
-    invented = judge_feedback(review((1, "Always validate inputs", ""), good[1]), DRAFT, SOURCES)
-    wrong_source = judge_feedback(review((1, "Ask a human", ""), good[1]), DRAFT, SOURCES)
+    invented = judge_feedback(review((1, ["1.9", "x"], ""), good[1]), DRAFT, SOURCES)  # ids that don't exist
+    no_ids = judge_feedback(review((1, [], ""), good[1]), DRAFT, SOURCES)
     skipped = judge_feedback(review(good[1]), DRAFT, SOURCES)
-    assert invented == skipped and '"Validate inputs." [1]: nothing in the cited source' in invented
+    assert invented == no_ids == skipped and '"Validate inputs." [1]: nothing in the cited source' in invented
     # 6a: a claim taken from [2] but citing [1]: the writer is told which source to cite
+    wrong_source = judge_feedback(review((1, ["2.1"], ""), good[1]), DRAFT, SOURCES)
     assert '"Validate inputs." [1]: it is stated in [2], not in [1]: cite that source' in wrong_source
-    partly = judge_feedback(review(good[0], (2, "Ask a human", "regex")), DRAFT, SOURCES)
+    assert judge_feedback(review((1, ["2.1", "1.1"], ""), good[1]), DRAFT, SOURCES) == ""  # one cited id is enough
+    partly = judge_feedback(review(good[0], (2, ["2.1"], "regex")), DRAFT, SOURCES)
     assert "[2]: the cited source does not state: regex" in partly and "[1]" not in partly
     assert "not addressed: the costs" in judge_feedback(review(*good, missing="the costs"), DRAFT, SOURCES)
 
+def test_sources_are_numbered_by_sentence_and_sql_by_row():
+    doc = Source(n=2, kind="document", label="Doc", ref="")
+    assert critic.numbered(doc, "First one. Second (a, b)? • Item one.\n• Item two") == [
+        ("2.1", "First one."), ("2.2", "Second (a, b)?"), ("2.3", "• Item one."), ("2.4", "• Item two")]
+    db = Source(n=3, kind="sql", label="Security database", ref="")
+    rows = critic.numbered(db, "SELECT id FROM t\n2 rows:\nid | name\nLLM01 | A\nLLM02 | B")
+    assert rows == [("", "SELECT id FROM t"), ("", "2 rows:"), ("", "id | name"), ("3.1", "LLM01 | A"), ("3.2", "LLM02 | B")]
+    request = judge_request("q", DRAFT, SOURCES)
+    assert "[1.2] LLM01 covers filtering." in request and "[2.1] Ask a human — always." in request
+
+def test_a_lead_in_is_not_a_claim():
+    draft = "Documented incidents include [1]:\n- Validate inputs [1].\n\nDefense should be: [2]"
+    assert [c.text for c in split_claims(draft)] == ["Validate inputs."]
 
 def test_is_quote():
     assert is_quote("Validate … filtering.", "Validate inputs. LLM01 covers filtering.")
     assert not is_quote("", "a") and not is_quote("...", "a") and not is_quote("valid", "Validate inputs")
 
-
 QUOTES = json.loads((Path(__file__).parent / "fixtures" / "judge_quotes.json").read_text(encoding="utf-8"))
-
 
 @pytest.mark.parametrize("q", QUOTES["quotes"], ids=lambda q: f"{q['kind']}-{q['trace']}-{q['quote'][:30]}")
 def test_recorded_judge_quotes(q):
@@ -111,14 +113,12 @@ def test_recorded_judge_quotes(q):
     quotes and quotes from another source fail."""
     assert is_quote(q["quote"], QUOTES["sources"][q["source"]], q["claim"]) == q["accept"]
 
-
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
 def test_a_claim_echoed_as_its_own_quote_fails_unless_the_source_says_it_word_for_word(case):
     """The judge sometimes copies the claim instead of the source. Only the SQL list's claims are rows of the table."""
     sources = numbered(case["sources"])
     for claim in split_claims(case["draft"]):
         assert is_quote(claim.text, cited_text(claim, sources), claim.text) == case["name"].startswith("SQL list")
-
 
 def test_a_fact_added_to_a_near_copy_fails():
     """The 4b bug as a quote: 15 of 17 words are the source's, but "with regex" comes from the claim."""
@@ -128,7 +128,6 @@ def test_a_fact_added_to_a_near_copy_fails():
     assert is_quote(copy, source, claim)
     assert not is_quote(copy.replace("arguments", "arguments with regex"), source, claim)
     assert is_quote(copy.replace("arguments", "arguments with regex"), source, "")  # the claim is what makes it fail
-
 
 @pytest.mark.parametrize("quote, passes", [
     ("should be treated as a security boundary", False),  # drops the negation
@@ -140,14 +139,12 @@ def test_a_quote_that_drops_a_negation_fails(quote, passes):
     source = "A guardrail LLM should not be treated as a security boundary on its own."
     assert is_quote(quote, source, "Guardrails are a security boundary.") == passes
 
-
 # --- The judge's objections, checked in code (6c) ---
 
 P13 = ("Apply the controls below as defense-in-depth, since no single control is sufficient. Others bound the blast "
        "radius once injection succeeds. Prompt injection is intrinsic to current generative AI: so no reliable "
        "prevention mechanism exists today. Validate proposed tool arguments and enforce the caller's permissions in "
        "execution code outside the model. It should not be treated as a security boundary.")
-
 
 @pytest.mark.parametrize("unsupported, dropped", [
     # Replayed on every recorded judge call: these 2 were the only objections dropped, both wrong
@@ -167,13 +164,11 @@ P13 = ("Apply the controls below as defense-in-depth, since no single control is
 def test_an_objection_is_dropped_only_when_the_source_states_every_fact_it_names(unsupported, dropped):
     assert critic.stated(unsupported, P13, "claim") == dropped
 
-
-def test_a_dropped_objection_still_needs_a_valid_quote():
+def test_a_dropped_objection_still_needs_a_sentence_id():
     sources = [(Source(n=1, kind="document", label="OWASP", ref="p8"), P13)]
     draft = "Apply the controls as defense-in-depth [1]."
     objection = 'does not mention "defense-in-depth"'
-    good = Review(checks=[ClaimCheck(claim=1, quote="Apply the controls below as defense-in-depth",
-                                     unsupported=objection)], missing="")
-    bad = good.model_copy(update={"checks": [good.checks[0].model_copy(update={"quote": "made up words here today"})]})
+    good = Review(checks=[ClaimCheck(claim=1, support=["1.1"], unsupported=objection)], missing="")
+    bad = good.model_copy(update={"checks": [good.checks[0].model_copy(update={"support": []})]})
     assert critic.judge_feedback(good, draft, sources) == ""
     assert "nothing in the cited source was found to support it" in critic.judge_feedback(bad, draft, sources)

@@ -32,7 +32,7 @@ class FakeGroq:
             call = {"name": "search_documents", "arguments": '{"query": "injection"}'}
             message = {"content": None, "tool_calls": [{"id": "1", "type": "function", "function": call}]}
         elif "response_format" in body:
-            review = {"checks": [{"claim": 1, "quote": "t", "unsupported": ""}], "missing": ""}
+            review = {"checks": [{"claim": 1, "support": ["1.1"], "unsupported": ""}], "missing": ""}
             grade = {"sufficient": True, "missing": ""}
             message = {"content": json.dumps(review if "Review" in json.dumps(body["response_format"]) else grade)}
         else:
