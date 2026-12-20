@@ -15,8 +15,9 @@ from src.web.search import WebResult
 # claims_dropped: the last draft was approved once the claims the judge rejected were left out (step 7.5b)
 # tool_error: no evidence because the tool failed, not because it found nothing (step 8)
 # request_too_large: one request was larger than the model's tokens-a-minute limit; Groq answers 413 (step 8)
+# guardrail: the input check refused the message, or its rewritten question; no worker ran (step 9)
 StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "claims_dropped", "rate_limit",
-                     "tool_error", "request_too_large"]
+                     "tool_error", "request_too_large", "guardrail"]
 
 
 class Attempt(BaseModel):
@@ -165,7 +166,9 @@ class Approval(BaseModel):
 
 
 class SupervisorState(TypedDict):
-    question: str  # the user's words, never changed
+    asked: str  # the user's words, never changed
+    question: str  # what the agents see: `asked`, or its standalone rewrite when there is history (step 9)
+    history: list[dict]  # the conversation's earlier turns, {"question", "answer"}, oldest first; the caller keeps them
     decision: RouteDecision | None  # written by `supervisor`, read by `after_supervisor` and the worker it names
     result: Finding | None  # a worker's raw result, not checked yet: only `supervisor` reads it
     findings: Annotated[list[Finding], operator.add]  # checked results; `supervisor` appends after `verify`
@@ -185,8 +188,9 @@ class SupervisorState(TypedDict):
     trace_id: str | None
 
 
-def initial_supervisor_state(question: str, budget: Budget, trace_id: str | None = None) -> SupervisorState:
-    return SupervisorState(question=question, decision=None, result=None, findings=[], report=None, proposal=None, approval=None, saved="",
+def initial_supervisor_state(question: str, budget: Budget, trace_id: str | None = None,
+                             history: list[dict] | None = None) -> SupervisorState:
+    return SupervisorState(asked=question, question=question, history=list(history or []), decision=None, result=None, findings=[], report=None, proposal=None, approval=None, saved="",
                            error="", worker_runs=0, wants_report=False, report_subject="",
                            fallbacks=[],
                            budget=budget, stop_reason=None, stop_detail="", final=None, trace_id=trace_id)

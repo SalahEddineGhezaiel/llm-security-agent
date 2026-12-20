@@ -62,7 +62,7 @@ REJECT = {"decision": "reject"}
 
 
 def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None, decisions=(REJECT,), checkpoints=None,
-        pause=False, web_llms=()):
+        pause=False, web_llms=(), history=()):
     """research_llms / data_llms: (fast, strong) for that worker. writer: the report's strong model. decisions: the
     human's answers, one per pause, in order (a callable is called first: it can change the world between pauses).
     checkpoints: a SQLite file (default: in memory). pause: stop at the first pause, as a closed CLI would. The result
@@ -81,7 +81,8 @@ def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=
                                                                  ("data", tables, supervisor.DATA_PROMPT),
                                                                  ("web", pages, supervisor.WEB_PROMPT)])}
             graph = supervisor.build_graph(workers, sup, roles[7], server.mcp, saver)
-            state = await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET), THREAD)
+            state = await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET,
+                                                                       history=history), THREAD)
             proposals = []
             for decision in () if pause else decisions:
                 if "__interrupt__" not in state:

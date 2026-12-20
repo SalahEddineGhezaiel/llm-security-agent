@@ -281,7 +281,9 @@ async def run_tool(tools: dict[str, BaseTool], call: ToolCall) -> Attempt:
     """Whatever goes wrong becomes an Attempt with an error: the graph reads it and goes on."""
     failed = Attempt(tool=call["name"], args=call["args"])
     if call["name"] not in tools:
-        return failed.model_copy(update={"error": "unknown tool"})
+        # never reached the server, so not in tools_used: seen in step 9's test, where a router obeying a poisoned
+        # search result asked for save_report and the answer then listed it as a tool used
+        return failed.model_copy(update={"error": "unknown tool", "ran": False})
     for last_try in (False, True):
         try:
             # callbacks=[]: the handler would trace the same call a second time

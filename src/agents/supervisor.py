@@ -1,7 +1,12 @@
 """The Supervisor: a multi-agent LangGraph graph over one shared State (diagram: docs/supervisor_graph.md).
 
-supervisor -> (research | data | report) -> supervisor -> ... -> finish. Workers always go back to the supervisor.
-A report run then pauses at `approve` for a human (Human-in-the-Loop); `save` writes it only once approved.
+guard -> rewrite -> supervisor -> (research | data | web | report) -> supervisor -> ... -> finish. Workers always go
+back to the supervisor. A report run then pauses at `approve` for a human (Human-in-the-Loop); `save` writes it only
+once approved.
+
+- Memory (step 9): the caller passes the conversation's earlier turns; `rewrite` turns a follow-up into a standalone
+  question, which is all the agents see. `guard`, the input guardrail (code, no LLM), checks the user's message and
+  then the rewritten question: a refusal goes straight to `finish`.
 
 - Multi-Agent: each worker has its own instructions, tools and context. research = the step 4-5 graph with only
   `search_documents`; data = the same graph with only `query_sql` and an SQL prompt; web = the same graph with only
@@ -14,11 +19,13 @@ A report run then pauses at `approve` for a human (Human-in-the-Loop); `save` wr
 
 Needs the MCP server:  uv run python -m src.mcp_server.server
 Ask a question:        uv run python -m src.agents.supervisor "What is LLM10 and which incidents are linked to it?"
+A follow-up:          uv run python -m src.agents.supervisor --conversation demo "Which incidents are linked to it?"
 Decide on a report:    uv run python -m src.agents.supervisor --resume <thread_id> --approve | --reject | --edit FILE
 Redraw the diagram:    uv run python -m src.agents.supervisor --draw
 """
 import argparse
 import asyncio
+import json
 import re
 import sys
 import time
@@ -44,6 +51,7 @@ from pydantic import ValidationError
 
 from src.agents import research
 from src.agents.critic import is_quote
+from src.agents.guard import check
 from src.agents.report import merge, write_report
 from src.agents.research import RATE_LIMITED, TOO_LARGE, WEB_DOWN, Stopped, ask, numbered_sources, structured
 from src.agents.state import (
@@ -65,7 +73,7 @@ from src.core.llm import chat_model, fast_chat_model
 from src.core.mcp_client import open_tools
 from src.core.tracing import langfuse
 from src.rag.config import LLM_TEMPERATURE
-from src.rag.generate import REFUSAL
+from src.rag.generate import REFUSAL, rewrite_question
 
 # Least privilege: the MCP tools each worker is given. The report agent gets none: only code calls save_report (`save`).
 WORKER_TOOLS: dict[Worker, list[str]] = {"research": ["search_documents"], "data": ["query_sql"], "web": ["web_search"],
@@ -139,6 +147,9 @@ SCOPE_REPLY = (
     "- How can indirect prompt injection be mitigated?\n"
     "- Which incidents are linked to LLM10 (Improper Output Handling)?\n"
     "- What prompt injection attacks were reported recently?")
+# The input guardrail refused the message (step 9). Fixed text, with the rule that fired; nothing else ran.
+BLOCKED = ("I can't answer this message: {why}. I only answer questions about LLM security, for example: How can "
+           "indirect prompt injection be mitigated?")
 # In a report run code writes each worker's question from the subject: the user's ("...with real incidents") would make
 # research look for incidents it doesn't hold.
 REPORT_QUESTIONS = {"research": "What do the documents say about {subject}?",
@@ -201,7 +212,15 @@ def describe(f: Finding) -> str:
     return f"{line}{f' ({f.detail[:200]})' if f.detail else ''}\n  answer: {answer[:ANSWER_CHARS]}"
 
 
-# --- Conditional edge ---
+# --- Conditional edges ---
+
+def after_guard(state: SupervisorState) -> Literal["rewrite", "finish"]:
+    return "finish" if state["stop_reason"] else "rewrite"
+
+
+def after_rewrite(state: SupervisorState) -> Literal["supervisor", "finish"]:
+    return "finish" if state["stop_reason"] else "supervisor"
+
 
 def after_supervisor(state: SupervisorState) -> Literal["research", "data", "web", "report", "approve", "finish"]:
     """Only reads the State: the supervisor node already applied every rule. A written report always goes to the human;
@@ -238,7 +257,9 @@ def conclude(state: SupervisorState) -> FinalAnswer:
     # A part that ended without evidence, and no later run of the same worker made up for it (user decision)
     unanswered = [] if wants else list(dict.fromkeys(f.task for i, f in enumerate(findings) if f.status not in EVIDENCE and not any(
         g.worker == f.worker and g.status in EVIDENCE for g in findings[i + 1:])))
-    if report:
+    if reason == "guardrail":
+        answer, cited = BLOCKED.format(why=state["stop_detail"]), []
+    elif report:
         answer, cited = report.content, report.sources
         notes += [report.feedback] if report.feedback else []
     elif evidence:
@@ -331,6 +352,30 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
     """workers: the compiled research and data graphs (research.build_graph). fast routes, strong writes the report.
     Passed in so the tests can use fakes. server: where `save` finds save_report. checkpointer: needed by a report run,
     which pauses for the human; the State is saved there, so another process can resume it by its thread_id."""
+
+    def guard(state: SupervisorState) -> dict:
+        """The input guardrail on the user's own words, before any LLM call (code only)."""
+        return {"stop_reason": "guardrail", "stop_detail": why} if (why := check(state["asked"])) else {}
+
+    async def rewrite(state: SupervisorState) -> dict:
+        """Conversation memory: a follow-up ("Which incidents are linked to it?") becomes a standalone question with
+        the old pipeline's rewrite (small model, last 3 turns, each answer cut to 500 characters). No history, no call.
+        Its output is checked by the guardrail again: an injection can be put together from the earlier turns."""
+        if not state["history"]:
+            return {}
+        budget, start = state["budget"], time.perf_counter()
+        try:  # the groq SDK is synchronous: a thread keeps the event loop free (and copies the trace context)
+            question, tokens = await asyncio.to_thread(rewrite_question, state["asked"], state["history"])
+        except (groq.GroqError, RuntimeError) as e:  # rate limited after the SDK's retries, Groq down, no key
+            # shortcut: the SDK's own 429 waits are not counted in rate_limit_wait_s nor capped by it (user decision)
+            # not charged as an LLM call: it gave no answer (a 429 doesn't use the daily quota, step 4b)
+            return {"fallbacks": [f"rewrite: {type(e).__name__}, the agents got the user's own words"],
+                    "budget": budget.charge(seconds=time.perf_counter() - start)}
+        update = {"question": question, "budget": budget.charge(llm_calls=1, tokens=tokens,
+                                                                 seconds=time.perf_counter() - start)}
+        if why := check(question):
+            update |= {"stop_reason": "guardrail", "stop_detail": f"{why} (in the rewritten question)"}
+        return update
 
     async def supervisor(state: SupervisorState) -> dict:
         update, findings = {}, state["findings"]
@@ -501,6 +546,8 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
     retry = RetryPolicy(max_attempts=2, retry_on=(groq.BadRequestError, OutputParserException))  # as in research.py
 
     graph = StateGraph(SupervisorState)
+    graph.add_node("guard", guard)
+    graph.add_node("rewrite", rewrite)
     graph.add_node("supervisor", supervisor, retry_policy=retry)
     for name, sub in workers.items():
         graph.add_node(name, worker(name, sub))
@@ -510,7 +557,9 @@ def build_graph(workers: dict[str, CompiledStateGraph], fast: BaseChatModel, str
     graph.add_node("save", save)
     graph.add_node("finish", finish)
 
-    graph.add_edge(START, "supervisor")
+    graph.add_edge(START, "guard")
+    graph.add_conditional_edges("guard", after_guard, ["rewrite", "finish"])
+    graph.add_conditional_edges("rewrite", after_rewrite, ["supervisor", "finish"])
     graph.add_conditional_edges("supervisor", after_supervisor, [*workers, "report", "approve", "finish"])
     graph.add_edge("report", "supervisor")
     graph.add_conditional_edges("approve", after_approve, ["approve", "save", "finish"])
@@ -529,6 +578,7 @@ def build_workers(docs, sql, web, fast, strong) -> dict[str, CompiledStateGraph]
 # The checkpoints of paused and finished runs (git-ignored, like all of storage/)
 CHECKPOINTS = ROOT / "storage" / "checkpoints.db"
 DRAFTS = ROOT / "reports" / "drafts"  # the CLI writes the text to approve here, so an edit starts from it
+CONVERSATIONS = ROOT / "storage" / "conversations"  # the CLI's --conversation NAME: one JSON list of turns per name
 # Only these types are rebuilt from a checkpoint; any other is refused, not loaded (the default loads anything, with a
 # warning). A checkpoint file is data: it should never be able to name a Python class to build.
 SERDE = JsonPlusSerializer(allowed_msgpack_modules=[Approval, Budget, FinalAnswer, Finding, ReportDraft, RouteDecision,
@@ -553,9 +603,12 @@ def outcome(state: dict) -> dict:
 
 
 async def run(question: str, budget: Budget | None = None, server: str | FastMCP | None = None,
-              checkpoints: Path = CHECKPOINTS) -> dict:
+              checkpoints: Path = CHECKPOINTS, history: list[dict] | None = None) -> dict:
     """Answer one question with the team. The result is in state["final"]. A report run pauses for the human instead:
-    state["__interrupt__"][0].value is what to review, state["thread_id"] the run to give to `resume`."""
+    state["__interrupt__"][0].value is what to review, state["thread_id"] the run to give to `resume`.
+    history: the conversation's earlier turns, [{"question", "answer"}] oldest first (`turn` makes one). The caller
+    keeps them, so a run's thread_id stays one run: pausing and resuming don't know about conversations.
+    state["asked"] is the user's words, state["question"] what the agents saw."""
     thread_id = uuid.uuid4().hex
     async with (open_tools(WORKER_TOOLS["research"], server) as docs,
                 open_tools(WORKER_TOOLS["data"], server) as sql,
@@ -563,11 +616,13 @@ async def run(question: str, budget: Budget | None = None, server: str | FastMCP
                 checkpointer(checkpoints) as saver):
         fast, strong = fast_chat_model(), chat_model(settings.llm_model, LLM_TEMPERATURE)
         graph = build_graph(build_workers(docs, sql, web, fast, strong), fast, strong, server, saver)
-        with langfuse.start_as_current_observation(name="supervisor", as_type="agent", input=question) as root:
+        with langfuse.start_as_current_observation(name="supervisor", as_type="agent",
+                                                   input={"question": question, "history": history or []}) as root:
             # the trace id goes into the State, so a resume from another process joins this same trace
             state = await graph.ainvoke(initial_supervisor_state(question, budget or GLOBAL_BUDGET,
-                                                                 langfuse.get_current_trace_id()), config(thread_id))
-            root.update(output=outcome(state))
+                                                                 langfuse.get_current_trace_id(), history),
+                                        config(thread_id))
+            root.update(output={"standalone_question": state["question"], **outcome(state)})
     return {**state, "thread_id": thread_id}
 
 
@@ -605,14 +660,35 @@ async def resume(thread_id: str, approval: Approval, server: str | FastMCP | Non
 
 def diagram() -> str:
     return ("# Supervisor graph\n\nGenerated by `uv run python -m src.agents.supervisor --draw`: do not edit.\n"
-            "Dotted arrows are the conditional edges `after_supervisor`, `after_approve` and `after_save`. `approve` pauses "
+            "Dotted arrows are the conditional edges `after_guard`, `after_rewrite`, `after_supervisor`, `after_approve` and "
+            "`after_save`. `guard` is the input guardrail (code) and `rewrite` turns a follow-up into a standalone question "
+            "(step 9); a refused message goes straight to `finish`. `approve` pauses "
             "the run for a human (`interrupt`); `save` calls save_report only after an approval or an edit. `research`, `data` and `web` each run the Research "
             "agent graph (docs/research_graph.md) as a subgraph, with their own prompt and tools.\n\n"
             f"```mermaid\n{build_graph(build_workers([], [], [], None, None), None, None).get_graph().draw_mermaid().strip()}\n```\n")
 
 
+def turn(state: dict) -> dict | None:
+    """The turn to remember after a run: the standalone question (so the next follow-up still resolves) and the answer,
+    or the report waiting for approval. None for a refused message: an injection never reaches a later rewrite prompt."""
+    if "__interrupt__" in state:
+        return {"question": state["question"], "answer": state["__interrupt__"][0].value["content"]}
+    if state["final"].stop_reason == "guardrail":
+        return None
+    return {"question": state["question"], "answer": state["final"].answer}
+
+
+def conversation_name(name: str) -> str:
+    """A file name, from the command line: letters, digits, - and _ only."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
+        raise argparse.ArgumentTypeError("use 1-64 letters, digits, - or _")
+    return name
+
+
 def show(state: SupervisorState) -> None:
     final, b = state["final"], state["final"].budget_used
+    if state["question"] != state["asked"]:
+        print(f"(standalone question: {state['question']})\n")
     print(final.answer)
     print("\nSources:" if final.sources else "\nNo sources cited")
     for s in final.sources:
@@ -669,6 +745,8 @@ def main() -> None:
     choice.add_argument("--approve", action="store_true", help="save the report exactly as shown")
     choice.add_argument("--reject", action="store_true", help="save nothing")
     choice.add_argument("--edit", type=Path, metavar="FILE", help="save this file instead (first line: # Title)")
+    parser.add_argument("--conversation", type=conversation_name, metavar="NAME",
+                        help="continue the conversation NAME (a follow-up is rewritten from its last turns)")
     parser.add_argument("--checkpoints", type=Path, default=CHECKPOINTS, help="the checkpoint database (default: %(default)s)")
     args = parser.parse_args()
     if args.draw:
@@ -686,7 +764,12 @@ def main() -> None:
             state = asyncio.run(resume(args.resume, approval, checkpoints=args.checkpoints))
         elif args.question:
             budget = GLOBAL_BUDGET.model_copy(update={"max_llm_calls": args.max_llm_calls}) if args.max_llm_calls else None
-            state = asyncio.run(run(args.question, budget, checkpoints=args.checkpoints))
+            saved = CONVERSATIONS / f"{args.conversation}.json"
+            history = json.loads(saved.read_text(encoding="utf-8")) if args.conversation and saved.exists() else []
+            state = asyncio.run(run(args.question, budget, checkpoints=args.checkpoints, history=history))
+            if args.conversation and (new := turn(state)):
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                saved.write_text(json.dumps([*history, new], indent=1, ensure_ascii=False), encoding="utf-8")
         else:
             parser.error("give a question, --status, --resume or --draw")
     except (ValueError, OSError) as e:  # an edit that breaks save_report's limits (ValidationError), an unreadable file
