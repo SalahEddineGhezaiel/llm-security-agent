@@ -16,6 +16,8 @@ from src.core.config import ROOT
 from src.core.mcp_client import open_tools
 from src.mcp_server import server
 from src.rag.generate import REFUSAL, check_citations
+from src.web.search import UNAVAILABLE
+from tests.conftest import page
 from tests.test_research_agent import (
     APPROVED,
     RISKS_SQL,
@@ -32,6 +34,8 @@ from tests.test_research_agent import (
     rejected,
     search,
     sql,
+    too_large,
+    websearch,
 )
 
 
@@ -58,18 +62,25 @@ REJECT = {"decision": "reject"}
 
 
 def run(sup, research_llms=(), data_llms=(), writer=None, question="Q?", budget=None, decisions=(REJECT,), checkpoints=None,
-        pause=False):
+        pause=False, web_llms=()):
     """research_llms / data_llms: (fast, strong) for that worker. writer: the report's strong model. decisions: the
     human's answers, one per pause, in order (a callable is called first: it can change the world between pauses).
     checkpoints: a SQLite file (default: in memory). pause: stop at the first pause, as a closed CLI would. The result
     also holds "proposals": what each pause showed."""
-    roles = [sup, *(research_llms or (Fake(), Fake())), *(data_llms or (Fake(), Fake())), writer or Fake()]
+    roles = [sup, *(research_llms or (Fake(), Fake())), *(data_llms or (Fake(), Fake())), *(web_llms or (Fake(), Fake())),
+             writer or Fake()]
 
     async def go(saver):
-        async with (open_tools(["search_documents"], server.mcp) as docs, open_tools(["query_sql"], server.mcp) as tables):
-            workers = {"research": research.build_graph(docs, *roles[1:3], name="research"),
-                       "data": research.build_graph(tables, *roles[3:5], name="data", route_prompt=supervisor.DATA_PROMPT)}
-            graph = supervisor.build_graph(workers, sup, roles[5], server.mcp, saver)
+        async with (open_tools(supervisor.WORKER_TOOLS["research"], server.mcp) as docs,
+                    open_tools(supervisor.WORKER_TOOLS["data"], server.mcp) as tables,
+                    open_tools(supervisor.WORKER_TOOLS["web"], server.mcp) as pages):
+            # each worker as build_workers makes it (its prompt, its one tool), with its own fake models
+            workers = {name: research.build_graph(held, *roles[1 + 2 * i:3 + 2 * i], name=name,
+                                                  **({"route_prompt": prompt} if prompt else {}))
+                       for i, (name, held, prompt) in enumerate([("research", docs, None),
+                                                                 ("data", tables, supervisor.DATA_PROMPT),
+                                                                 ("web", pages, supervisor.WEB_PROMPT)])}
+            graph = supervisor.build_graph(workers, sup, roles[7], server.mcp, saver)
             state = await graph.ainvoke(initial_supervisor_state(question, budget or supervisor.GLOBAL_BUDGET), THREAD)
             proposals = []
             for decision in () if pause else decisions:
@@ -290,7 +301,10 @@ def test_data_agent_never_answers_from_memory_after_a_failed_query(db):
     # The router writes no query on its retry: the data agent has no search to fall back on, so it refuses
     data = Fake(sql("SELECT nope FROM incidents"), message("risks"), message("There are 10 risks.")), Fake()
     state = run(Fake(to("data"), DONE), data_llms=data)
-    assert state["findings"][0].status == "refused" and state["final"].answer == REFUSAL
+    # Step 8: a query that still fails is a tool failure, not "found nothing"
+    f = state["findings"][0]
+    assert (f.status, state["final"].answer, state["final"].stop_reason) == ("failed", REFUSAL, "no_evidence")
+    assert "no such column: nope" in f.detail
 
 
 # --- What code overrules ---
@@ -363,8 +377,9 @@ RESEARCH_Q, DATA_Q = ("What do the documents say about injection?",
                       "What incidents does the database have on injection?")
 
 
-def refused_data():  # its query fails and its router writes no other: it refuses
-    return Fake(sql("SELECT nope FROM incidents"), message("risks"), message("There are 10 risks.")), Fake()
+def refused_data():  # its query finds nothing and its router writes no other: it refuses
+    # found nothing (0 rows): a failing query would be a tool failure since step 8
+    return Fake(sql("SELECT title FROM incidents WHERE year < 1900"), message("risks"), message("There are 10 risks.")), Fake()
 
 
 @pytest.mark.parametrize("first", [to("research", subject="injection", report=True), to("report", subject="injection"),
@@ -557,3 +572,92 @@ def test_merge_renumbers_and_shares_a_source_cited_twice():
 
 def test_diagram_is_current():
     assert supervisor.DIAGRAM.read_text(encoding="utf-8") == supervisor.diagram()
+
+
+# --- The web worker (step 8) ---
+
+NEWS = "What are the latest prompt injection attacks reported in the news?"
+DOWN = f"{UNAVAILABLE} Tavily credits or plan limit used up"
+
+
+def web_worker(answer="Attackers hid instructions in a shared document [1]."):
+    return Fake(websearch(), SUFFICIENT, APPROVED), Fake(message(answer))
+
+
+def test_web_question_cites_the_page_url(web):
+    web.returns([page()])
+    web_llms = web_worker()
+    state = run(Fake(to("web"), DONE), web_llms=web_llms, question=NEWS)
+    final = state["final"]
+    assert [(s.kind, s.ref) for s in final.sources] == [("web", "https://news.test/a")]
+    assert (final.agents_used, final.tools_used) == (["supervisor", "web"], ["web_search"])
+    assert state["findings"][0].status == "verified" and final.confidence == "high"
+    assert web_llms[0].bound == [{"web_search"}] and "You are the web agent" in web_llms[0].prompts[0]
+
+
+def test_each_worker_holds_exactly_its_one_tool():
+    assert supervisor.WORKER_TOOLS == {"research": ["search_documents"], "data": ["query_sql"], "web": ["web_search"],
+                                       "report": []}
+
+
+def test_web_search_that_cannot_work_is_a_failure_said_in_the_answer(web):
+    web.returns(DOWN)
+    web_llms = Fake(websearch()), Fake()  # one route call, then nothing: no reformulation
+    sup = Fake(to("web"), DONE)
+    state = run(sup, web_llms=web_llms, question=NEWS)
+    finding, final = state["findings"][0], state["final"]
+    assert (finding.status, finding.detail) == ("failed", f"failed: {DOWN}")
+    assert final.answer == f"{REFUSAL}\n\n{research.WEB_DOWN.format(reason=DOWN)}"
+    assert "result: failed (failed: web search unavailable" in sup.prompts[1]  # the supervisor sees why
+
+
+def test_web_failure_is_said_next_to_other_evidence(found, web):
+    found.returns([chunk()])
+    web.returns(DOWN)
+    question = "What is indirect prompt injection, and what recent attacks have been reported?"
+    sup = Fake(to("research", "What is indirect prompt injection", subject="indirect prompt injection"),
+               to("web", "what recent attacks have been reported", subject="indirect prompt injection"), DONE)
+    final = run(sup, docs_worker(), web_llms=(Fake(websearch()), Fake()), question=question)["final"]
+    assert final.answer.startswith("Treat it as data [1].") and research.WEB_DOWN.format(reason=DOWN) in final.answer
+    assert "Could not be answered from the sources: what recent attacks have been reported" in final.answer
+    assert final.confidence == "low"
+
+
+def test_web_with_no_result_is_refused_not_failed(web):
+    web.returns([], [], [])
+    web_llms = Fake(websearch(), message("r1"), websearch(), message("r2"), websearch()), Fake()
+    state = run(Fake(to("web"), DONE), web_llms=web_llms, question=NEWS)
+    assert state["findings"][0].status == "refused" and state["final"].answer == REFUSAL
+
+
+def test_supervisor_may_try_web_after_research_found_nothing(found, web):
+    found.returns([chunk(score=0.0001)], [chunk(score=0.0001)], [chunk(score=0.0001)])
+    web.returns([page()])
+    nothing = Fake(search(), message("r1"), search(), message("r2"), search()), Fake()
+    sup = Fake(to("research"), to("web"), DONE)
+    state = run(sup, nothing, web_llms=web_worker(), question=NEWS)
+    assert [f.status for f in state["findings"]] == ["refused", "verified"]
+    assert state["final"].sources[0].kind == "web" and "result: refused" in sup.prompts[1]
+
+
+def test_off_topic_never_searches_the_web(web):
+    final = run(Fake(DONE), question="What is the capital of Australia?")["final"]
+    assert final.answer == supervisor.SCOPE_REPLY and web.queries == []
+    assert "web" in supervisor.SCOPE_REPLY
+
+
+def test_off_topic_sent_to_web_is_declined_without_a_search(web):
+    web_llms = Fake(message("I only cover LLM security.")), Fake()
+    state = run(Fake(to("web"), DONE), web_llms=web_llms, question="What is the capital of Australia?")
+    assert web.queries == [] and state["findings"][0].status == "empty" and state["final"].answer == REFUSAL
+
+
+def test_a_request_too_large_in_a_worker_is_incomplete(found):
+    found.returns([chunk()])
+    state = run(Fake(to("research"), DONE), (Fake(search(), too_large()), Fake()))
+    assert state["findings"][0].status == "incomplete" and "request_too_large" in state["findings"][0].detail
+
+
+def test_a_request_too_large_for_the_supervisor_ends_cleanly():
+    final = run(Fake(too_large()))["final"]
+    assert (final.answer, final.stop_reason) == (research.TOO_LARGE, "request_too_large")

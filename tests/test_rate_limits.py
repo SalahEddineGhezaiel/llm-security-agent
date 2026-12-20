@@ -18,8 +18,8 @@ def groq_with(monkeypatch):
     monkeypatch.setattr(llm, "settings", test_settings)
     monkeypatch.setattr(research, "settings", test_settings)
 
-    def install(**limits):
-        fake = FakeGroq(**limits)
+    def install(too_large=(), **limits):
+        fake = FakeGroq(too_large, **limits)
         fake.install(monkeypatch.setattr)
         return fake
     return install
@@ -108,3 +108,12 @@ def test_whole_run_on_the_fallback(groq_with, one_passage):
     # the router, the grader and the judge; the answer is the strong model's own job, not a fallback
     assert (final.budget_used.llm_calls, final.budget_used.fallback_calls) == (4, 3)
     assert state["trace_id"] is None  # tracing is off in the tests
+
+
+def test_request_too_large_is_not_retried_waited_for_or_sent_to_the_fallback(groq_with, one_passage):
+    fake = groq_with(too_large=[FAST])
+    final = asyncio.run(research.run("How to stop injection?", server=server.mcp))["final"]
+    assert fake.asked == [FAST]  # one request: no SDK retry, no wait, no gpt-oss-120b (same 8K limit)
+    assert (final.answer, final.stop_reason, final.confidence) == (research.TOO_LARGE, "request_too_large", "low")
+    assert final.stop_detail.startswith("Request too large for model `openai/gpt-oss-20b` service tier")  # no org id
+    assert final.budget_used.rate_limit_wait_s == 0 and final.budget_used.llm_calls == 0

@@ -80,8 +80,9 @@ def reports(tmp_path, monkeypatch):
 
 def test_tools_and_annotations():
     tools = list_tools()
-    assert set(tools) == {"search_documents", "query_sql", "save_report"}
+    assert set(tools) == {"search_documents", "query_sql", "web_search", "save_report"}
     assert tools["search_documents"].annotations.readOnlyHint
+    assert tools["web_search"].annotations.readOnlyHint and tools["web_search"].annotations.openWorldHint
     assert tools["query_sql"].annotations.readOnlyHint
     save = tools["save_report"].annotations
     assert save.readOnlyHint is False and save.destructiveHint is False
@@ -234,7 +235,7 @@ def test_real_server_over_http(tmp_path):
         proc.terminate()
         proc.wait(timeout=30)
 
-    assert {t.name for t in got["tools"]} == {"search_documents", "query_sql", "save_report"}
+    assert {t.name for t in got["tools"]} == {"search_documents", "query_sql", "web_search", "save_report"}
     assert [p["id"] for p in got["passages"]] == [c.id for c in search(QUESTION)]  # the tool is search(), unchanged
     assert got["risks"]["row_count"] == 10
     assert "not allowed" in got["refused"].content[0].text

@@ -9,10 +9,14 @@ from src.core.budgets import Budget
 from src.core.config import MAX_REPORT_CHARS, MAX_REPORT_TITLE
 from src.data.query import QueryResult
 from src.rag import Chunk
+from src.web.search import WebResult
 
 # Why the run stopped before it had an approved answer from sufficient evidence
 # claims_dropped: the last draft was approved once the claims the judge rejected were left out (step 7.5b)
-StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "claims_dropped", "rate_limit"]
+# tool_error: no evidence because the tool failed, not because it found nothing (step 8)
+# request_too_large: one request was larger than the model's tokens-a-minute limit; Groq answers 413 (step 8)
+StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "claims_dropped", "rate_limit",
+                     "tool_error", "request_too_large"]
 
 
 class Attempt(BaseModel):
@@ -23,6 +27,7 @@ class Attempt(BaseModel):
     error: str = ""  # one line; "" when the tool answered
     chunks: list[Chunk] = []  # search_documents
     table: QueryResult | None = None  # query_sql
+    results: list[WebResult] = []  # web_search
 
     @property
     def top_score(self) -> float:
@@ -54,9 +59,9 @@ class Critique(BaseModel):
 class Source(BaseModel):
     """A source the answer cites."""
     n: int  # the [n] in the answer
-    kind: Literal["document", "sql"]
-    label: str  # for people: title, pages and section, or "Security database"
-    ref: str  # for code: the chunk id, or the SQL query
+    kind: Literal["document", "sql", "web"]
+    label: str  # for people: title, pages and section, "Security database", or a web page's title and date
+    ref: str  # for code: the chunk id, the SQL query, or the web page's URL
 
 
 class FinalAnswer(BaseModel):
@@ -73,11 +78,12 @@ class FinalAnswer(BaseModel):
 class ResearchState(TypedDict):
     question: str  # the user's words, never changed
     query: str  # what to look for now: the question at first, then what `reformulate` writes
-    route: Literal["direct", "documents", "sql"] | None  # the latest routing decision
+    route: Literal["direct", "documents", "sql", "web"] | None  # the latest routing decision
     pending: list[ToolCall]  # tool calls chosen by `route`, not run yet
     attempts: Annotated[list[Attempt], operator.add]  # the reducer appends: a node returns only its new attempts
     chunks: list[Chunk]  # evidence: only what passed the gate in `grade`
     sql_results: list[SqlResult]  # evidence: only what passed the gate in `grade`
+    web_results: list[WebResult]  # evidence: one per URL (a later different text for it is appended)
     grade: Grade | None
     retries: int
     draft: str | None  # the answer text
@@ -92,14 +98,14 @@ class ResearchState(TypedDict):
 
 def initial_state(question: str, budget: Budget | None = None) -> ResearchState:
     return ResearchState(
-        question=question, query=question, route=None, pending=[], attempts=[], chunks=[], sql_results=[], grade=None,
+        question=question, query=question, route=None, pending=[], attempts=[], chunks=[], sql_results=[], web_results=[], grade=None,
         retries=0, draft=None, drafts=0, critique=None, budget=budget or Budget(), stop_reason=None, stop_detail="", final=None,
         trace_id=None)
 
 
 # --- The supervisor's shared State (supervisor.py) ---
 
-Worker = Literal["research", "data", "report"]
+Worker = Literal["research", "data", "web", "report"]
 
 # What the supervisor's `verify` makes of a worker's result. Only the first two are evidence.
 FindingStatus = Literal["verified", "partial", "refused", "not_approved", "incomplete", "empty", "failed"]
@@ -121,7 +127,7 @@ class RouteDecision(BaseModel):
     """The supervisor's structured output. Every field is required: Groq's strict JSON mode needs that."""
     model_config = ConfigDict(extra="forbid")
 
-    next: Literal["research", "data", "report", "finish"]
+    next: Literal["research", "data", "web", "report", "finish"]
     whole: bool = Field(description="true when this worker alone can answer the user's entire question: it then gets "
                                     "the question in the user's own words, and task is ignored")
     task: str = Field(description="When whole is false: the words of the user's question this worker answers, copied. "

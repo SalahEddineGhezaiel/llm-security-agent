@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
 from src.agents import research
-from src.agents.critic import ClaimCheck, Review
+from src.agents.critic import ClaimCheck, Review, code_checks
 from src.agents.state import Attempt, Grade, initial_state
 from src.core.budgets import Budget
 from src.core.mcp_client import open_tools
@@ -19,6 +19,9 @@ from src.data.query import QueryResult
 from src.mcp_server import server
 from src.rag import Chunk
 from src.rag.generate import REFUSAL
+from src.web.search import UNAVAILABLE
+from tests.conftest import page
+from tests.fake_groq import TOO_LARGE_BODY
 
 TOKENS = 100  # per fake LLM call
 RISKS_SQL = "SELECT id, name FROM owasp_llm_risks ORDER BY id"
@@ -60,6 +63,10 @@ def sql(query):
     return calls(("query_sql", {"sql": query}))
 
 
+def websearch(query="latest prompt injection attacks"):
+    return calls(("web_search", {"query": query}))
+
+
 def insufficient(missing="the mitigations"):
     return Grade(sufficient=False, missing=missing)
 
@@ -73,6 +80,11 @@ def rate_limited():
     response = httpx.Response(429, request=httpx.Request("POST", "http://groq.test"))
     return groq.RateLimitError("429", response=response,
                                body={"error": {"message": "Limit reached in organization `org_123` on tokens"}})
+
+
+def too_large():
+    response = httpx.Response(413, headers={"retry-after": "12"}, request=httpx.Request("POST", "http://groq.test"))
+    return groq.APIStatusError("413", response=response, body=TOO_LARGE_BODY)
 
 
 class FakeLLM:
@@ -102,10 +114,10 @@ class FakeLLM:
         return {"raw": message(), "parsed": reply, "parsing_error": None} if isinstance(reply, Grade | Review) else reply
 
 
-def run(fast, strong=None, question="How to stop injection?", budget=None):
+def run(fast, strong=None, question="How to stop injection?", budget=None, tools=tuple(research.TOOLS), **graph_args):
     async def go():
-        async with open_tools(research.TOOLS, server.mcp) as tools:
-            graph = research.build_graph(tools, fast, strong or FakeLLM())
+        async with open_tools(tools, server.mcp) as held:
+            graph = research.build_graph(held, fast, strong or FakeLLM(), **graph_args)
             return await graph.ainvoke(initial_state(question, budget))
     state = asyncio.run(go())
     used = state["budget"]
@@ -309,11 +321,11 @@ def test_rate_limit_while_judging_a_rewrite_does_not_repeat_the_old_problems(fou
 
 # --- What the router may do and see ---
 
-def test_router_gets_only_its_two_tools(found):
+def test_router_gets_its_three_tools_and_never_save_report(found):
     found.returns([chunk()])
     fast = FakeLLM(search(), SUFFICIENT, APPROVED)
     run(fast, FakeLLM(message("A [1].")))
-    assert fast.bound == [{"search_documents", "query_sql"}]
+    assert fast.bound == [{"search_documents", "query_sql", "web_search"}]
 
 
 def test_after_a_failed_search_the_router_cannot_answer_from_memory(found):
@@ -448,11 +460,132 @@ def test_long_tables_are_cut_and_say_so():
 
 def test_open_tools_reports_a_missing_tool():
     async def go():
-        async with open_tools(["search_documents", "web_search"], server.mcp):
+        async with open_tools(["search_documents", "fetch_page"], server.mcp):
             pass
-    with pytest.raises(RuntimeError, match="does not offer: web_search"):
+    with pytest.raises(RuntimeError, match="does not offer: fetch_page"):
         asyncio.run(go())
 
 
 def test_diagram_is_current():
     assert research.DIAGRAM.read_text(encoding="utf-8") == research.diagram(), "run: python -m src.agents.research --draw"
+
+
+# --- The web (step 8) ---
+
+
+DOWN = f"{UNAVAILABLE} invalid Tavily API key"
+
+
+def test_web_result_is_a_source_with_its_url_title_and_date(web):
+    web.returns([page()])
+    strong = FakeLLM(message("On 2026-11-03, attackers hid instructions in a shared document [1]."))
+    state = run(FakeLLM(websearch(), SUFFICIENT, APPROVED), strong)
+    final = state["final"]
+    assert [(s.kind, s.ref, s.label) for s in final.sources] == [("web", "https://news.test/a", "Attack news (2026-11-03)")]
+    assert final.tools_used == ["web_search"] and final.confidence == "high"
+    source, text = research.numbered_sources(state)[0]
+    assert text == "Attack news. Published 2026-11-03. Attackers hid instructions in a shared document."
+    # the date is in what the critic reads: a true date is not "not in the cited source"
+    assert code_checks(final.answer, [(source, text)]) == ""
+
+
+def test_today_is_read_at_call_time_and_reaches_route_reformulate_and_answer(web, monkeypatch):
+    for day in ("2031-05-04", "2032-01-09"):  # two runs, two dates: never frozen at import
+        monkeypatch.setattr(research, "today", lambda day=day: day)
+        web.returns([], [page()])  # no result first: the normal reformulate loop, not an error
+        fast = FakeLLM(websearch("latest attacks"), message("prompt injection attacks reported recently"),
+                       websearch("my own words"), SUFFICIENT, APPROVED)
+        strong = FakeLLM(message("Attackers hid instructions in a shared document [1]."))
+        state = run(fast, strong)
+        route, reformulate = fast.prompts[0], fast.prompts[1]
+        assert f"Today's date: {day}." in route and f"Today's date: {day}." in reformulate
+        assert "latest or recent" in reformulate and f"Today's date: {day}." in strong.prompts[0]
+        assert "Give the date of each web page" in strong.prompts[0]
+        assert state["attempts"][0].error == "" and research.outcome(state["attempts"][0]) == "0 web results"
+    # the retry searches the reformulated question, not the router's own words
+    assert web.queries == ["latest attacks", "prompt injection attacks reported recently"] * 2
+
+
+def test_no_date_for_an_agent_without_web(found):
+    found.returns([chunk()])
+    fast = FakeLLM(search(), SUFFICIENT, APPROVED)
+    strong = FakeLLM(message("A [1]."))
+    run(fast, strong, tools=("search_documents",))
+    assert "Today's date" not in fast.prompts[0] + strong.prompts[0]
+
+
+def attempt(*pages):
+    return Attempt(tool="web_search", args={"query": "q"}, results=list(pages))
+
+
+def test_same_url_is_one_source_and_only_new_text_is_new_evidence():
+    first = attempt(page(content="Part one."))
+    _, _, same = research.collect_evidence([first, attempt(page(content="Part one."))])
+    assert [p.content for p in same] == ["Part one."]  # identical text: nothing new
+    _, _, more = research.collect_evidence([first, attempt(page(content="Part two."))])
+    assert [p.content for p in more] == ["Part one. ... Part two."]  # one source, the new text added
+    full = attempt(page(content="x. " * 660))  # 1,980 characters: no room left under the cap
+    _, _, capped = research.collect_evidence([full, attempt(page(content="Part two."))])
+    assert capped[0].content == full.results[0].content
+    _, _, long = research.collect_evidence([first, attempt(page(content="Long news. " * 300))])
+    assert len(long[0].content) <= research.MAX_WEB_SOURCE_CHARS + 10 and long[0].content.endswith("news. [cut]")
+
+
+def test_new_text_for_a_known_url_is_graded_again(web):
+    web.returns([page(content="Part one.")], [page(content="Part two.")])
+    fast = FakeLLM(websearch(), insufficient("the dates"), message("again"), websearch(), SUFFICIENT, APPROVED)
+    state = run(fast, FakeLLM(message("Part one and part two [1].")))
+    assert len(state["web_results"]) == 1 and "Part two." in fast.prompts[4]  # the grader saw the new text
+
+
+def test_gate_counts_web_results_not_tavily_scores():
+    assert research.passes_gate(attempt(page())) and not research.passes_gate(attempt())
+
+
+def test_web_worker_stops_at_once_when_web_search_cannot_work(web):
+    web.returns(DOWN)
+    fast = FakeLLM(websearch())  # one route call: no grade, no reformulation, no retry
+    final = run(fast, tools=("web_search",))["final"]
+    assert final.stop_reason == "tool_error" and DOWN in final.stop_detail
+    assert final.answer == f"{REFUSAL}\n\n{research.WEB_DOWN.format(reason=DOWN)}"
+    assert web.queries == ["latest prompt injection attacks"]
+
+
+def test_web_error_that_a_retry_may_fix_is_retried_then_a_failure(web):
+    busy = "Tavily rate limit reached, try again later"
+    web.returns(busy, busy, busy)
+    fast = FakeLLM(websearch(), message("r1"), websearch(), message("r2"), websearch())
+    final = run(fast, tools=("web_search",))["final"]
+    assert (final.stop_reason, final.stop_detail) == ("tool_error", f"web_search: {busy}")  # failed, not "nothing found"
+
+
+def test_single_agent_drops_a_dead_web_search_and_uses_its_other_tools(web, found):
+    web.returns(DOWN)
+    found.returns([chunk()])
+    fast = FakeLLM(websearch(), message("documents then"), search(), SUFFICIENT, APPROVED)
+    final = run(fast, FakeLLM(message("Treat it as data [1].")))["final"]
+    assert fast.bound == [{"search_documents", "query_sql", "web_search"}, {"search_documents", "query_sql"}]
+    assert final.answer == f"Treat it as data [1].\n\n{research.WEB_DOWN.format(reason=DOWN)}"
+    assert final.stop_reason is None and [s.kind for s in final.sources] == ["document"]
+
+
+def test_single_agent_can_use_the_three_sources_in_one_run(found, web, db):
+    found.returns([chunk()])
+    web.returns([page()])
+    fast = FakeLLM(search(), insufficient("the risk list"), message("which risks"), sql(RISKS_SQL),
+                   insufficient("recent attacks"), message("recent attacks"), websearch(), SUFFICIENT,
+                   approved("1.1", "2.1", "3.1"))
+    strong = FakeLLM(message("Treat retrieved content as data [1].\n\nLLM01 is Prompt Injection [2].\n\n"
+                             "Attackers hid instructions in a shared document [3]."))
+    final = run(fast, strong)["final"]
+    assert final.tools_used == ["search_documents", "query_sql", "web_search"]
+    assert [s.kind for s in final.sources] == ["document", "sql", "web"] and final.stop_reason is None
+    assert final.budget_used.llm_calls == 10 and final.budget_used.tool_calls == 3  # of 14 and 4: no slack for a 4th
+
+
+def test_a_request_too_large_ends_the_run_cleanly(found):
+    found.returns([chunk()])
+    fast = FakeLLM(search(), too_large())
+    final = run(fast)["final"]
+    assert (final.answer, final.stop_reason, final.confidence) == (research.TOO_LARGE, "request_too_large", "low")
+    assert "Request too large" in final.stop_detail and "org_" not in final.stop_detail

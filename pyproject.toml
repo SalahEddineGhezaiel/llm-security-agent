@@ -8,6 +8,7 @@ dependencies = [
     "chromadb==1.5.9",
     "fastmcp==3.4.9",
     "groq==1.7.0",
+    "httpx==0.29.0",  # web_search's call to Tavily; already installed through fastmcp and groq
     "langchain-groq==1.2.1",
     "langchain-mcp-adapters==0.3.2",
     "langchain-text-splitters==1.2.0",

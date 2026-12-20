@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     llm_model: str = "openai/gpt-oss-120b"  # generation: the strongest general chat model on Groq
     fast_model: str = "openai/gpt-oss-20b"  # routing, grading, rewriting: easy tasks, cheaper and faster
+    tavily_api_key: SecretStr | None = None  # web_search (step 8); without it that one tool reports an error
 
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
