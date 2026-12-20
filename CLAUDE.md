@@ -155,9 +155,9 @@ All core course concepts work: from here the project can be presented, even if t
 **TODO (user, 2026-12-19), to discuss before building.** In the live step 7 run, the judge rejected 12 claims and 10 were true, because it copied the claim instead of the source. Keeping only approved claims would delete true ones. So first make the judge reliable: code numbers the source sentences and the judge returns sentence ids, not quotes. Only then, if a claim is still rejected, drop that claim instead of the whole part.
 The step 7 run, with the judge's answer for each of the 12 rejected claims and the hand verdicts (10 yes, 1 partly, 1 no), is the 4th case in `evals/recorded_cases.json` (trace 024cd7e7fa3ecf7125701a27e0013629). The earlier problem it builds on: one wrong verdict drops the whole research part of a report (6c Q4 runs, traces 142dd64c2b93ba0da8d0670b9a5226b2, 246d1eb35cccf765585edf977547c124).
 
-Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids + before/after measurement: DONE (handoff below). **7.5b** = drop rejected claims + live run: NEXT. 7.5b continues on the branch `step-7.5-judge-ids` (no new branch; no merge until the user approves the whole step).
+Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids + before/after measurement: DONE (handoff below). **7.5b** = drop rejected claims + live run: DONE (handoff below). Both on the branch `step-7.5-judge-ids`.
 
-**7.5b plan (approved by the user, 2026-12-20; section 3 starts only after the user confirms in the new session):**
+**7.5b plan (approved by the user, 2026-12-20; built as planned, plus what the handoff lists):**
 - *Dropping (section 3):* `critic.drop_claims(draft, rejected)` removes the rejected sentences (numbers as in `split_claims`). A kept sentence that took its line's citation keeps it (append its line's [n] if it had none of its own). An empty bullet, a lead-in whose list is gone, and a heading with nothing left under it go too. Use `judge_problems` (claim number → problem) to know which claims are rejected.
 - *When:* only on the last draft (research: draft `MAX_DRAFTS` in the `critic` node; report: after its one rewrite in `report.write_report`), only when the code checks passed and the judge rejected some claims. Code-check failures on the last draft (bad [n], uncited, unknown identifier) keep today's behavior: the judge is not called.
 - *Research:* the answer ends with "Note: N claims were left out because the checks could not verify them." New `stop_reason="claims_dropped"` (add to `StopReason`) → `supervisor.verify` gives status `partial` (evidence); confidence ≤ medium; the dropped claims (text + problem) go in `stop_detail`.
@@ -168,7 +168,7 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - *Section 4, live:* tracing on, start the MCP server and keep it running after the pause (the approval saves through it). Run `uv run python -m src.agents.supervisor "Write a short security report on prompt injection with real incidents"` (~15-17 Groq requests); it stops at the approval. Give the user the exact `uv run python -m src.agents.supervisor --resume <thread_id> --approve` command: the user approves it. Check every claim of the report against its source by hand; record the run in `evals/recorded_cases.json`. Check the quota first.
 - *Section 4, docs:* `docs/decisions.md` (dropping, the half rule, the live run), CLAUDE.md progress + handoff, then ask for approval; merge as in **Git workflow** (branch `step-7.5-judge-ids`).
 - *Known limits:* (1) a lead-in ending with ":" is not sent to the judge, so a false statement could hide in one; (2) code can't verify that a sentence id really supports a claim, only that it exists and is in a cited source (the eval's "false claims approved" measures it); (3) the errors the new judge still makes (7.5a handoff), dropping removes only what it rejects.
-- *Open, for the user to decide before or in 7.5b (not built):* two code-only fixes the 7.5a numbers suggest: reject a claim whose ids also need a source it does not cite (case 8 claim 5), and spot an "unsupported" that only repeats the claim (case 2, harder).
+- *Rules A and B (user: "the test results decide"):* both built in 7.5b after a free replay of the recorded judge replies: A rejects a claim whose ids also need a source it does not cite (case 8 claim 5); B ignores an objection that only restates the claim (case 2). Numbers in `docs/decisions.md`.
 
 ### Step 8: API + UI
 **Scope to be confirmed when the cahier des charges arrives.**
@@ -198,6 +198,7 @@ Until then, `pytest -m slow` can fail on a23: known, not a regression.
 **Known limits from step 6c (measure them here):**
 - The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
 - The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
+- From 7.5b's live run (`evals/recorded_cases.json` case 5): a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects, and a true claim was dropped; the judge approved 4 interpretive additions in the report ("cross-workspace information leakage" likely wrong). The report-side drop has run in tests only.
 - The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
 
 ### Step 11: Ship (after the course presentation)
@@ -325,8 +326,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 7: DONE
 - **Milestone: presentable minimum** (all core course concepts work): REACHED (2026-12-19)
 - Step 7.5a (judge with sentence ids + measurement): DONE
-- Step 7.5b (drop rejected claims + live run): NEXT, before the presentation (branch `step-7.5-judge-ids`)
-- Step 8: TODO (scope to be confirmed)
+- Step 7.5b (drop rejected claims + live run): DONE
+- Step 8: NEXT (scope to be confirmed)
 - Step 9: TODO (scope to be confirmed)
 - Step 9.5 (retrieval housekeeping): TODO
 - Step 10: TODO (scope to be confirmed)
@@ -335,6 +336,16 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 7.5b (2026-12-20): drop the claims the judge rejects on the last draft; rules A and B. Step 7.5 DONE.**
+- Built (`docs/decisions.md`, step 7.5b): `critic.trim` / `drop_claims` / `left_out` / `repeats`, rules A and B in `judge_problems`, `stop_reason="claims_dropped"` (research → `partial`, confidence medium), `ReportDraft.dropped` (approval screen lists the dropped claims, the file only counts them, confidence medium), the judge's `missing` → a "Not covered" line on the last research draft, `evals/judge_eval.py --replay` (free: recorded judge replies through the current code).
+- Rules A and B decided by the replay of 7.5a's 16 recorded replies: true claims rejected 3/41 → 1/41 in both runs, false approved 4 → 3 and 3 → 2, no must-reject approved.
+- Beyond the plan: `trim` maps the judge's claim numbers to the draft by text (a cited report heading shifted them; found by a mutation check). A table holding a rejected claim goes whole (`shortcut:`).
+- Tests: fast 329 pass, slow 35 pass, ruff clean. Mutation check: 35 one-line breaks (9 of 7.5a's id rules, deferred from 7.5a, and 26 of 7.5b): all caught but one equivalent, after 4 tests were added and one dead condition removed.
+- Live (tracing on): the report question, 15 LLM calls, 72 s wait, paused (thread 378e6bfbd84741a589dc627e6770cc87, trace 13c3cef7c7173c29c7e568e9c883b2d8). Research dropped 1 claim on draft 3 and kept the rest (before 7.5b the whole research part would have been lost), but that claim is true: the judge's objection contradicts itself. Report approved on draft 1, nothing dropped (report-side drop: tests only). 13 report claims by hand: 9 yes, 4 partly (interpretive additions the judge approved). Recorded as case 5 in `evals/recorded_cases.json`.
+- Approval: the user runs `uv run python -m src.agents.supervisor --resume 378e6bfbd84741a589dc627e6770cc87 --approve` with the MCP server running (or `--reject`; the 4 partly claims are in the text).
+- Groq used today in 7.5b: about 16 requests on gpt-oss-20b, 6 on gpt-oss-120b (incl. 2 quota checks).
+- For step 10: the self-contradicting objection and the approved additions (listed in step 10's known limits).
 
 **Step 7.5a (2026-12-20): the judge answers with sentence ids, measured. The user accepted the new judge.**
 - Built: `critic.numbered` (source → ids `n.k`; SQL by row), `ClaimCheck.support` (ids) replaces `quote`, the judge sees all sources, `judge_problems` (per claim; "it is stated in [x], not in [y]" from the ids' owners), lead-ins skipped by `split_claims`. `is_quote` kept for `is_copied` / `stated`. `evals/judge_cases.json` (8 cases, 63 claims, hand verdicts checked by script against the exact source text) + `evals/judge_eval.py` (replaces `tests/check_critic.py`). Decisions + full numbers in `docs/decisions.md` (2026-12-20). Fast suite 306 pass, ruff clean. Not run: `pytest -m slow` (no retrieval change), mutation checks of the new id rules (do them in 7.5b with the rest).
