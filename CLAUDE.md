@@ -35,7 +35,7 @@ Received 2026-12-20 (the plan change is logged in `docs/decisions.md`). **Submis
 - **Bonus:** MCP (+1), an extra agent with its justification (+2, our Report agent), the second architecture implemented and compared (+2, single agent with 3 tools).
 - **Deliverables:** public GitHub repo (code, install and run instructions, dependencies, SQL scripts) and a report.
 
-Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5); web search + Web agent and the 3-tool single agent are built (step 8), with a date fix still to do. Missing: the step 8 fix, chaining + synthesis (step 8b), conversation memory + guardrails (step 9), the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Our names: Documents agent = `research` worker, SQL agent = `data` worker, Web agent = `web` worker.
+Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5); web search + Web agent and the 3-tool single agent are built (step 8, with its date fix). Missing: conversation memory + guardrails (step 9), the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Chaining + synthesis (old step 8b) was dropped: future work in the report. Our names: Documents agent = `research` worker, SQL agent = `data` worker, Web agent = `web` worker.
 
 ## How we work together
 
@@ -180,7 +180,7 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - *Known limits:* (1) a lead-in ending with ":" is not sent to the judge, so a false statement could hide in one; (2) code can't verify that a sentence id really supports a claim, only that it exists and is in a cited source (the eval's "false claims approved" measures it); (3) the errors the new judge still makes (7.5a handoff), dropping removes only what it rejects.
 - *Rules A and B (user: "the test results decide"):* both built in 7.5b after a free replay of the recorded judge replies: A rejects a claim whose ids also need a source it does not cite (case 8 claim 5); B ignores an objection that only restates the claim (case 2). Numbers in `docs/decisions.md`.
 
-**Plan change (2026-12-20, course requirements received; `docs/decisions.md`):** steps 8 to 12 were replaced. Handoff notes written before that date use the old numbers: old 8 (API + UI) → 10 (UI) and after the presentation (API); old 9 (safety) → 9 (guardrail, a few injection tests) and after the presentation (red-team set, approval token); old 9.5 → 11a; old 10 (evaluation) → 11a / 11b; old 11 (ship) → 12 (README) and after the presentation (Docker, CI); old 12 (A2A) stays dropped.
+**Plan change (2026-12-20, course requirements received; `docs/decisions.md`):** steps 8 to 12 were replaced. Handoff notes written before that date use the old numbers: old 8 (API + UI) → 10 (UI) and after the presentation (API); old 9 (safety) → 9 (guardrail, a few injection tests) and after the presentation (red-team set, approval token); old 9.5 → 11a (then dropped, 2026-12-20); old 10 (evaluation) → 11a / 11b; old 11 (ship) → 12 (README) and after the presentation (Docker, CI); old 12 (A2A) stays dropped.
 
 ### Step 8: Web search (MCP) + Web agent
 - `web_search` MCP tool on the existing server, with Tavily (`TAVILY_API_KEY` in `.env`, added to `.env.example` and `Settings`). Structured errors like the other tools; each result keeps its URL and title, so the answer shows its web sources. Check the current Tavily API before writing it.
@@ -190,15 +190,11 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - Tests with a fake Tavily (no key needed), then a short live check (Groq + Tavily quota).
 - **Built (2026-12-20), see the step 8 handoff and `docs/decisions.md`.** The live check found problems, fixed in "Step 8 fix" below.
 
-### Step 8 fix: web dates (next session)
-- **Problem 1 (cause known):** answers wrote a page's publication date as the event's date ("30 Oct 2026 – Manus…", live run 1). Cause: the step 8 `ANSWER_PROMPT` line "Give the date of each web page you use"; the judge approves because the date is in the source text on purpose. Fix: the answer may say "published <date>" for a page date, never presents it as the date of the event, and gives an event's date only as the text states it.
-- **Problem 2:** the judge approves wrong combinations of true pieces: a wrong date ("19 Oct 2026" for August 19), two stories of one page merged (Adversa / CoSnitch), two accounts merged. Proposed (discuss with the user first): a code check in `critic.code_checks` that a date in a claim appears in the same form (day, month, year) in the cited text; the merges stay a known limit for 11b.
-- Tests for both (fake dates, the recorded cases), mutation checks, then re-run live run 1 once (ask first), check its claims by hand, and update the handoff. The recorded runs 1-3 are the last 3 cases of `evals/recorded_cases.json` (sources, trace ids, hand verdicts).
+### Step 8 fix: web dates
+**DONE (2026-12-20), see the handoff and `docs/decisions.md`.** `ANSWER_PROMPT`: a page's date only as "published / reported on <date>". `critic.date_problems` in `code_checks` (web claims, no LLM): a cited page's publication date needs "published" or "reported" up to 5 words before it; else the date must be in a cited source's text; else rejected. On the last draft, a wrong-date claim is dropped through 7.5b's path (note, `claims_dropped`, medium, half rule), not the whole answer.
 
-### Step 8b: chaining + synthesis (user decision, 2026-12-20)
-- **(a) Chaining:** a worker's `subject` may also come from a verified finding, not only from the question (checked by code, short), so one worker's result can drive the next search.
-- **(b) Synthesis:** when 2+ workers gave evidence, one strong-model call merges their answers, then `code_checks` + the judge; if rejected, keep today's joined answer. This replaces the 2026-12-17 "no synthesis" decision (`docs/decisions.md`, "The final answer joins the verified answers").
-- Why: the requirements ask for chained searches, and their diagram has the orchestrator synthesize the results.
+### Step 8b: chaining + synthesis (DROPPED)
+**Dropped (user decision, 2026-12-20):** mention it in the report as future work. The final answer keeps joining the verified answers (2026-12-17 decision). The idea, kept for the report: (a) a worker's `subject` taken from a verified finding (checked by code) so one result drives the next search; (b) one strong-model call merging 2+ workers' answers, then `code_checks` + the judge, rejected → the joined answer.
 
 ### Step 9: Conversation memory + input guardrail
 - **Memory:** follow-up questions in one conversation (`thread_id`). Reuse the old query rewrite (`src/rag/generate.rewrite_question`, small model, last 3 turns): a follow-up becomes a standalone question before the supervisor routes it. Keep the turns in the State / checkpointer.
@@ -211,12 +207,8 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - Show each step of a run (agent, tool call, outcome), not only the list of tools used (user decision, 2026-12-20).
 - `app.py` (the old RAG UI) is replaced; decide then whether to keep it for the classic RAG side of step 11b.
 
-### Step 11a: Retrieval fixes + functional tests + common question set
-- **Retrieval housekeeping (the old step 9.5, user decision 2026-12-15),** first, so the tests measure a deterministic retrieval:
-  - Switch the Chroma vector search to exact search (fixes the a23 flake: "Retrieval flake" in step 4a's handoff has the cause and the one-line change).
-  - Add the deterministic tie-breaker from step 1's TODO: sort by score, then chunk id (u04 swap).
-  - Then re-record the retrieval baseline (after these two fixes), review what changed, and log it in `docs/decisions.md`.
-  - Until then, `pytest -m slow` can fail on a23: known, not a regression.
+### Step 11a: Functional tests + common question set
+- **Retrieval fixes dropped (user decision, 2026-12-20):** no exact search, no tie-breaker, no baseline re-recording. `pytest -m slow` can fail on a23 (Chroma's approximate search, step 4a's handoff): a known flaky test, not a regression. u04's order swap stays too.
 - **Functional tests** (required list): each source alone, two then three combined, no result, errors (tool down, Tavily error, budget, rate limit), out of scope, memory. Check that the Data agent writes queries with joins, filters and aggregations. Mostly with fakes (free); a few live. Save the results as a table for the report (test, sources, expected, result), including the live runs.
 - **The common question set** for 11b: `evals/scenarios.yaml`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the facts the answer must contain, and whether approval should be requested (the old step 10's default size: about 15).
 
@@ -231,7 +223,7 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
   - From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
   - Risks of 7.5b's rules, not seen in the 63 recorded claims: rule A rejects a true claim when the judge adds a redundant id from a source the claim does not cite; rule B ignores an objection that restates the whole claim *and* names a real added fact (≥ 90 % of the claim's words), so a false claim passes if one of its ids is in a cited source.
   - The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
-  - From step 8's live check (`evals/recorded_cases.json`, the last 3 cases): the judge approves wrong combinations of true pieces from web text (a wrong date, two stories merged); no credibility check of web sources; relevance drift; the 1,000-character cap can cut the sentence a claim needs. Report runs have no web (decision).
+  - From step 8's live checks (`evals/recorded_cases.json`, cases 6-9; the date errors are fixed): facts from separate stories merged and approved by the judge (Adversa / CoSnitch in runs 1, 3 and the step 8 fix run; two accounts of one page); text completed past the cut ("fixed" after "How it was fixed. [cut]"); no check of a website's credibility; drift to supply-chain attacks (run 2); the same incident from two pages; confidence "high" on an answer holding a wrong claim (run 3); a date found in the text but belonging to another fact passes the date check (run 3 claim 5: "13 October 2026" is the row's date, not the status date). Report runs have no web (decision).
   - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
 
 ### Step 12: Repo and report material
@@ -312,8 +304,8 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
   - `critic`: free checks, then the judge (fast model), then code checks the judge's sentence ids (`judge_problems`). At most `MAX_DRAFTS` = 3. It sets `critique.rewrite`, which `after_critic` reads.
   - `numbered_sources` gives the [n] and text of every source, for all the prompts and `FinalAnswer.sources`.
   - A 429 that survives the waits and the fallback raises `RateLimited` in `ask`, a 413 (one request above 8K tokens a minute, step 8) raises `RequestTooLarge`; both are `Stopped` (with `reason`), and `stops_when_rate_limited` (around each LLM node) turns them into `stop_reason` `rate_limit` / `request_too_large`. `HALTS` = both: every edge then goes to `finish`.
-- `critic.py`: pure functions and the judge's prompt and schema. `code_checks(draft, sources)` and `judge_feedback(review, draft, sources)` return the feedback, "" = nothing to fix; `judge_problems` gives it per claim number. `numbered(source, text)` gives the sentence (or SQL row) ids `n.k` the judge answers with; `split_claims` skips lead-ins (ending with ":"). Rule A: ids also in an uncited source reject the claim; rule B (`repeats`): an objection that only restates the claim lets the ids decide (7.5b). **`trim(review, draft, sources, judged)`** (7.5b): the last draft without the rejected claims (`drop_claims`) + `missing` as a "Not covered" line, or None (fewer than half left, or the self-check fails); `left_out(n)` is the note. `is_quote` is kept for `supervisor.is_copied` and `stated`. `NOT_COVERED` marks the one line that needs no citation.
-- `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Critique`, `Source` (`kind` document | sql | web; `ref` = chunk id, SQL or URL), `Attempt.results` / `ResearchState.web_results` (`WebResult`), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
+- `critic.py`: pure functions and the judge's prompt and schema. `code_checks(draft, sources)` (since step 8 fix also `date_problems`: dates in web claims, `dates()` reads every format) and `judge_feedback(review, draft, sources)` return the feedback, "" = nothing to fix; `judge_problems` gives it per claim number. `numbered(source, text)` gives the sentence (or SQL row) ids `n.k` the judge answers with; `split_claims` skips lead-ins (ending with ":"). Rule A: ids also in an uncited source reject the claim; rule B (`repeats`): an objection that only restates the claim lets the ids decide (7.5b). **`trim(review, draft, sources, judged, dated)`** (7.5b): the last draft without the rejected claims (`drop_claims`; `dated` = `date_rejects`, the wrong-date claims, dropped too) + `missing` as a "Not covered" line, or None (fewer than half left, or the self-check fails); `left_out(n)` is the note. `is_quote` is kept for `supervisor.is_copied` and `stated`. `NOT_COVERED` marks the one line that needs no citation.
+- `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Critique`, `Source` (`kind` document | sql | web; `ref` = chunk id, SQL or URL; `published` = a web page's date), `Attempt.results` / `ResearchState.web_results` (`WebResult`), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
 - `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`; **`fast_chat_model()`** = the fast model with the 429 fallback; `measure_rate_limit_wait(limit)`, which enforces the wait cap), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
@@ -368,11 +360,11 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 7.5a (judge with sentence ids + measurement): DONE
 - Step 7.5b (drop rejected claims + live run): DONE
 - Step 8 (build + first live check): DONE
-- Step 8 fix (web dates): NEXT
-- Step 8b (chaining + synthesis): TODO
-- Step 9 (conversation memory + input guardrail + injection tests): TODO
+- Step 8 fix (web dates): DONE
+- Step 8b (chaining + synthesis): DROPPED (future work in the report)
+- Step 9 (conversation memory + input guardrail + injection tests): NEXT
 - Step 10 (Streamlit UI on the graph): TODO
-- Step 11a (retrieval fixes, functional tests, common question set): TODO
+- Step 11a (functional tests, common question set): TODO
 - Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): TODO
 - Step 12 (README, secrets check, report material): TODO
 - **Submission: 2027-01-01**
@@ -382,12 +374,21 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
 
-**Step 8 (2026-12-20): web_search (Tavily) + Web agent + 3-tool single agent. Built and live-checked; the date fix is next. Branch `step-8-web-search`, NOT merged (user: don't merge yet).**
+**Step 8 fix (2026-12-20): dates in web answers. Step 8 DONE. Branch `step-8-web-search` (both parts).**
+- Built (`docs/decisions.md`, "step 8 fix"): the `ANSWER_PROMPT` rule (a page's date only as "published / reported on <date>"), `critic.dates` / `date_problems` / `date_rejects` (rules in order: publication date needs "published" or "reported" up to 5 words before; else in a cited text; else rejected; web claims only), `Source.published`, the identifier check skips a web claim's dates, and on the last draft a wrong-date claim goes through 7.5b's drop path (`trim(..., dated=)`).
+- Free replay on runs 1-3 (now a test): rejects exactly run 1's 6 wrong dates, no true claim. "19 Oct 2026" was already in run 1's draft 1, the day of "August 19, 2026" with an October month. Without the drop path, run 1 (answer = draft 3) would have lost its whole web answer: 1 of the 3 recorded web answers.
+- Tests: fast 407 pass, slow 35 pass, ruff clean; 28 mutations, all caught (one test added for the 5-word limit). Changed: `test_web_result_is_a_source_with_its_url_title_and_date` (its answer wrote the page date as the event date).
+- Live, run 1's question again (supervisor, tracing on, trace 7c4a8738769cec50ac2b4abbcc0e70be, case 9 of `evals/recorded_cases.json`): same 5 pages, 10 LLM calls, 15 s wait, confidence medium. 5 claims: 3 yes, 1 partly, 1 no (Adversa / CoSnitch merged again; its dates are true, the merge is the error). No publication date written as an event date; the date check never fired. Stopped there (user): no more fixes in step 8.
+- Recorded: cases 6-8 got `date_check_replay`; runs 1 and 3 already held their hand verdicts. Known limits added to 11b.
+- Plan change (user, logged): step 8b dropped (future work), the retrieval fixes dropped from 11a (a23 stays a known flaky slow test). Next: step 9.
+- Groq used today in the fix: 2 quota checks + 10 in the run (gpt-oss-20b had 92 left before it), 1 Tavily credit.
+
+**Step 8 (2026-12-20): web_search (Tavily) + Web agent + 3-tool single agent. Built and live-checked; the date fix is in the block above.**
 - Built: `src/web/search.py`, `web_search` in `server.py`, the `web` worker (`WEB_PROMPT`), `research.TOOLS` = 3 tools, today's date in the web prompts, `tool_error` (a failed tool is not "found nothing"), `RequestTooLarge` for Groq's 413 (measured live: one ~9.6K-token request to gpt-oss-20b → 413, body in `tests/fake_groq.py`). Details, the budget estimate (kept: 30 calls, 240 s, `MAX_WORKER_RUNS` 4) and all decisions: `docs/decisions.md`, step 8.
 - Behavior change: an SQL query that still errors after the retries is now `failed`, not `refused` (two tests switched to a 0-row query for "found nothing").
 - Tests: fast 372 pass, slow 35 pass, ruff clean; 27 mutations, all caught. New: `tests/test_web_search.py`, web tests at the end of `test_research_agent.py` and `test_supervisor.py`, 413 in `test_rate_limits.py`. Secrets checked before the commit.
 - Live (tracing on), table in `docs/decisions.md`: run 1 (supervisor, web) 11 claims: 5 yes, 5 partly, 1 no; run 2 (research + web) 8: 7 yes, 1 partly; run 3 (single agent, web only) 9: 5 yes, 3 partly, 1 no; run 4 (off-topic) `SCOPE_REPLY`, no search. Runs 1-3 recorded (last 3 cases of `evals/recorded_cases.json`).
-- **Next session ("Step 8 fix"):** the plan is in Step 8 fix above (date wording in `ANSWER_PROMPT`, the proposed date check, tests, one re-run of run 1 after asking). Then update this handoff, ask for approval, and merge `step-8-web-search` as in **Git workflow**. Not live-tested: the 3-source single-agent run (fakes only), a Tavily error live, 413 inside a real run.
+- Not live-tested: the 3-source single-agent run (fakes only), a Tavily error live, 413 inside a real run.
 - Quota used on 2026-12-20 in step 8: 29 Groq requests (gpt-oss-20b had 85 left before the live check), 3 Tavily credits (free plan: 1,000 a month).
 
 **Step 7.5b (2026-12-20): drop the claims the judge rejects on the last draft; rules A and B. Step 7.5 DONE.**

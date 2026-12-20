@@ -519,3 +519,49 @@ Groq before: gpt-oss-20b 85 requests left, 120b 99. Used: 29 Groq requests (1 ov
 ### Plan updates from the step 8 request (user decisions, 2026-12-20)
 - **New step 8b:** chaining (a worker's `subject` may come from a verified finding, checked by code) and synthesis (one strong-model call merges 2+ workers' answers, then `code_checks` + the judge; rejected → today's joined answer). **Replaces** the 2026-12-17 decision "The final answer joins the verified answers; no synthesis call". Why: the requirements ask for chained searches and their diagram has the orchestrator synthesize.
 - Step 9: the poisoned document is a fake search result, not added to the corpus (no baseline re-recording for it). Step 10: show each step of a run. Step 11a: the functional test results as a table, with live runs. Step 11b: cache off for classic RAG, same answer model and settings, documents-only = every system limited to `search_documents`, input and output tokens apart, rate-limit wait apart from execution time. Step 12: deliver the SQLite database file; the report adds problem statement, agent and tool descriptions, functional test results, conclusion, limits and perspectives.
+
+## 2026-12-20, step 8 fix: dates in web answers
+
+### The prompt: a page's date is its publication date (user decision)
+- `ANSWER_PROMPT` no longer says "give the date of each web page you use". It says: a web page's own date is written only as "published <date>" or "reported on <date>", never as the date of an event; an event gets a date only when the page's text states it.
+- Why: that line made the writer lead each bullet with the page's date (run 1, 5 claims), and the judge approved it, because the date is in the source text on purpose.
+
+### A code check of every full date in a web claim (user decision, rule order included)
+- `critic.date_problems`, called by `code_checks` for claims that cite a web source, no LLM call. `dates()` reads "19 Oct 2026", "24 Sept 2026", "October 19, 2026", "May 10 2026", "2026-10-19", ordinals ("19th October 2026", "October 19th", "the 1st of Sept."), with or without the year, as (month, day, year). Capitalized months only ("may" is a verb). A date without its year matches on day and month. Month + year alone is not checked.
+- Rules, in this order: (1) the date is a cited page's publication date → OK only if "published" or "reported" stands up to 5 words before it (`DATE_WORDING`, user: "published by Wired on 30 Oct 2026" passes); (2) the date is in a cited source's text → OK; (3) else rejected, the feedback names the date and the source.
+- **Why the publication date first:** the ZNova page prints its own date in its text ("AI & Automation · 30 Oct 2026"), so "found in the text" alone would accept run 1's "30 Oct 2026 – Manus". Cost: an event on the day the page was published must be written "reported on <date>".
+- `Source.published` (new, optional): the page's date as Tavily gave it, set in `numbered_sources`. Why: the check needs it as data; parsing "Published <date>." back out of the text would tie two modules to one string.
+- For a web claim, the older identifier check skips the dates (`_DATES.sub`): "19th" or "2026-08-19" are not tokens of "August 19, 2026", and the date check reads every format.
+- **Alternatives:** "the date must appear in the cited text" (proposed first; rejected by the user: it accepts the publication date, which is in the text on purpose); an LLM check (cost, and the judge already approved these dates).
+
+### Replay on the recorded runs 1-3, free (before any live run)
+| Run | Claims rejected | Right? |
+|---|---|---|
+| 1 | 6: "19 Oct 2026" (not in [1], which says August 19); 7, 8: "30 Oct 2026" ([2]'s date); 9, 10: "15 Apr 2026" ([3]'s date); 11: "7 Sept 2026" ([4]'s date) | all 6 |
+| 2 | none ("May 10 2026" is in [6]) | — |
+| 3 | none ("reported 7 September 2026" is worded as a report date) | — |
+
+No true claim rejected. Where "19 Oct 2026" came from (trace 08feda8e68fbc494ebd5d60972a3b3a6): already in draft 1 ("Oct 19 2026 – Grok web chat"), in a list sorted newest first with October dates around it; the only 19 the writer saw is "August 19, 2026" in [1]. Drafts 2 and 3 kept it and the judge approved it. Now a test (`test_the_dates_of_the_recorded_web_runs`).
+
+### A wrong date on the last draft drops that claim, not the whole answer (user decision)
+- The replay showed 1 of the 3 recorded web answers (run 1) would have ended `not_approved`: its answer was draft 3 (the judge had rejected drafts 1 and 2 for true table rows), and a failed code check on the last draft rejects the whole draft. The web part, the only finding, would have been lost.
+- Now on draft `MAX_DRAFTS`: if the date problems are the draft's only code problems (`code_checks` passes once those claims are removed), the judge checks the draft and `trim` drops the wrong-date claims together with the claims the judge rejects (`critic.date_rejects`, `trim(..., dated=)`): 7.5b's path, so the note "N claims were left out…", `claims_dropped`, confidence medium, and the half rule counts both. Another code problem (uncited sentence, bad [n], unknown identifier) on the last draft: `not_approved` as before. Drafts 1 and 2: a wrong date is feedback for the rewrite, no judge call.
+
+### Checks
+- Fast 407 pass, slow 35 pass, ruff clean. 28 one-line mutations (20 of the date rule: every format, the year, the 5-word window, "reported", the order, web only, cited sources only, the wording before the date, `published` set, the prompt; 8 of the drop path: last draft only, dates the only code problem, the code feedback kept, `trim` gets and drops them, the half rule): all caught, after one test was added (exactly 5 words before the date).
+- Changed test: `test_web_result_is_a_source_with_its_url_title_and_date` had an answer that wrote the page's date as the event's date ("On 2026-11-03, attackers…"), which is now rejected.
+
+### Live run (tracing on, recorded as case 9 of `evals/recorded_cases.json`)
+Groq before: gpt-oss-20b 92 requests left, gpt-oss-120b 99. Run 1's question again through the supervisor: Tavily returned the same 5 pages; 10 LLM calls (1 answered by gpt-oss-120b after a 429), 19.5K tokens, 15 s wait, web worker 3 drafts, verified, confidence medium (trace 7c4a8738769cec50ac2b4abbcc0e70be).
+- 5 claims by hand: 3 yes, 1 partly ("allowed extraction of credentials" for credentials "at risk"), 1 no: Adversa's Grok attack and CoSnitch merged again ("CoSnitch prompt-injection on Grok 4.5 Fast … Microsoft shipped patches"). Its dates are each in [1], so the date check passes it: the error is the merge.
+- No publication date written as an event date; the date check never fired (the writer wrote no wrong date with the new prompt).
+- The judge rejected drafts 1 and 2 with objections that say themselves "All facts are supported. No unsupported items." (7.5b's known limit); the writer then dropped Roo Code ("no fix listed as of 13 October 2026": a fair rejection, 13 October is the row's date) and its "Not covered" line. The answer lost 1 of 6 incidents.
+- Stopped here (user decision): no more fixes in step 8. The merge and the rest go to 11b's known limits.
+
+### Known limits for step 11b (user decision: recorded, not fixed)
+Facts from separate stories merged and approved by the judge (runs 1, 3 and this run); text completed past the cut ("fixed" after "How it was fixed. [cut]"); no check of a website's credibility; drift to supply-chain attacks (run 2); the same incident from two pages (runs 1 and 2); confidence "high" on an answer holding a wrong claim (run 3); a date found in the text but belonging to another fact passes (run 3 claim 5: "13 October 2026" is the row's date, not the status date).
+
+## 2026-12-20, plan change: step 8b dropped, retrieval fixes dropped from 11a (user decision)
+- **Step 8b (chaining + synthesis) is dropped**, mentioned in the report as future work. So the 2026-12-17 decision stands again: the final answer joins the verified answers, no synthesis call. Why: time before the submission (2027-01-01); the multi-agent requirements are met without it.
+- **Step 11a no longer has the retrieval fixes** (exact vector search, the chunk-id tie-breaker, re-recording the baseline). a23 stays a known flaky slow test (Chroma's approximate search, step 4a), u04's order swap stays too. Why: they don't change answers (both passages score ~1e-5) and they would cost a baseline review.
+- After step 8, the next step is 9 (conversation memory + input guardrail + injection tests).
