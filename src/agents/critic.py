@@ -168,7 +168,16 @@ def _said(text: str) -> str:
 
 
 def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]) -> str:
-    checks, problems = {c.claim: c for c in review.checks}, []
+    claims = split_claims(draft)
+    problems = [f'- "{claims[n - 1].text}" {claims[n - 1].where()}: {p}' for n, p in judge_problems(review, draft, sources).items()]
+    if missing := _said(review.missing):
+        problems.append(f"- Part of the question is not addressed: {missing}")
+    return "\n".join(problems)
+
+
+def judge_problems(review: Review, draft: str, sources: list[tuple[Source, str]]) -> dict[int, str]:
+    """Claim number (as in `split_claims`) → why it is rejected. Claims not listed are approved."""
+    checks, problems = {c.claim: c for c in review.checks}, {}
     for n, claim in enumerate(split_claims(draft), 1):
         check, cited = checks.get(n), cited_text(claim, sources)
         # The judge's objection is checked too: dropped when the source states every fact it names (then the quote
@@ -184,7 +193,5 @@ def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]
                        if other else "nothing in the cited source was found to support it")  # skipped, or invented
         else:
             continue
-        problems.append(f'- "{claim.text}" {claim.where()}: {problem}')
-    if missing := _said(review.missing):
-        problems.append(f"- Part of the question is not addressed: {missing}")
-    return "\n".join(problems)
+        problems[n] = problem
+    return problems
