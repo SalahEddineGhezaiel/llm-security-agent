@@ -7,7 +7,7 @@ import re
 
 from langchain_core.exceptions import OutputParserException
 
-from src.agents.critic import JUDGE_PROMPT, Review, cited_in, code_checks, judge_feedback, judge_request
+from src.agents.critic import JUDGE_PROMPT, Review, cited_in, code_checks, judge_feedback, judge_request, left_out, trim
 from src.agents.research import ask, structured
 from src.agents.state import Finding, ReportDraft, Source
 from src.core.budgets import Budget
@@ -67,17 +67,18 @@ async def write_report(strong, fast, question: str, findings: list[Finding], bud
     answers, sources = merge(findings)
     user = f"Request: {question}\n\nFindings:\n\n" + "\n\n".join(answers)
 
-    async def checked(content: str, budget: Budget) -> tuple[str, Budget]:
+    async def checked(content: str, budget: Budget) -> tuple[str, Budget, Review | None]:
         if feedback := code_checks(body(content), sources):
-            return feedback, budget
+            return feedback, budget, None
         if budget.short_of(llm_calls=1):
-            return "- The report was not checked against its sources (budget).", budget
+            return "- The report was not checked against its sources (budget).", budget, None
         reply, budget = await ask(structured(fast, Review), fast.model_name, budget, JUDGE_PROMPT,
                                   judge_request(question, body(content), sources))
         if not (review := reply["parsed"]):
             raise OutputParserException(f"The model returned no valid Review: {reply['parsing_error']}")
         # Coverage is not the judge's to decide here: code adds a note for every part a worker could not give
-        return judge_feedback(review.model_copy(update={"missing": ""}), body(content), sources), budget
+        review = review.model_copy(update={"missing": ""})
+        return judge_feedback(review, body(content), sources), budget, review
 
     def written(msg) -> str:
         content = check_citations(str(msg.text), 0)["text"].strip()
@@ -85,15 +86,20 @@ async def write_report(strong, fast, question: str, findings: list[Finding], bud
 
     msg, budget = await ask(strong, strong.model_name, budget, REPORT_PROMPT, user)
     content = written(msg)
-    feedback, budget = await checked(content, budget)
+    feedback, budget, _ = await checked(content, budget)
+    dropped = 0
     if feedback and not budget.short_of(llm_calls=2):  # the rewrite and its check
         msg, budget = await ask(strong, strong.model_name, budget, REPORT_PROMPT,
                                 f"{user}\n\nYour report:\n{content}\n\nIt was rejected:\n{feedback}\n\n"
                                 "Write the corrected report only. Remove what the findings do not state. Keep the rest.")
         content = written(msg)
-        feedback, budget = await checked(content, budget)
+        feedback, budget, review = await checked(content, budget)
+        # Still rejected: keep what the judge approved, if enough is left (user decision, step 7.5b)
+        if feedback and review and (cut := trim(review, content, sources, body)):
+            content, claims = cut
+            content, feedback, dropped = f"{content}\n\n{left_out(len(claims))}", "\n".join(claims), len(claims)
     first = content.splitlines()[0] if content else ""
     title = first.lstrip("# ").strip() if first.startswith("#") else question
     cited = set(cited_in(content))
     return ReportDraft(title=title, content=content, sources=[s for s, _ in sources if s.n in cited],
-                       feedback=feedback), budget
+                       feedback=feedback, dropped=dropped), budget

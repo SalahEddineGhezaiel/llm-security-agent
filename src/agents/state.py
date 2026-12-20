@@ -11,7 +11,8 @@ from src.data.query import QueryResult
 from src.rag import Chunk
 
 # Why the run stopped before it had an approved answer from sufficient evidence
-StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "rate_limit"]
+# claims_dropped: the last draft was approved once the claims the judge rejected were left out (step 7.5b)
+StopReason = Literal["budget", "no_evidence", "partial_evidence", "not_approved", "claims_dropped", "rate_limit"]
 
 
 class Attempt(BaseModel):
@@ -136,6 +137,7 @@ class ReportDraft(BaseModel):
     content: str  # Markdown
     sources: list[Source]  # the sources it cites, numbered as in content
     feedback: str = ""  # what the code checks still found wrong; "" = passed
+    dropped: int = 0  # claims left out of content (listed in feedback): the rest passed the checks
 
 
 class Approval(BaseModel):

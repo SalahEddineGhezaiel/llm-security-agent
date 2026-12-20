@@ -3,6 +3,8 @@
 Counts what matters: true claims rejected, false claims approved. One Groq request per case and run
 (8 cases: 16 requests with the default 2 runs). Results: evals/results/judge-<date>-<label>.{json,md}.
   uv run python -m evals.judge_eval --label after [--runs 2] [--model openai/gpt-oss-120b]
+Replay (no Groq request): the judge's recorded reviews through the current code checks, to measure a code-only rule.
+  uv run python -m evals.judge_eval --replay evals/results/judge-20261220-after.json
 """
 import argparse
 import asyncio
@@ -81,17 +83,35 @@ def score(results: list[dict]) -> dict:
     return s
 
 
+def judged(case: dict, rejected: dict[str, str]) -> list[dict]:
+    """The case's claims with the judge's verdict. A claim the current split_claims no longer sends to the judge (a
+    lead-in, from step 7.5 on): not judged."""
+    sent = {x.text for x in split_claims(body(case["draft"]))}
+    return [{**c, "judged": "not judged" if c["claim"] not in sent else "rejected" if c["claim"] in rejected else "approved",
+             "problem": rejected.get(c["claim"], "")} for c in case["claims"]]
+
+
+def replay(path: Path) -> list[dict]:
+    """Each run's score with the current code checks applied to the recorded reviews."""
+    cases, scores = {c["name"]: c for c in CASES}, []
+    for run in json.loads(path.read_text(encoding="utf-8"))["runs"]:
+        results = []
+        for x in run["results"]:
+            case = cases[x["case"]]
+            draft, claims = body(case["draft"]), split_claims(body(case["draft"]))
+            problems = judge_problems(Review.model_validate(x["review"]), draft, sources(case))
+            results.append({"case": x["case"], "claims": judged(case, {claims[n - 1].text: p for n, p in problems.items()})})
+        scores.append({"run": run["run"], "score": score(results), "results": results})
+    return scores
+
+
 async def main(model: str, runs: int, label: str) -> None:
     llm, runs_out = structured(chat_model(model), Review), []  # no fallback: it would hide which model judged
     for run in range(1, runs + 1):
         results = []
         for case in CASES:
             rejected, budget, review, events = await judge(llm, model, case)
-            # A claim the current split_claims no longer sends to the judge (a lead-in, from step 7.5 on): not judged
-            sent = {x.text for x in split_claims(body(case["draft"]))}
-            claims = [{**c, "judged": "not judged" if c["claim"] not in sent else
-                       "rejected" if c["claim"] in rejected else "approved",
-                       "problem": rejected.get(c["claim"], "")} for c in case["claims"]]
+            claims = judged(case, rejected)
             results.append({"case": case["name"], "tokens": budget.tokens, "events": events, "review": review,
                             "claims": claims})
             print(f"run {run} | {case['name']}: {sum(c['judged'] == 'rejected' for c in claims)} rejected, "
@@ -126,8 +146,19 @@ async def main(model: str, runs: int, label: str) -> None:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--label", required=True, help="before / after")
+    parser.add_argument("--label", help="before / after")
+    parser.add_argument("--replay", type=Path, help="a results JSON: score its recorded reviews with the current code")
     parser.add_argument("--model", default=settings.fast_model)
     parser.add_argument("--runs", type=int, default=2)
     args = parser.parse_args()
+    if args.replay:
+        for r in replay(args.replay):
+            print(json.dumps({"run": r["run"], **r["score"]}))
+            for x in r["results"]:
+                for c in x["claims"]:
+                    if c["judged"] != "not judged" and (c["judged"] == "rejected") != (c["verdict"] == "false"):
+                        print(f"  {x['case'][:30]} | hand {c['verdict']} | {c['judged']} | {c['claim'][:70]}")
+        sys.exit()
+    if not args.label:
+        parser.error("give --label, or --replay")
     asyncio.run(main(args.model, args.runs, args.label))

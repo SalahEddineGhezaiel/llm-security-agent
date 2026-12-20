@@ -9,10 +9,11 @@ import pytest
 from pydantic import ValidationError
 
 from src.agents import supervisor
+from src.agents.critic import ClaimCheck, Review
 from src.agents.state import Approval
 from src.core.config import MAX_REPORT_CHARS
 from src.mcp_server import server
-from tests.test_research_agent import APPROVED, chunk, message, rejected
+from tests.test_research_agent import APPROVED, chunk, message, one_of_two, rejected
 from tests.test_supervisor import (
     DONE,
     REPORT,
@@ -91,6 +92,35 @@ def test_the_proposal_names_unverified_parts_and_rejected_claims(found, db, repo
     assert "data (" in shown["notes"]  # why data is not evidence
     assert shown["rejected_claims"] not in shown["notes"]  # listed once, apart
     assert saved(reports) == [shown["content"]]
+
+
+def test_dropped_claims_are_shown_for_approval_but_not_saved(found, db, reports):
+    """Step 7.5b: the judge rejected 1 of 2 claims after the rewrite. The human sees it; the file leaves it out."""
+    found.returns([chunk()])
+    draft = message("# R\nTreat retrieved content as data [1]. Use regex [1].")
+    state = report_run(FIRST, docs_worker(), verified_data(), Fake(draft, draft), reviews=(one_of_two(), one_of_two()),
+                       decisions=(APPROVE,))
+    shown = state["proposals"][0]
+    assert shown["content"].startswith("# R\nTreat retrieved content as data [1].\n\n"
+                                       "1 claim was left out because the checks could not verify it.\n\n## Sources\n[1] ")
+    assert "regex" not in shown["content"] and "## Claims the checks could not verify" not in shown["content"]
+    assert shown["rejected_claims"] == '- "Use regex." [1]: the cited source does not state: regex'
+    assert shown["rejected_claims"] not in shown["notes"] and shown["confidence"] == "medium"  # research and data: high
+    assert state["report"].dropped == 1 and saved(reports) == [shown["content"]]
+
+
+def test_fewer_than_half_the_claims_left_keeps_the_report_whole_and_lists_them(found, db, reports):
+    found.returns([chunk()])
+    draft = message("# R\nTreat retrieved content as data [1]. Use regex [1]. Use filters [1].")
+    two_of_three = Review(checks=[ClaimCheck(claim=1, support=["1.1"], unsupported=""),
+                                  ClaimCheck(claim=2, support=[], unsupported=""),
+                                  ClaimCheck(claim=3, support=[], unsupported="")], missing="")
+    state = report_run(FIRST, docs_worker(), verified_data(), Fake(draft, draft), reviews=(two_of_three, two_of_three),
+                       decisions=(APPROVE,))
+    shown = state["proposals"][0]
+    assert "Use regex [1]. Use filters [1]." in shown["content"] and "left out" not in shown["content"]
+    assert "## Claims the checks could not verify\n" in shown["content"] and shown["confidence"] == "low"
+    assert state["report"].dropped == 0 and shown["rejected_claims"].count("nothing in the cited source") == 2
 
 
 @pytest.mark.parametrize("decision", [

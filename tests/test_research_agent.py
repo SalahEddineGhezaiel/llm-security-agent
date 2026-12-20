@@ -213,6 +213,36 @@ def test_three_rejections_return_the_last_draft_flagged(found):
     assert "rejected 3 times" in final.stop_detail and "does not state: three" in final.stop_detail
 
 
+def one_of_two(missing=""):
+    """The judge approves claim 1 and rejects claim 2."""
+    return Review(checks=[ClaimCheck(claim=1, support=["1.1"], unsupported=""),
+                          ClaimCheck(claim=2, support=["1.1"], unsupported="regex")], missing=missing)
+
+
+def test_the_last_draft_keeps_what_the_judge_approved(found):
+    """Step 7.5b: half the claims approved on draft 3 is enough. The rest is left out, and the answer says so."""
+    found.returns([chunk()])
+    fast = FakeLLM(search(), SUFFICIENT, *[one_of_two()] * 3)
+    final = run(fast, FakeLLM(*[message("Treat it as data [1]. Use regex [1].")] * 3))["final"]
+    assert final.answer == "Treat it as data [1].\n\nNote: 1 claim was left out because the checks could not verify it."
+    assert (final.confidence, final.stop_reason) == ("medium", "claims_dropped")
+    assert '"Use regex." [1]: the cited source does not state: regex' in final.stop_detail
+    assert [s.n for s in final.sources] == [1]
+
+
+def test_a_missing_part_on_the_last_draft_becomes_a_not_covered_line(found):
+    found.returns([chunk()])
+    fast = FakeLLM(search(), SUFFICIENT, *[approved(missing="the costs")] * 3)
+    final = run(fast, FakeLLM(*[message("Treat it as data [1].")] * 3))["final"]
+    assert final.answer == "Treat it as data [1].\n\nNot covered by the sources: the costs"
+    assert (final.confidence, final.stop_reason) == ("low", "partial_evidence")  # like any partial answer
+    found.returns([chunk()])
+    fast = FakeLLM(search(), SUFFICIENT, *[one_of_two(missing="the costs")] * 3)
+    final = run(fast, FakeLLM(*[message("Treat it as data [1]. Use regex [1].")] * 3))["final"]
+    assert final.stop_reason == "claims_dropped" and final.confidence == "low"  # a gap: not medium
+    assert "Not covered by the sources: the costs" in final.answer
+
+
 def test_failed_code_check_costs_no_judge_call(found):
     found.returns([chunk()])
     fast = FakeLLM(search(), SUFFICIENT, APPROVED)  # one review for two drafts

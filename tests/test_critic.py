@@ -82,7 +82,10 @@ def test_code_checks_the_judge():
     # 6a: a claim taken from [2] but citing [1]: the writer is told which source to cite
     wrong_source = judge_feedback(review((1, ["2.1"], ""), good[1]), DRAFT, SOURCES)
     assert '"Validate inputs." [1]: it is stated in [2], not in [1]: cite that source' in wrong_source
-    assert judge_feedback(review((1, ["2.1", "1.1"], ""), good[1]), DRAFT, SOURCES) == ""  # one cited id is enough
+    # Rule A (7.5b): an id in a source it does not cite means part of it comes from there (7.5a, case 8 claim 5)
+    also = judge_feedback(review((1, ["2.1", "1.1"], ""), good[1]), DRAFT, SOURCES)
+    assert '"Validate inputs." [1]: part of it is stated only in [2]: cite it, or remove that part' in also
+    assert judge_feedback(review((1, ["2.1", "1.1"], "")), "Validate inputs [1, 2].", SOURCES) == ""
     partly = judge_feedback(review(good[0], (2, ["2.1"], "regex")), DRAFT, SOURCES)
     assert "[2]: the cited source does not state: regex" in partly and "[1]" not in partly
     assert "not addressed: the costs" in judge_feedback(review(*good, missing="the costs"), DRAFT, SOURCES)
@@ -172,3 +175,81 @@ def test_a_dropped_objection_still_needs_a_sentence_id():
     bad = good.model_copy(update={"checks": [good.checks[0].model_copy(update={"support": []})]})
     assert critic.judge_feedback(good, draft, sources) == ""
     assert "nothing in the cited source was found to support it" in critic.judge_feedback(bad, draft, sources)
+
+
+# --- Rule B (7.5b): an objection that only repeats the claim ---
+
+@pytest.mark.parametrize("ids, unsupported, rejected", [
+    # 7.5a case 2: the judge restated the whole (true) claim; its id is in the cited source, so the ids decide
+    (["1.1"], "The claim states that you must validate inputs; the source does not say it explicitly.", False),
+    ([], "The claim states that you must validate inputs.", True),  # no id: nothing found
+    (["2.1"], "The claim states that you must validate inputs.", True),  # an id, but in a source it does not cite
+    (["1.1"], "inputs", True),  # a named fact: the objection stands, ids or not
+])
+def test_an_objection_that_only_repeats_the_claim_lets_the_ids_decide(ids, unsupported, rejected):
+    assert bool(judge_feedback(review((1, ids, unsupported)), "You must validate inputs [1].", SOURCES)) == rejected
+
+def test_repeats_needs_nearly_all_the_claims_words():
+    claim = "one two three four five six seven eight nine ten"
+    assert critic.repeats("The claim says one two three four five six seven eight nine.", claim)  # 9/10
+    assert not critic.repeats("one two three four five six seven eight", claim)  # 8/10
+
+# --- Dropping rejected claims (7.5b) ---
+
+def test_drop_claims_keeps_the_rest_and_its_citations():
+    draft = ("# Title\n\n## Defenses\nValidate inputs. Ask a human [1]. Log it [2].\n\n"
+             "## Incidents\nKnown cases:\n- Case A [1].\n- Case B [2].\n\n## Other\n- Only this [1].\n\nEnd [2].")
+    names = [c.text for c in split_claims(draft)]
+    assert names == ["Validate inputs.", "Ask a human.", "Log it.", "Case A.", "Case B.", "Only this.", "End."]
+    # "Validate inputs." read its line's [1, 2] (split_claims): the judge approved it with those, so it keeps them
+    assert critic.drop_claims(draft, {2}).splitlines()[3] == "Validate inputs [1, 2]. Log it [2]."
+    # it keeps them even when [1] is still on the line: what is left would read only [1]
+    assert critic.drop_claims(draft, {3}).splitlines()[3] == "Validate inputs [1, 2]. Ask a human [1]."
+    # a sentence with its own citation needs nothing more
+    assert critic.drop_claims(draft, {1}).splitlines()[3] == "Ask a human [1]. Log it [2]."
+    # the empty bullets go, then the lead-in whose list is gone, then the heading left empty; the next heading stays
+    defenses = "# Title\n\n## Defenses\nValidate inputs. Ask a human [1]. Log it [2].\n\n"
+    assert critic.drop_claims(draft, {4, 5}) == defenses + "## Other\n- Only this [1].\n\nEnd [2]."
+    assert critic.drop_claims(draft, {4, 5, 6}) == defenses + "## Other\n\nEnd [2]."  # "End" is still under Other
+    assert critic.drop_claims(draft, {4, 5, 6, 7}) == defenses.strip()
+    assert critic.drop_claims(draft, set()) == draft
+
+def test_drop_claims_keeps_a_lead_in_with_items_left_and_a_paragraph_lead_in():
+    draft = "Known cases:\n- Case A [1].\n- Case B [2].\n\nIn short:\n\nThe end [1]."
+    assert critic.drop_claims(draft, {1}) == "Known cases:\n- Case B [2].\n\nIn short:\n\nThe end [1]."
+
+def test_drop_claims_drops_a_table_whole():
+    """A table is one claim line (join_tables): a rejected row takes the table with it (shortcut in drop_claims)."""
+    draft = "Before [1].\n| a | b |\n|---|---|\n| x | y [1] |\nAfter [2]."
+    assert [c.text for c in split_claims(draft)][1:] != [] and critic.drop_claims(draft, {2}) == "Before [1].\nAfter [2]."
+
+FOUR = "A one [1]. B two [1]. C three [2]. D four [2]."
+
+@pytest.mark.parametrize("bad, kept", [
+    ({1}, "B two [1]. C three [2]. D four [2]."),
+    ({1, 3}, "B two [1]. D four [2]."),  # exactly half kept: dropped
+    ({1, 2, 3}, None),  # fewer than half: rejected whole, as before 7.5b
+    ({1, 2, 3, 4}, None),
+])
+def test_trim_keeps_at_least_half(bad, kept):
+    checks = [(n, [] if n in bad else [f"{1 + (n > 2)}.1"], "") for n in range(1, 5)]
+    sources = numbered([("Doc A", "Text one."), ("Doc B", "Text two.")])
+    cut = critic.trim(review(*checks), FOUR, sources)
+    assert (cut and cut[0]) == kept
+    if cut:
+        assert len(cut[1]) == len(bad) and all("nothing in the cited source" in x for x in cut[1])
+
+def test_trim_turns_missing_into_a_not_covered_line():
+    text, dropped = critic.trim(review((1, ["1.1"], ""), (2, ["2.1"], ""), missing="the costs"), DRAFT, SOURCES)
+    assert dropped == [] and text == "Validate inputs [1]. Ask a human [2].\n\nNot covered by the sources: the costs"
+
+def test_trim_gives_up_when_the_result_does_not_read_as_the_kept_claims():
+    """A heading with a citation is a claim in the draft but not in the report's body: numbers differ, nothing dropped."""
+    from src.agents.report import body
+    draft = "# Title [1]\nValidate inputs [1]. Ask a human [2]."
+    assert critic.trim(review((1, [], ""), (2, ["2.1"], "")), draft, SOURCES, body) is None
+    assert critic.trim(review((1, [], ""), (2, ["2.1"], "")), body(draft), SOURCES)[0] == "Ask a human [2]."
+
+def test_left_out():
+    assert critic.left_out(1) == "1 claim was left out because the checks could not verify it."
+    assert critic.left_out(3) == "3 claims were left out because the checks could not verify them."

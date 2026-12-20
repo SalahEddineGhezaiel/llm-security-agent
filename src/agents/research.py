@@ -34,7 +34,17 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import RetryPolicy
 from pydantic import BaseModel
 
-from src.agents.critic import JUDGE_PROMPT, NOT_COVERED, Review, code_checks, judge_feedback, judge_request
+from src.agents.critic import (
+    JUDGE_PROMPT,
+    NOT_COVERED,
+    Review,
+    code_checks,
+    gaps,
+    judge_feedback,
+    judge_request,
+    left_out,
+    trim,
+)
 from src.agents.state import (
     Attempt,
     Critique,
@@ -368,7 +378,7 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
 
         if draft == REFUSAL:
             return {"critique": Critique(approved=True)}
-        feedback = code_checks(draft, sources)
+        feedback, review = code_checks(draft, sources), None
         if not feedback:
             if short := budget.short_of(llm_calls=1):
                 return stop("budget", short, "the answer was not checked")
@@ -377,6 +387,14 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         if not feedback:
             return {"critique": Critique(approved=True), "budget": budget}
         if state["drafts"] >= MAX_DRAFTS:
+            # The last draft: keep what the judge approved, if enough of it is left (user decision, step 7.5b)
+            if review and (cut := trim(review, draft, sources)):
+                text, dropped = cut
+                reason = state["stop_reason"] or ("claims_dropped" if dropped else "partial_evidence")
+                detail = "\n".join(filter(None, [state["stop_detail"]] + (
+                    [f"left out of draft {MAX_DRAFTS}:", *dropped] if dropped else [f"not covered: {review.missing}"])))
+                return {"draft": text + (f"\n\nNote: {left_out(len(dropped))}" if dropped else ""),
+                        "critique": Critique(approved=True), "budget": budget, "stop_reason": reason, "stop_detail": detail}
             return stop("not_approved", f"rejected {MAX_DRAFTS} times", feedback)
         if short := budget.short_of(llm_calls=2):  # the rewrite and its check
             return stop("budget", short, feedback)
@@ -395,7 +413,9 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
             detail += f"\n{critique.feedback}"
         elif state["drafts"] and not critique:  # the judge's call was refused
             detail += "\nthe answer was not checked"
-        if reason or not cited:  # stopped early, refused, or an answer with nothing to back it (direct answers too)
+        if reason == "claims_dropped" and cited and not gaps(check["text"]):
+            confidence = "medium"  # what is left passed every check, but the answer is shorter than written
+        elif reason or not cited:  # stopped early, refused, or an answer with nothing to back it (direct answers too)
             confidence = "low"
         else:
             confidence = "medium" if state["retries"] or state["drafts"] > 1 else "high"

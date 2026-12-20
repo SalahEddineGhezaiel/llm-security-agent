@@ -164,7 +164,7 @@ def verify(f: Finding) -> Finding:
         status, detail = "refused", r.stop_detail or "nothing found"
     elif not r.sources:
         status, detail = "empty", "the answer cites no source"
-    elif r.stop_reason == "partial_evidence":
+    elif r.stop_reason in ("partial_evidence", "claims_dropped"):
         status, detail = "partial", r.stop_detail
     else:
         status, detail = "verified", ""
@@ -235,10 +235,11 @@ def conclude(state: SupervisorState) -> FinalAnswer:
         answer += "\n\n" + "\n".join(
             (NOTHING_FOUND if f.worker in nothing else NOT_VERIFIED)[f.worker] for f in findings if f.worker in nothing + weak)
     levels = ["low", "medium", "high"]
-    if reason or not cited or unanswered or weak or (report and report.feedback):
+    if reason or not cited or unanswered or weak or (report and report.feedback and not report.dropped):
         confidence = "low"
-    else:
-        confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(nothing), key=levels.index)
+    else:  # claims left out of the report: what is left passed, so medium at most
+        confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(nothing or (report and report.dropped)),
+                         key=levels.index)
     workers = [f.worker for f in findings] + (["report"] if report else [])
     return FinalAnswer(
         answer=answer, sources=cited, agents_used=["supervisor", *dict.fromkeys(workers)],
@@ -256,7 +257,7 @@ def document(state: SupervisorState) -> tuple[str, str]:
     node computes it again on resume and gets the same text, which is what the human saw."""
     final, report = conclude(state), state["report"]
     text = final.answer
-    if report.feedback:
+    if report.feedback and not report.dropped:  # dropped claims are left out of the file: content says how many
         text += "\n\n## Claims the checks could not verify\n" + report.feedback
     if final.sources:
         text += "\n\n## Sources\n" + "\n".join(map(source_line, final.sources))

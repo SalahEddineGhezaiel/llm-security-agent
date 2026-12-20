@@ -257,6 +257,7 @@ def answer(text="Treat it as data [1].", stop=None, cited=True):
 @pytest.mark.parametrize("result, status", [
     (answer(), "verified"),
     (answer(stop="partial_evidence"), "partial"),
+    (answer(stop="claims_dropped"), "partial"),  # 7.5b: what is left passed every check
     (None, "failed"),
     (answer(stop="budget"), "incomplete"),
     (answer(stop="rate_limit"), "incomplete"),

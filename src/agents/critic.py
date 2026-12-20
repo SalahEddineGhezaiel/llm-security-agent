@@ -13,7 +13,7 @@ approved, never the model.
 import difflib
 import re
 import unicodedata
-from itertools import pairwise
+from itertools import pairwise, takewhile
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -30,6 +30,9 @@ NOT_COVERED = "Not covered by the sources:"
 QUOTE_MATCH = 0.8
 QUOTE_RUN = 4
 NEGATIONS = {"not", "no", "never", "nor", "cannot", "without", "t"}  # "t": _plain splits "don't" into "don t"
+# An objection that holds this share of the claim's words only repeats the claim (rule B, step 7.5b). Replayed on the
+# recorded reviews (docs/decisions.md): true claims >= 0.91; false claims whose ids land in a cited source <= 0.50.
+REPEATS_CLAIM = 0.9
 
 JUDGE_PROMPT = """You check an answer about LLM security against the sources it cites. You do not use your own knowledge.
 Return one check for every numbered claim:
@@ -190,6 +193,12 @@ def judge_feedback(review: Review, draft: str, sources: list[tuple[Source, str]]
     return "\n".join(problems)
 
 
+def repeats(objection: str, claim: str) -> bool:
+    """Does the objection only restate the claim ("The claim states that ...")? Then it names no added fact."""
+    words, said = _plain(claim).split(), set(_plain(objection).split())
+    return bool(words) and sum(w in said for w in words) >= REPEATS_CLAIM * len(words)
+
+
 def judge_problems(review: Review, draft: str, sources: list[tuple[Source, str]]) -> dict[int, str]:
     """Claim number (as in `split_claims`) → why it is rejected. Claims not listed are approved."""
     owner = {i: s.n for s, text in sources for i, _ in numbered(s, text) if i}  # sentence id → its source number
@@ -197,12 +206,109 @@ def judge_problems(review: Review, draft: str, sources: list[tuple[Source, str]]
     for n, claim in enumerate(split_claims(draft), 1):
         check, cited = checks.get(n), cited_text(claim, sources)
         found = sorted({owner[i.strip("[] ")] for i in check.support if i.strip("[] ") in owner}) if check else []
-        # The judge's objection is checked too: dropped when the source states every fact it names
-        if check and (added := _said(check.unsupported)) and not stated(added, cited, claim.text):
+        backed = set(found) & set(claim.cites)
+        # The judge's objection is checked too: dropped when the source states every fact it names, or when it only
+        # repeats the claim and its ids are in a cited source (rule B; seen in 7.5a, case 2: "The claim states ...")
+        if (check and (added := _said(check.unsupported)) and not stated(added, cited, claim.text)
+                and not (backed and repeats(added, claim.text))):
             problems[n] = f"the cited source does not state: {added}"
-        elif not set(found) & set(claim.cites):
+        elif not backed:
             # Seen live (6a): "not found" alone never made the writer change the number in 3 drafts, so say which
             other = "".join(f"[{x}]" for x in found)
             problems[n] = (f"it is stated in {other}, not in {claim.where()}: cite that source" if other
                            else "nothing in the cited source was found to support it")  # no id, unknown ids, or invented
+        elif extra := [x for x in found if x not in claim.cites]:
+            # Rule A: part of it comes from a source it does not cite (7.5a, case 8: a fact from [4] cited [1])
+            problems[n] = f"part of it is stated only in {''.join(f'[{x}]' for x in extra)}: cite it, or remove that part"
     return problems
+
+
+def left_out(n: int) -> str:
+    return f"{n} claim{' was' if n == 1 else 's were'} left out because the checks could not verify {'it' if n == 1 else 'them'}."
+
+
+def trim(review: Review, draft: str, sources: list[tuple[Source, str]], judged=lambda x: x) -> tuple[str, list[str]] | None:
+    """The last draft without the claims the judge rejected, and its `missing` as a "Not covered" line: (draft, the
+    dropped claims with why). None (the draft is rejected whole, as before step 7.5b) when fewer than half the claims
+    are left, or when the result does not read as the kept claims or fails the code checks.
+    judged: the text the judge saw (the report's body, without headings)."""
+    claims, problems = split_claims(judged(draft)), judge_problems(review, judged(draft), sources)
+    kept = len(claims) - len(problems)
+    if not kept or 2 * kept < len(claims):
+        return None
+    text = drop_claims(draft, set(problems))
+    if missing := _said(review.missing):
+        text += f"\n\n{NOT_COVERED} {missing}"
+    # The self-check: exactly the kept claims, in order, and still passing the free checks
+    if ([c.text for c in split_claims(judged(text))] != [c.text for n, c in enumerate(claims, 1) if n not in problems]
+            or code_checks(judged(text), sources)):
+        return None
+    return text, [f'- "{claims[n - 1].text}" {claims[n - 1].where()}: {p}' for n, p in problems.items()]
+
+
+def drop_claims(draft: str, rejected: set[int]) -> str:
+    """The draft without the rejected claims (numbered as in `split_claims`). A kept sentence that took its line's
+    citation keeps it. An emptied bullet, a lead-in whose list is gone and a heading left empty go too."""
+    lines, n, out = draft.splitlines(), 0, []
+    i = 0
+    while i < len(lines):
+        group = [lines[i]]  # a markdown table is one claim line, as in `join_tables`
+        while i + len(group) < len(lines) and re.search(r"\|[ \t]*$", group[-1]) and re.match(r"[ \t]*\|", lines[i + len(group)]):
+            group.append(lines[i + len(group)])
+        i += len(group)
+        claims = split_claims("\n".join(group))
+        mine = set(range(n + 1, n + len(claims) + 1)) & rejected
+        n += len(claims)
+        if not mine:
+            out += group
+        elif len(group) == 1 and group[0] not in gaps(draft):
+            out.append(_drop_sentences(group[0], {x - (n - len(claims)) for x in mine}))
+        else:  # shortcut: a table with a rejected row goes whole; drop single rows if tables get long
+            out.append(None)
+    return _tidy(out)
+
+
+def _drop_sentences(line: str, rejected: set[int]) -> str | None:
+    """Same split as `split_claims`; rejected: the line's own claim numbers, from 1."""
+    lead = re.match(r"^\s*(?:[-*+•]|\d+[.)]|#+)\s+", line)
+    prefix, rest = (lead[0], line[lead.end():]) if lead else ("", line)
+    line_cites = cited_in(line)
+    kept, k = [], 0
+    for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z*\"“])|(?<=\])\s+(?=[A-Z*\"“])", rest):
+        text = re.sub(r"\s*\[[\d,\s]+\]", "", sentence).replace("**", "").strip()
+        if re.search(r"\w", text) and not text.endswith(":"):
+            k += 1
+            if k in rejected:
+                continue
+            kept.append((sentence, cited_in(sentence) or line_cites))
+        else:
+            kept.append((sentence, None))
+    if not any(cites for _, cites in kept):
+        return None  # nothing left to say: the bullet or paragraph goes
+    left = cited_in(" ".join(s for s, _ in kept))
+    # A sentence that read its line's citation (cited at the end) keeps it when that end is gone
+    parts = [s if not cites or cited_in(s) or set(cites) <= set(left) else
+             re.sub(r"([.!?]?)$", lambda m, c=cites: f" [{', '.join(map(str, c))}]{m[1]}", s, count=1)
+             for s, cites in kept]
+    return prefix + " ".join(parts)
+
+
+def _tidy(lines: list[str | None]) -> str:
+    """Removes what a drop left empty (dropped lines are None): a lead-in (ends with ":") whose list items are all gone,
+    then a heading with nothing under it before the next heading of its level or above."""
+    item = re.compile(r"^\s*(?:[-*+•]|\d+[.)]|\|)")
+    for i, line in enumerate(lines):
+        if line is None or not line.rstrip().endswith(":"):
+            continue
+        after = [x for x in lines[i + 1:] if x is None or x.strip()]
+        listed = list(takewhile(lambda x: x is None or item.match(x), after))
+        if None in listed and not any(listed):
+            lines[i] = None
+    lines = [x for x in lines if x is not None]
+    for i in range(len(lines) - 1, -1, -1):  # backwards: a section emptied by the drop empties its parent too
+        if m := re.match(r"^(#+)\s", lines[i]):
+            nxt = next((x for x in lines[i + 1:] if x.strip()), None)
+            ends = nxt is None or ((h := re.match(r"^(#+)\s", nxt)) and len(h[1]) <= len(m[1]))
+            if ends and i:  # the first line is the title: kept
+                lines[i] = ""
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
