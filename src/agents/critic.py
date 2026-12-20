@@ -208,9 +208,9 @@ def judge_problems(review: Review, draft: str, sources: list[tuple[Source, str]]
         found = sorted({owner[i.strip("[] ")] for i in check.support if i.strip("[] ") in owner}) if check else []
         backed = set(found) & set(claim.cites)
         # The judge's objection is checked too: dropped when the source states every fact it names, or when it only
-        # repeats the claim and its ids are in a cited source (rule B; seen in 7.5a, case 2: "The claim states ...")
+        # repeats the claim (rule B; seen in 7.5a, case 2: "The claim states ..."). Then the ids decide, below.
         if (check and (added := _said(check.unsupported)) and not stated(added, cited, claim.text)
-                and not (backed and repeats(added, claim.text))):
+                and not repeats(added, claim.text)):
             problems[n] = f"the cited source does not state: {added}"
         elif not backed:
             # Seen live (6a): "not found" alone never made the writer change the number in 3 drafts, so say which
@@ -236,7 +236,13 @@ def trim(review: Review, draft: str, sources: list[tuple[Source, str]], judged=l
     kept = len(claims) - len(problems)
     if not kept or 2 * kept < len(claims):
         return None
-    text = drop_claims(draft, set(problems))
+    # The judge's numbers → the draft's (a cited heading is a claim of the draft, not of the report's body): by text, in order
+    j, drop = 0, set()
+    for k, claim in enumerate(split_claims(draft), 1):
+        if j < len(claims) and claim.text == claims[j].text:
+            j += 1
+            drop |= {k} if j in problems else set()
+    text = drop_claims(draft, drop)
     if missing := _said(review.missing):
         text += f"\n\n{NOT_COVERED} {missing}"
     # The self-check: exactly the kept claims, in order, and still passing the free checks

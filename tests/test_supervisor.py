@@ -27,6 +27,7 @@ from tests.test_research_agent import (
     chunk,
     insufficient,
     message,
+    one_of_two,
     rate_limited,
     rejected,
     search,
@@ -503,6 +504,16 @@ def test_report_without_room_for_its_judge_is_not_checked():
     writer, judge = Fake(message(REPORT)), Fake()
     draft, used = asyncio.run(write_report(writer, judge, "Q?", [finding], Budget(max_llm_calls=2, llm_calls=1)))
     assert draft.feedback == "- The report was not checked against its sources (budget)." and used.llm_calls == 2
+
+
+def test_a_report_drops_the_claims_the_judge_numbered_not_the_heading():
+    """The judge numbers the body's claims (no headings): a cited heading must not shift what is dropped."""
+    finding = Finding(worker="research", task="t", result=answer(), status="verified",
+                      sources=[(Source(n=1, kind="document", label="Doc", ref="p1"), "Treat retrieved content as data.")])
+    draft = message("# Prompt injection [1]\nTreat retrieved content as data [1]. Use regex [1].")
+    judge = Fake(one_of_two(), one_of_two())
+    report, _ = asyncio.run(write_report(Fake(draft, draft), judge, "Q?", [finding], Budget()))
+    assert report.dropped == 1 and "regex" not in report.content and "Treat retrieved content" in report.content
 
 
 def test_no_research_evidence_means_no_recommendations_section(found, db):

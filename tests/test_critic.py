@@ -92,8 +92,9 @@ def test_code_checks_the_judge():
 
 def test_sources_are_numbered_by_sentence_and_sql_by_row():
     doc = Source(n=2, kind="document", label="Doc", ref="")
-    assert critic.numbered(doc, "First one. Second (a, b)? • Item one.\n• Item two") == [
-        ("2.1", "First one."), ("2.2", "Second (a, b)?"), ("2.3", "• Item one."), ("2.4", "• Item two")]
+    assert critic.numbered(doc, "First one. Second (a, b)? • Item one.\n• Item two • item three") == [
+        ("2.1", "First one."), ("2.2", "Second (a, b)?"), ("2.3", "• Item one."), ("2.4", "• Item two"),
+        ("2.5", "• item three")]  # an item with no full stop still ends where the next one starts
     db = Source(n=3, kind="sql", label="Security database", ref="")
     rows = critic.numbered(db, "SELECT id FROM t\n2 rows:\nid | name\nLLM01 | A\nLLM02 | B")
     assert rows == [("", "SELECT id FROM t"), ("", "2 rows:"), ("", "id | name"), ("3.1", "LLM01 | A"), ("3.2", "LLM02 | B")]
@@ -184,6 +185,7 @@ def test_a_dropped_objection_still_needs_a_sentence_id():
     (["1.1"], "The claim states that you must validate inputs; the source does not say it explicitly.", False),
     ([], "The claim states that you must validate inputs.", True),  # no id: nothing found
     (["2.1"], "The claim states that you must validate inputs.", True),  # an id, but in a source it does not cite
+    # 7.5a case 8 claim 2: a false claim restated whole, with no id: still rejected
     (["1.1"], "inputs", True),  # a named fact: the objection stands, ids or not
 ])
 def test_an_objection_that_only_repeats_the_claim_lets_the_ids_decide(ids, unsupported, rejected):
@@ -213,6 +215,7 @@ def test_drop_claims_keeps_the_rest_and_its_citations():
     assert critic.drop_claims(draft, {4, 5, 6}) == defenses + "## Other\n\nEnd [2]."  # "End" is still under Other
     assert critic.drop_claims(draft, {4, 5, 6, 7}) == defenses.strip()
     assert critic.drop_claims(draft, set()) == draft
+    assert critic.drop_claims("# Title\n\nOnly [1].", {1}) == "# Title"  # the title stays, even alone
 
 def test_drop_claims_keeps_a_lead_in_with_items_left_and_a_paragraph_lead_in():
     draft = "Known cases:\n- Case A [1].\n- Case B [2].\n\nIn short:\n\nThe end [1]."
@@ -243,12 +246,17 @@ def test_trim_turns_missing_into_a_not_covered_line():
     text, dropped = critic.trim(review((1, ["1.1"], ""), (2, ["2.1"], ""), missing="the costs"), DRAFT, SOURCES)
     assert dropped == [] and text == "Validate inputs [1]. Ask a human [2].\n\nNot covered by the sources: the costs"
 
-def test_trim_gives_up_when_the_result_does_not_read_as_the_kept_claims():
-    """A heading with a citation is a claim in the draft but not in the report's body: numbers differ, nothing dropped."""
+def test_trim_maps_the_judges_numbers_to_the_draft():
+    """A heading with a citation is a claim of the draft but not of the report's body the judge saw."""
     from src.agents.report import body
     draft = "# Title [1]\nValidate inputs [1]. Ask a human [2]."
-    assert critic.trim(review((1, [], ""), (2, ["2.1"], "")), draft, SOURCES, body) is None
-    assert critic.trim(review((1, [], ""), (2, ["2.1"], "")), body(draft), SOURCES)[0] == "Ask a human [2]."
+    assert critic.trim(review((1, [], ""), (2, ["2.1"], "")), draft, SOURCES, body)[0] == "# Title [1]\nAsk a human [2]."
+
+def test_trim_gives_up_when_the_result_does_not_read_as_the_kept_claims():
+    """A table is dropped whole (shortcut): with one of its two claims approved, the kept claims don't match."""
+    draft = "| x | Validate inputs. Ask a human [1] |\n|---|---|\nLog it [2]."
+    assert len(split_claims(draft)) == 3
+    assert critic.trim(review((1, [], ""), (2, ["1.1"], ""), (3, ["2.1"], "")), draft, SOURCES) is None
 
 def test_left_out():
     assert critic.left_out(1) == "1 claim was left out because the checks could not verify it."

@@ -243,6 +243,14 @@ def test_a_missing_part_on_the_last_draft_becomes_a_not_covered_line(found):
     assert "Not covered by the sources: the costs" in final.answer
 
 
+def test_claims_dropped_after_a_partial_search_keep_the_search_reason(found):
+    found.returns(*[[chunk()]] * 3)
+    fast = FakeLLM(search(), insufficient(), message("again"), search(), message("again"), search(), *[one_of_two()] * 3)
+    final = run(fast, FakeLLM(*[message("Treat it as data [1]. Use regex [1].")] * 3))["final"]
+    assert (final.stop_reason, final.confidence) == ("partial_evidence", "low") and "left out" in final.answer
+    assert "the mitigations" in final.stop_detail and '"Use regex." [1]' in final.stop_detail
+
+
 def test_failed_code_check_costs_no_judge_call(found):
     found.returns([chunk()])
     fast = FakeLLM(search(), SUFFICIENT, APPROVED)  # one review for two drafts
