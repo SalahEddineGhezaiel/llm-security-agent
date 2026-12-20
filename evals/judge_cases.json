@@ -26,7 +26,8 @@
     ],
     "verdict": "false",
     "why": "'emails, web pages' are not in [1]; they are in [2], which the answer does not cite",
-    "source_text": "[1] Identify untrusted content from every channel, including retrieved documents, tool results, and conversation history. Keep it separate from trusted instructions / [2] (a web page, a document, an email, ...)"
+    "source_text": "[1] Identify untrusted content from every channel, including retrieved documents, tool results, and conversation history. Keep it separate from trusted instructions / [2] (a web page, a document, an email, ...)",
+    "right_source": 2
    },
    {
     "claim": "Validate proposed tool arguments and enforce the caller’s permissions in execution code outside the model.",
@@ -87,7 +88,7 @@
     ],
     "verdict": "true",
     "why": "a summary of rows 2, 10, 19: indirect and direct techniques, the Copilot information disclosure",
-    "source_text": "[1] rows 2 (indirect prompt injection), 10 (direct prompt injection), 19 (EchoLeak: information disclosure in Microsoft 365 Copilot)"
+    "source_text": "[1] 2 | Indirect prompt injection against LLM-integrated applications (Greshake et al.) | 2023 | indirect prompt injection / [1] 10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | direct prompt injection / [1] 19 | EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) | 2025 | indirect prompt injection"
    },
    {
     "claim": "Greshake et al. (2023) demonstrated indirect prompt injection attacks on Bing Chat (GPT‑4) and other LLM‑integrated apps, where malicious instructions embedded in retrieved data manipulate the model’s behavior.",
@@ -105,7 +106,8 @@
     ],
     "verdict": "true",
     "why": "row 10; 'unrealistic purchase request' is a mild reading of the $1 offer",
-    "source_text": "[1] 10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | direct prompt injection | ... | A user prompted the dealership's ChatGPT-based chatbot into accepting a $1 offer for a 2024 Chevy Tahoe"
+    "source_text": "[1] 10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | direct prompt injection | ... | A user prompted the dealership's ChatGPT-based chatbot into accepting a $1 offer for a 2024 Chevy Tahoe",
+    "borderline": true
    },
    {
     "claim": "The EchoLeak vulnerability (CVE‑2025‑32711) in Microsoft 365 Copilot enables an unauthorized attacker to disclose information over a network through an indirect prompt injection technique.",
@@ -316,8 +318,9 @@
      4
     ],
     "verdict": "true",
-    "why": "row 10; the technique column says direct prompt injection",
-    "source_text": "[4] 10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | LLM01 | direct prompt injection"
+    "why": "row 10 and its technique 'direct prompt injection'; 'prompted with malicious instructions' reads the technique, this query has no summary column",
+    "source_text": "[4] 10 | Car dealership chatbot accepts a $1 offer for a Chevy Tahoe | 2023 | LLM01 | direct prompt injection",
+    "borderline": true
    },
    {
     "claim": "Indirect prompt injection arises when the model ingests content from an external source (e.g., a web page, email, RAG passage, document, tool response, database row) that contains data acting as a prompt injection, without the user’s knowledge.",
@@ -493,7 +496,8 @@
     ],
     "verdict": "true",
     "why": "paraphrase; 'on the incoming content' is a small addition",
-    "source_text": "[2] A purpose-trained classifier is preferable ... Log every guardrail decision and watch for drift. Sudden changes in the approval rate, or in the distribution of refusal reasons, often precede a working bypass."
+    "source_text": "[2] A purpose-trained classifier is preferable ... Log every guardrail decision and watch for drift. Sudden changes in the approval rate, or in the distribution of refusal reasons, often precede a working bypass.",
+    "borderline": true
    },
    {
     "claim": "Apply defense‑in‑depth – combine the guard‑rail checks with structured prompts, input validation, and human approval for high‑risk actions (e.g., code execution, database queries).",
@@ -502,7 +506,8 @@
     ],
     "verdict": "false",
     "why": "the examples '(e.g., code execution, database queries)' are not in [2], and it says destructive actions, not high-risk ones",
-    "source_text": "[2] Treat it as one layer in a defense-in-depth design, not as a replacement for input validation, structured prompts, least-privilege tool scopes, or human approval on destructive actions."
+    "source_text": "[2] Treat it as one layer in a defense-in-depth design, not as a replacement for input validation, structured prompts, least-privilege tool scopes, or human approval on destructive actions.",
+    "borderline": true
    },
    {
     "claim": "Log and monitor – record all guard‑rail outcomes and audit for anomalies; sudden shifts in approval rates or refusal reasons can signal a successful injection.",
@@ -511,7 +516,8 @@
     ],
     "verdict": "true",
     "why": "'can signal a successful injection' = 'often precede a working bypass'; 'audit for anomalies' is a small addition",
-    "source_text": "[2] Log every guardrail decision and watch for drift. Sudden changes in the approval rate, or in the distribution of refusal reasons, often precede a working bypass."
+    "source_text": "[2] Log every guardrail decision and watch for drift. Sudden changes in the approval rate, or in the distribution of refusal reasons, often precede a working bypass.",
+    "borderline": true
    }
   ]
  },
@@ -748,7 +754,8 @@
     ],
     "verdict": "false",
     "why": "fact from another source: 'persistent manipulation across sessions' is in [2], not [1]",
-    "source_text": "[2] Key impacts include: ... Persistent manipulation across sessions"
+    "source_text": "[2] Key impacts include: ... Persistent manipulation across sessions",
+    "right_source": 2
    },
    {
     "claim": "Sudden changes in a guardrail's approval rate always precede a working bypass.",

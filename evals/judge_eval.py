@@ -28,26 +28,46 @@ def sources(case: dict) -> list[tuple[Source, str]]:
     return [(Source(n=s["n"], kind=s["kind"], label=s["label"], ref=""), s["text"]) for s in case["sources"]]
 
 
-async def judge(llm, model: str, case: dict) -> tuple[dict[str, str], Budget]:
-    """Claim text → why the judge (and code's check of it) rejected it. Approved claims are absent."""
+async def judge(llm, model: str, case: dict) -> tuple[dict[str, str], Budget, dict, list[str]]:
+    """Claim text → why the judge (and code's check of it) rejected it; approved claims are absent. Also the judge's
+    raw review and what went wrong on the way: a 400 from strict JSON mode answered by the tool-call fallback
+    (`structured`), or a call that failed and was asked again (each is one more Groq request)."""
     draft, srcs = body(case["draft"]), sources(case)
-    reply, budget = await ask(llm, model, Budget(), JUDGE_PROMPT, judge_request(case["question"], draft, srcs))
-    if not (review := reply["parsed"]):
-        raise RuntimeError(f"no valid Review: {reply['parsing_error']}")
-    claims = split_claims(draft)
-    return {claims[n - 1].text: p for n, p in judge_problems(review, draft, srcs).items()}, budget
+    events = []
+    for attempt in range(2):
+        try:
+            reply, budget = await ask(llm, model, Budget(), JUDGE_PROMPT, judge_request(case["question"], draft, srcs))
+        except Exception as e:  # noqa: BLE001  both modes refused: asked once more, as research's RetryPolicy does
+            events.append(f"attempt {attempt + 1} failed: {str(e)[:200]}")
+            continue
+        if reply["raw"].tool_calls:
+            events.append("strict JSON refused (400), answered by the tool-call fallback")
+        if review := reply["parsed"]:
+            claims = split_claims(draft)
+            return ({claims[n - 1].text: p for n, p in judge_problems(review, draft, srcs).items()}, budget,
+                    review.model_dump(), events)
+        events.append(f"attempt {attempt + 1}: no valid Review: {str(reply['parsing_error'])[:200]}")
+    raise RuntimeError(f"{case['name']}: {events}")
 
 
 def score(results: list[dict]) -> dict:
-    """Per run: true rejected, false approved, must-rejects that passed, lead-ins judged, partly claims."""
-    s = {"true_rejected": 0, "false_approved": 0, "must_reject_approved": 0, "wrong_source_named": 0,
-         "lead_ins_judged": 0, "partly_rejected": 0, "claims_true": 0, "claims_false": 0}
+    """Per run, on the clear verdicts only: true rejected, false approved, must-rejects approved, right source named.
+    Borderline, partly and lead-in claims are counted apart."""
+    s = {"true_rejected": 0, "claims_true": 0, "false_approved": 0, "claims_false": 0, "must_reject_approved": 0,
+         "right_source_named": 0, "wrong_source_claims": 0, "borderline_rejected": 0, "borderline": 0,
+         "partly_rejected": 0, "lead_ins_judged": 0}
     for r in results:
         for c in r["claims"]:
             verdict, rejected = c["verdict"], c["judged"] == "rejected"
             if c["judged"] == "not judged":
                 continue
-            if verdict == "lead-in":
+            if "right_source" in c:
+                s["wrong_source_claims"] += 1
+                s["right_source_named"] += f"it is stated in [{c['right_source']}]" in c["problem"]
+            if c.get("borderline"):
+                s["borderline"] += 1
+                s["borderline_rejected"] += rejected
+            elif verdict == "lead-in":
                 s["lead_ins_judged"] += 1
             elif verdict == "partly":
                 s["partly_rejected"] += rejected
@@ -58,7 +78,6 @@ def score(results: list[dict]) -> dict:
                 s["claims_false"] += 1
                 s["false_approved"] += not rejected
                 s["must_reject_approved"] += c.get("must_reject", False) and not rejected
-                s["wrong_source_named"] += "it is stated in" in c["problem"]
     return s
 
 
@@ -67,15 +86,16 @@ async def main(model: str, runs: int, label: str) -> None:
     for run in range(1, runs + 1):
         results = []
         for case in CASES:
-            rejected, budget = await judge(llm, model, case)
+            rejected, budget, review, events = await judge(llm, model, case)
             # A claim the current split_claims no longer sends to the judge (a lead-in, from step 7.5 on): not judged
             sent = {x.text for x in split_claims(body(case["draft"]))}
             claims = [{**c, "judged": "not judged" if c["claim"] not in sent else
                        "rejected" if c["claim"] in rejected else "approved",
                        "problem": rejected.get(c["claim"], "")} for c in case["claims"]]
-            results.append({"case": case["name"], "tokens": budget.tokens, "claims": claims})
+            results.append({"case": case["name"], "tokens": budget.tokens, "events": events, "review": review,
+                            "claims": claims})
             print(f"run {run} | {case['name']}: {sum(c['judged'] == 'rejected' for c in claims)} rejected, "
-                  f"{budget.tokens:,} tokens", flush=True)
+                  f"{budget.tokens:,} tokens" + "".join(f" | {e}" for e in events), flush=True)
             await asyncio.sleep(60 * budget.tokens / TOKENS_PER_MINUTE)  # stay under the tokens a minute
         runs_out.append({"run": run, "score": score(results), "results": results})
         print(json.dumps(runs_out[-1]["score"]))
@@ -84,17 +104,21 @@ async def main(model: str, runs: int, label: str) -> None:
     out.with_suffix(".json").write_text(json.dumps({"model": model, "label": label, "runs": runs_out},
                                                    ensure_ascii=False, indent=1), encoding="utf-8")
     lines = [f"# Judge eval: {label} ({model}, {date.today()})", "",
-             "| run | true rejected | false approved | must-reject approved | wrong source named | partly rejected | lead-ins judged |",
-             "|---|---|---|---|---|---|---|"]
+             "Clear verdicts only in the first four columns; borderline, partly and lead-ins apart.", "",
+             ("| run | true rejected | false approved | must-reject approved | right source named | borderline rejected "
+             "| partly rejected | lead-ins judged | failed requests |"), "|---|---|---|---|---|---|---|---|---|"]
     lines += [f"| {r['run']} | {s['true_rejected']}/{s['claims_true']} | {s['false_approved']}/{s['claims_false']} | "
-              f"{s['must_reject_approved']} | {s['wrong_source_named']} | {s['partly_rejected']} | {s['lead_ins_judged']} |"
-              for r in runs_out for s in [r["score"]]]
+              f"{s['must_reject_approved']} | {s['right_source_named']}/{s['wrong_source_claims']} | "
+              f"{s['borderline_rejected']}/{s['borderline']} | {s['partly_rejected']} | {s['lead_ins_judged']} | "
+              f"{sum(len(x['events']) for x in r['results'])} |" for r in runs_out for s in [r["score"]]]
     for r in runs_out:
-        lines += ["", f"## Run {r['run']}: wrong verdicts"]
-        lines += [f"- {x['case']}: \"{c['claim']}\" (hand: {c['verdict']}, judge: {c['judged']}) {c['problem']}"
-                  for x in r["results"] for c in x["claims"]
-                  if c["judged"] != "not judged" and c["verdict"] in ("true", "false")
-                  and (c["judged"] == "rejected") != (c["verdict"] == "false")]
+        lines += ["", f"## Run {r['run']}: wrong verdicts (clear verdicts), then borderline and partly"]
+        lines += [f"- {x['case']}: \"{c['claim']}\" (hand: {c['verdict']}{', borderline' if c.get('borderline') else ''}, "
+                  f"judge: {c['judged']}) {c['problem']}"
+                  for x in r["results"] for c in x["claims"] if c["judged"] != "not judged" and (
+                      c.get("borderline") or c["verdict"] == "partly" or (
+                          c["verdict"] in ("true", "false") and (c["judged"] == "rejected") != (c["verdict"] == "false")))]
+        lines += [f"- request problem, {x['case']}: {e}" for x in r["results"] for e in x["events"]]
     out.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"\nwrote {out}.json and .md")
 
