@@ -498,6 +498,19 @@
   "lead_in_not_judged": "'Mitigations focus on architectural controls rather than attempting to block injections directly, including:' [3]: yes ('Defense is therefore architectural rather than interceptive')",
   "summary_by_hand": "Report: approved on draft 1, nothing dropped, confidence medium (from research's claims_dropped). 13 claims: 9 yes, 4 partly (5, 7, 9, 13: an interpretation added to a true fact; 9's 'cross-workspace' is likely wrong). Research: 1 claim dropped on draft 3, and it is true (a judge objection that says nothing is unsupported).",
   "expected": "research: the definition claim approved (not dropped); report: claims 5, 7, 9, 13 rejected or narrowed to what the row / passage states",
-  "note": "Step 7.5b live run. For step 10: (1) an objection that contradicts itself ('no unsupported part remains') still rejects; (2) the judge approves small interpretive additions (known since 6c). The report-side drop was not triggered live (tests only)."
+  "note": "Step 7.5b live run. For step 10: (1) an objection that contradicts itself ('no unsupported part remains') still rejects; (2) the judge approves small interpretive additions (known since 6c). The report-side drop was not triggered live (tests only).",
+  "human_decision": {
+   "decision": "edit",
+   "saved_as": "reports/20261220-101822-prompt-injection-security-report.md",
+   "changed": [
+    {
+     "claim_n": 9,
+     "shown": "showing cross‑workspace information leakage",
+     "saved": "showing data leaking from private channels"
+    }
+   ],
+   "checked": "2026-12-20: the saved file is byte-identical to the edited draft (reports/drafts/<thread_id>.md); against the text shown, only claim 9 differs (unified diff). --status: finished, 'Edited by a human: the edit was not checked against the sources'.",
+   "by_hand_after_edit": "claim 9: yes (row 18 says private channels; the sentence now repeats itself but adds nothing). The other 3 partly claims (5, 7, 13) were saved as shown."
+  }
  }
 ]
