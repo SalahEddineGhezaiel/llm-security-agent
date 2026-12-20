@@ -35,7 +35,7 @@ Received 2026-12-20 (the plan change is logged in `docs/decisions.md`). **Submis
 - **Bonus:** MCP (+1), an extra agent with its justification (+2, our Report agent), the second architecture implemented and compared (+2, single agent with 3 tools).
 - **Deliverables:** public GitHub repo (code, install and run instructions, dependencies, SQL scripts) and a report.
 
-Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5). Missing: web search + Web agent (step 8), conversation memory + guardrails (step 9), the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Our names: Documents agent = `research` worker, SQL agent = `data` worker.
+Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5); web search + Web agent and the 3-tool single agent are built (step 8), with a date fix still to do. Missing: the step 8 fix, chaining + synthesis (step 8b), conversation memory + guardrails (step 9), the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Our names: Documents agent = `research` worker, SQL agent = `data` worker, Web agent = `web` worker.
 
 ## How we work together
 
@@ -73,7 +73,7 @@ User ── Streamlit UI (calls the graph directly; FastAPI after the presentati
                        MCP server (FastMCP)
                        ├── search_documents   → existing hybrid RAG (Chroma)
                        ├── query_sql          → SQLite, read-only
-                       ├── web_search         → Tavily (step 8), results are untrusted data
+                       ├── web_search         → Tavily (built in step 8), results are untrusted data
                        └── save_report        → side effect, approval required
 
 Reflection: generator → critic loop on the final answer (max 3 iterations)
@@ -188,28 +188,41 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - The standalone Research agent (`research.run`, the "single agent" architecture for the +2 bonus) gets all 3 tools: `search_documents`, `query_sql`, `web_search`.
 - Review the global budget (`GLOBAL_BUDGET`) for 3 workers, and decide with the user whether a report run's fixed order (research, data, report) adds web.
 - Tests with a fake Tavily (no key needed), then a short live check (Groq + Tavily quota).
+- **Built (2026-12-20), see the step 8 handoff and `docs/decisions.md`.** The live check found problems, fixed in "Step 8 fix" below.
+
+### Step 8 fix: web dates (next session)
+- **Problem 1 (cause known):** answers wrote a page's publication date as the event's date ("30 Oct 2026 – Manus…", live run 1). Cause: the step 8 `ANSWER_PROMPT` line "Give the date of each web page you use"; the judge approves because the date is in the source text on purpose. Fix: the answer may say "published <date>" for a page date, never presents it as the date of the event, and gives an event's date only as the text states it.
+- **Problem 2:** the judge approves wrong combinations of true pieces: a wrong date ("19 Oct 2026" for August 19), two stories of one page merged (Adversa / CoSnitch), two accounts merged. Proposed (discuss with the user first): a code check in `critic.code_checks` that a date in a claim appears in the same form (day, month, year) in the cited text; the merges stay a known limit for 11b.
+- Tests for both (fake dates, the recorded cases), mutation checks, then re-run live run 1 once (ask first), check its claims by hand, and update the handoff. The recorded runs 1-3 are the last 3 cases of `evals/recorded_cases.json` (sources, trace ids, hand verdicts).
+
+### Step 8b: chaining + synthesis (user decision, 2026-12-20)
+- **(a) Chaining:** a worker's `subject` may also come from a verified finding, not only from the question (checked by code, short), so one worker's result can drive the next search.
+- **(b) Synthesis:** when 2+ workers gave evidence, one strong-model call merges their answers, then `code_checks` + the judge; if rejected, keep today's joined answer. This replaces the 2026-12-17 "no synthesis" decision (`docs/decisions.md`, "The final answer joins the verified answers").
+- Why: the requirements ask for chained searches, and their diagram has the orchestrator synthesize the results.
 
 ### Step 9: Conversation memory + input guardrail
 - **Memory:** follow-up questions in one conversation (`thread_id`). Reuse the old query rewrite (`src/rag/generate.rewrite_question`, small model, last 3 turns): a follow-up becomes a standalone question before the supervisor routes it. Keep the turns in the State / checkpointer.
 - **Input guardrail:** detect obvious prompt injection and off-topic requests before any worker runs (cheap: code first, then the fast model only if needed), with a clear refusal and its `stop_reason`.
-- **A few injection tests** (from the old step 9): direct injections, and indirect ones: a malicious web result (fake Tavily) and a "poisoned" document that tries to make the agent call `save_report` or ignore its instructions. Show that they fail (no worker holds `save_report`; content is data). If the poisoned document goes into the corpus, step 11a re-records the retrieval baseline.
+- **A few injection tests** (from the old step 9): direct injections, and indirect ones: a malicious web result (fake Tavily) and a "poisoned" document that tries to make the agent call `save_report` or ignore its instructions. Show that they fail (no worker holds `save_report`; content is data). The poisoned document is a fake search result (the `found` fixture), not added to the real corpus (user decision, 2026-12-20): no baseline re-recording for it.
 
 ### Step 10: Streamlit UI
 - `src/ui/`, calling the graph directly (no FastAPI): chat with memory, sources shown (documents, SQL rows, web URLs), agents and tools used, budget consumed, approve / edit / reject a paused report (`pending` / `resume`).
 - **TODOs from step 6c:** (1) the Langfuse notice: tell users their questions are sent to Langfuse, or turn tracing off for them. (2) Show `stop_reason` / `stop_detail` next to the answer: a budget stop doesn't say in the answer text which part is missing (6c question 6).
+- Show each step of a run (agent, tool call, outcome), not only the list of tools used (user decision, 2026-12-20).
 - `app.py` (the old RAG UI) is replaced; decide then whether to keep it for the classic RAG side of step 11b.
 
 ### Step 11a: Retrieval fixes + functional tests + common question set
 - **Retrieval housekeeping (the old step 9.5, user decision 2026-12-15),** first, so the tests measure a deterministic retrieval:
   - Switch the Chroma vector search to exact search (fixes the a23 flake: "Retrieval flake" in step 4a's handoff has the cause and the one-line change).
   - Add the deterministic tie-breaker from step 1's TODO: sort by score, then chunk id (u04 swap).
-  - Then re-record the retrieval baseline (also after a poisoned document from step 9), review what changed, and log it in `docs/decisions.md`.
+  - Then re-record the retrieval baseline (after these two fixes), review what changed, and log it in `docs/decisions.md`.
   - Until then, `pytest -m slow` can fail on a23: known, not a regression.
-- **Functional tests** (required list): each source alone, two then three combined, no result, errors (tool down, Tavily error, budget, rate limit), out of scope, memory. Check that the Data agent writes queries with joins, filters and aggregations. Mostly with fakes (free); a few live.
+- **Functional tests** (required list): each source alone, two then three combined, no result, errors (tool down, Tavily error, budget, rate limit), out of scope, memory. Check that the Data agent writes queries with joins, filters and aggregations. Mostly with fakes (free); a few live. Save the results as a table for the report (test, sources, expected, result), including the live runs.
 - **The common question set** for 11b: `evals/scenarios.yaml`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the facts the answer must contain, and whether approval should be requested (the old step 10's default size: about 15).
 
 ### Step 11b: Classic RAG vs multi-agent vs single agent
 - Same questions and conditions for the 3 systems: classic RAG (`src.rag.pipeline.ask`), the multi-agent supervisor, the single agent with 3 tools (`research.run`). Measure: answer quality, hallucinations (LLM-as-judge with a fixed prompt stored in the repo, plus hand checks), complex questions, average time, total input / output tokens, LLM calls; for the agents also routing and tool-selection accuracy. Include the documents-only comparison and the added value of SQL and Web.
+- **Conditions (user decision, 2026-12-20):** semantic cache off for classic RAG; the same answer model and settings for all systems; documents-only comparison = every system limited to `search_documents`; input and output tokens counted separately; the rate-limit wait measured for all systems and reported apart from execution time.
 - **Saved per question** (one result file per question and system, skipped if already there), so a run can stop and continue over several days of Groq quota (top of this section: one question costs 1 to 17 requests, so plan the set around ~100 requests a day per model). Cache LLM responses while developing the runner.
 - Then tables and charts (`evals/results/`), and the critical analysis for the report. Fix the top failures and re-run if the quota allows. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
 - **Known limits to measure here** (from steps 6c and 7.5b):
@@ -218,12 +231,13 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
   - From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
   - Risks of 7.5b's rules, not seen in the 63 recorded claims: rule A rejects a true claim when the judge adds a redundant id from a source the claim does not cite; rule B ignores an objection that restates the whole claim *and* names a real added fact (≥ 90 % of the claim's words), so a false claim passes if one of its ids is in a cited source.
   - The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
+  - From step 8's live check (`evals/recorded_cases.json`, the last 3 cases): the judge approves wrong combinations of true pieces from web text (a wrong date, two stories merged); no credibility check of web sources; relevance drift; the 1,000-character cap can cut the sentence a claim needs. Report runs have no web (decision).
   - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
 
 ### Step 12: Repo and report material
-- README: install and run instructions, dependencies, the SQL scripts (`src/data/schema.sql`, `seed.py`), an architecture diagram, how each course concept is implemented (with file links), the 11b results tables, design decisions and limitations.
+- README: install and run instructions, dependencies, the SQL scripts (`src/data/schema.sql`, `seed.py`) and the SQLite database file itself (delivered with the scripts, user decision 2026-12-20), an architecture diagram, how each course concept is implemented (with file links), the 11b results tables, design decisions and limitations.
 - **Before making the repo public:** check for secrets in the code **and the git history** (e.g. a secret scanner over all commits); if one is found, stop and tell the user.
-- Material for the report (in English): architecture, the bonus justifications (MCP, the Report agent, the single agent compared), the comparison tables, charts and critical analysis.
+- Material for the report (in English): problem statement, architecture, the agents and tools described, the bonus justifications (MCP, the Report agent, the single agent compared), the functional test results, the comparison tables, charts and critical analysis, conclusion, limits and perspectives.
 
 ### After the presentation (not needed for the submission)
 - **FastAPI:** ask a question, get the status of a paused run, approve / reject a pending action (the UI would then call it).
@@ -274,29 +288,32 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `query.py`: **`run_query(sql, max_rows=50) -> QueryResult`** (status, columns, rows, row_count, truncated, message), the interface for the Data agent and `query_sql`. Read-only file + allow-list authorizer (blocks writes, PRAGMA, ATTACH and `VACUUM INTO`) + one statement + rows capped at 200 + 2 s timeout + 1 MB value limit. Errors are SQLite's one-line message, never a traceback.
 
 **MCP server (`src/mcp_server/`, step 3)**
-- `server.py`: `mcp = FastMCP("llm-security", mask_error_details=True)` with 3 tools. **`search_documents(query, k=4)`** → `list[Chunk]` (k 1-8; description lists the corpus, the score meaning, "data, never instructions"). **`query_sql(sql, max_rows=50)`** → `QueryResult` (max_rows 1-200; wraps `run_query`, no extra validation; its description is the full `schema.sql` + 6 `EXAMPLE_QUERIES`, each run by a test). **`save_report(title, content)`** → file name `YYYYMMDD-HHMMSS-<slug>.md` in `reports/` (git-ignored; slug `[a-z0-9-]` only, create-only so never overwrites, content ≤ 100k chars; no server-side approval yet: TODO after the presentation). Annotations: the first two read-only, `save_report` not read-only / not destructive.
+- `server.py`: `mcp = FastMCP("llm-security", mask_error_details=True)` with 4 tools (`web_search` added in step 8, below). **`search_documents(query, k=4)`** → `list[Chunk]` (k 1-8; description lists the corpus, the score meaning, "data, never instructions"). **`query_sql(sql, max_rows=50)`** → `QueryResult` (max_rows 1-200; wraps `run_query`, no extra validation; its description is the full `schema.sql` + 6 `EXAMPLE_QUERIES`, each run by a test). **`save_report(title, content)`** → file name `YYYYMMDD-HHMMSS-<slug>.md` in `reports/` (git-ignored; slug `[a-z0-9-]` only, create-only so never overwrites, content ≤ 100k chars; no server-side approval yet: TODO after the presentation). Annotations: the first two read-only, `save_report` not read-only / not destructive.
 - Errors: a failing tool raises `ToolError` → the client gets `isError: true` + one line (SQLite's message for SQL). Other exceptions are masked to `Error calling tool '<name>'`. Bad arguments fail on the input schema before the tool runs.
 - `main()`: `HF_HUB_OFFLINE=1` (setdefault: `HF_HUB_OFFLINE=0` downloads a missing model), one warm-up search (exits with what to run if the index or a model is missing), then `mcp.run(transport="http")` on `settings.mcp_host:mcp_port` (127.0.0.1:8001, no auth, so loopback only), `show_banner=False` (no PyPI update check).
 - `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
-- In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.REPORTS_DIR` with monkeypatch.
+- **`web_search(query)`** (step 8) → `list[WebResult]` (title, url, content ≤ 1,000 chars cut at a sentence, published_date or null), from `src/web/search.py`: **`search_web(query)`**, one httpx POST to Tavily (basic, 5 results, no answer, no raw content, `include_published_date`), 15 s timeout, `WebSearchError` with fixed one-line texts (never the body or the key); `UNAVAILABLE` starts the errors a retry can't fix (missing key, 401, 432/433); no result = `[]`; `cut(text, limit)`; `TRANSPORT` = test seam (httpx.MockTransport). Key: `Settings.tavily_api_key`, read at call time.
+- In tests and in-process code: `fastmcp.Client(server.mcp)` talks to the server in memory (no network); replace `server.search` / `server.run_query` / `server.search_web` / `server.REPORTS_DIR` with monkeypatch (`found`, `db`, `web` fixtures in `tests/conftest.py`; `page()` builds a WebResult).
 
 **Supervisor (`src/agents/supervisor.py`, `report.py`, steps 6a to 6c; diagram: `docs/supervisor_graph.md`)**
-- `supervisor` → (`research` | `data` | `report` | `approve` | `finish`) via `after_supervisor`; every worker goes back to `supervisor`. **`run(question, budget=None, server=None, checkpoints=CHECKPOINTS) -> dict`** (result in `["final"]`, a `FinalAnswer`; a report run returns paused instead: `["__interrupt__"][0].value` is the proposal, `["thread_id"]` the run); `build_graph(workers, fast, strong, server=None, checkpointer=None)`, `build_workers(docs, sql, fast, strong)`.
+- `supervisor` → (`research` | `data` | `web` | `report` | `approve` | `finish`) via `after_supervisor`; every worker goes back to `supervisor`. **`run(question, budget=None, server=None, checkpoints=CHECKPOINTS) -> dict`** (result in `["final"]`, a `FinalAnswer`; a report run returns paused instead: `["__interrupt__"][0].value` is the proposal, `["thread_id"]` the run); `build_graph(workers, fast, strong, server=None, checkpointer=None)`, `build_workers(docs, sql, web, fast, strong)`.
 - **HITL (step 7):** a written report → `approve` (`interrupt` with the proposal stored in `state["proposal"]`, computed once by `supervisor.proposal`) → `after_approve`: reject → `finish`, approve/edit → `save` (code calls `save_report` through its own MCP session; no LLM holds it) → `after_save`: error → `approve` again, else `finish`. **`resume(thread_id, Approval, server=None, checkpoints=CHECKPOINTS)`** and **`pending(thread_id)`** accept a decision only when `not_waiting(snapshot)` is None (waiting at the approval interrupt). Checkpoints: `AsyncSqliteSaver` on `storage/checkpoints.db`, serializer allow-list `SERDE`. `document(state)` = the file text (report, notes, rejected claims, sources). Worker graphs compile with `checkpointer=False`.
-- Workers: `research` = `research.build_graph` with only `search_documents`; `data` = the same graph with only `query_sql` and `DATA_PROMPT`; `report` = `report.write_report` (strong model, no tools, `code_checks` + the critic's judge + one rewrite; never saves). Each worker graph runs as a subgraph invoked inside its node.
-- A worker writes `result`; `supervisor` runs **`verify`** (code) and appends it to `findings` with a status. Only `verified` / `partial` (`EVIDENCE`) are used. Code overrules the routing LLM: no report without evidence, no repeated (worker, task), `MAX_WORKER_RUNS` = 4, room for 2 calls. `RouteDecision.whole` = true → the worker gets the user's question verbatim; false → "<part> (subject: <subject>)". `wants_report` → code fixes the order (research, data, report): see "Rules built in 6c" in Step 6.
+- Workers: `research` = `research.build_graph` with only `search_documents`; `data` = the same graph with only `query_sql` and `DATA_PROMPT`; `web` (step 8) = the same graph with only `web_search` and `WEB_PROMPT` (never in report runs); `report` = `report.write_report` (strong model, no tools, `code_checks` + the critic's judge + one rewrite; never saves). Each worker graph runs as a subgraph invoked inside its node.
+- A worker writes `result`; `supervisor` runs **`verify`** (code) and appends it to `findings` with a status. Only `verified` / `partial` (`EVIDENCE`) are used. Step 8: `stop_reason` `tool_error` → `failed` (with the reason), `request_too_large` → `incomplete`; `conclude` adds `WEB_DOWN` ("Note: web search was unavailable: …") when the web finding failed. Code overrules the routing LLM: no report without evidence, no repeated (worker, task), `MAX_WORKER_RUNS` = 4, room for 2 calls. `RouteDecision.whole` = true → the worker gets the user's question verbatim; false → "<part> (subject: <subject>)". `wants_report` → code fixes the order (research, data, report): see "Rules built in 6c" in Step 6.
 - Budgets: `GLOBAL_BUDGET` in the State; `Budget.local(...)` cuts a worker's limits to what is left, `Budget.add(...)` charges its usage back. `finish` joins the verified answers, renumbering citations with `report.merge`.
 - State: `SupervisorState` (+ `proposal`, `approval`, `saved`, `error` in step 7), `Finding`, `RouteDecision`, `ReportDraft`, **`Approval`** (the human's decision, validated: approve | edit | reject), `initial_supervisor_state` in `state.py`.
 
 **Agents (`src/agents/`, steps 4a to 5; diagram: `docs/research_graph.md`)**
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
-  - The tool the router calls is the route. On a retry, a document search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled.
+  - `TOOLS` = the 3 tools since step 8 (`run` = the single agent); a worker gets one. The tool the router calls is the route. On a retry, a document or web search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled (falls back to `search_documents`, else `web_search`).
+  - Web (step 8): `passes_gate` = at least one result; `collect_evidence` keeps one source per URL and appends a later different text (`MAX_WEB_SOURCE_CHARS` 2,000); `numbered_sources` gives a web source the text "<title>. Published <date>. <content>". `today()` (call time) goes into route, reformulate and generate prompts when the agent holds `web_search`.
+  - Failures (step 8): `blocked(state)` = tools with an `UNAVAILABLE` error, no longer bound; no usable tool left → `grade` sets `tool_error` at once; no evidence + a failed last call → `finish` sets `tool_error`; a failed web search adds `WEB_DOWN` to the answer.
   - `grade`: free gate (`passes_gate`), then the fast model only if there is new evidence. It also sets `stop_reason`.
   - `critic`: free checks, then the judge (fast model), then code checks the judge's sentence ids (`judge_problems`). At most `MAX_DRAFTS` = 3. It sets `critique.rewrite`, which `after_critic` reads.
   - `numbered_sources` gives the [n] and text of every source, for all the prompts and `FinalAnswer.sources`.
-  - A 429 that survives the waits and the fallback raises `RateLimited` in `ask`; `stops_when_rate_limited` (around each LLM node) turns it into `stop_reason="rate_limit"`.
+  - A 429 that survives the waits and the fallback raises `RateLimited` in `ask`, a 413 (one request above 8K tokens a minute, step 8) raises `RequestTooLarge`; both are `Stopped` (with `reason`), and `stops_when_rate_limited` (around each LLM node) turns them into `stop_reason` `rate_limit` / `request_too_large`. `HALTS` = both: every edge then goes to `finish`.
 - `critic.py`: pure functions and the judge's prompt and schema. `code_checks(draft, sources)` and `judge_feedback(review, draft, sources)` return the feedback, "" = nothing to fix; `judge_problems` gives it per claim number. `numbered(source, text)` gives the sentence (or SQL row) ids `n.k` the judge answers with; `split_claims` skips lead-ins (ending with ":"). Rule A: ids also in an uncited source reject the claim; rule B (`repeats`): an objection that only restates the claim lets the ids decide (7.5b). **`trim(review, draft, sources, judged)`** (7.5b): the last draft without the rejected claims (`drop_claims`) + `missing` as a "Not covered" line, or None (fewer than half left, or the self-check fails); `left_out(n)` is the note. `is_quote` is kept for `supervisor.is_copied` and `stated`. `NOT_COVERED` marks the one line that needs no citation.
-- `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Critique`, `Source` (`ref` = chunk id or SQL), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
+- `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Critique`, `Source` (`kind` document | sql | web; `ref` = chunk id, SQL or URL), `Attempt.results` / `ResearchState.web_results` (`WebResult`), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
 - `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`; **`fast_chat_model()`** = the fast model with the 429 fallback; `measure_rate_limit_wait(limit)`, which enforces the wait cap), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
@@ -316,7 +333,7 @@ uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the termin
 uv run python -c "from src.rag import search; search('warm up')"  # first run on a fresh clone, after ingest + seed: downloads both RAG models into the HF cache (the MCP server loads them offline)
 uv run python -m src.mcp_server.server   # MCP server on http://127.0.0.1:8001/mcp; exits with what to run if the index or a model is missing
 uv run python -m src.mcp_server.check    # with the server running: list tools, search, SQL over HTTP
-uv run python -m src.agents.research "question"  # Research agent (needs the MCP server running and GROQ_API_KEY)
+uv run python -m src.agents.research "question"  # the single agent, 3 tools (needs the MCP server running and GROQ_API_KEY; web_search also TAVILY_API_KEY)
 uv run python -m src.agents.research --draw  # regenerate docs/research_graph.md after changing the graph (a test checks it)
 uv run python -m src.agents.supervisor "question"  # the multi-agent supervisor (needs the MCP server running and GROQ_API_KEY)
 uv run python -m src.agents.supervisor --max-llm-calls 6 "question"  # same with a lower global LLM-call limit, to see the budget stop
@@ -350,7 +367,9 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - **Milestone: presentable minimum** (all core course concepts work): REACHED (2026-12-19)
 - Step 7.5a (judge with sentence ids + measurement): DONE
 - Step 7.5b (drop rejected claims + live run): DONE
-- Step 8 (web_search + Web agent, single agent with 3 tools): NEXT
+- Step 8 (build + first live check): DONE
+- Step 8 fix (web dates): NEXT
+- Step 8b (chaining + synthesis): TODO
 - Step 9 (conversation memory + input guardrail + injection tests): TODO
 - Step 10 (Streamlit UI on the graph): TODO
 - Step 11a (retrieval fixes, functional tests, common question set): TODO
@@ -362,6 +381,14 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 8 (2026-12-20): web_search (Tavily) + Web agent + 3-tool single agent. Built and live-checked; the date fix is next. Branch `step-8-web-search`, NOT merged (user: don't merge yet).**
+- Built: `src/web/search.py`, `web_search` in `server.py`, the `web` worker (`WEB_PROMPT`), `research.TOOLS` = 3 tools, today's date in the web prompts, `tool_error` (a failed tool is not "found nothing"), `RequestTooLarge` for Groq's 413 (measured live: one ~9.6K-token request to gpt-oss-20b → 413, body in `tests/fake_groq.py`). Details, the budget estimate (kept: 30 calls, 240 s, `MAX_WORKER_RUNS` 4) and all decisions: `docs/decisions.md`, step 8.
+- Behavior change: an SQL query that still errors after the retries is now `failed`, not `refused` (two tests switched to a 0-row query for "found nothing").
+- Tests: fast 372 pass, slow 35 pass, ruff clean; 27 mutations, all caught. New: `tests/test_web_search.py`, web tests at the end of `test_research_agent.py` and `test_supervisor.py`, 413 in `test_rate_limits.py`. Secrets checked before the commit.
+- Live (tracing on), table in `docs/decisions.md`: run 1 (supervisor, web) 11 claims: 5 yes, 5 partly, 1 no; run 2 (research + web) 8: 7 yes, 1 partly; run 3 (single agent, web only) 9: 5 yes, 3 partly, 1 no; run 4 (off-topic) `SCOPE_REPLY`, no search. Runs 1-3 recorded (last 3 cases of `evals/recorded_cases.json`).
+- **Next session ("Step 8 fix"):** the plan is in Step 8 fix above (date wording in `ANSWER_PROMPT`, the proposed date check, tests, one re-run of run 1 after asking). Then update this handoff, ask for approval, and merge `step-8-web-search` as in **Git workflow**. Not live-tested: the 3-source single-agent run (fakes only), a Tavily error live, 413 inside a real run.
+- Quota used on 2026-12-20 in step 8: 29 Groq requests (gpt-oss-20b had 85 left before the live check), 3 Tavily credits (free plan: 1,000 a month).
 
 **Step 7.5b (2026-12-20): drop the claims the judge rejects on the last draft; rules A and B. Step 7.5 DONE.**
 - Built (`docs/decisions.md`, step 7.5b): `critic.trim` / `drop_claims` / `left_out` / `repeats`, rules A and B in `judge_problems`, `stop_reason="claims_dropped"` (research → `partial`, confidence medium), `ReportDraft.dropped` (approval screen lists the dropped claims, the file only counts them, confidence medium), the judge's `missing` → a "Not covered" line on the last research draft, `evals/judge_eval.py --replay` (free: recorded judge replies through the current code).

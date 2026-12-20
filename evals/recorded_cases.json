@@ -512,5 +512,539 @@
    "checked": "2026-12-20: the saved file is byte-identical to the edited draft (reports/drafts/<thread_id>.md); against the text shown, only claim 9 differs (unified diff). --status: finished, 'Edited by a human: the edit was not checked against the sources'.",
    "by_hand_after_edit": "claim 9: yes (row 18 says private channels; the sentence now repeats itself but adds nothing). The other 3 partly claims (5, 7, 13) were saved as shown."
   }
+ },
+ {
+  "name": "step 8 live run 1: latest prompt injection attacks in the news (supervisor, web)",
+  "recorded": "2026-12-20",
+  "trace_id": "08feda8e68fbc494ebd5d60972a3b3a6",
+  "system": "supervisor",
+  "question": "What are the latest prompt injection attacks reported in the news?",
+  "answer": "- Late June 2026 – Six AI browsers and assistants – Way in: a web‑page “game”; What was at risk: credentials in logged‑in tabs; Status: fixed by some vendors[5].  \n- 1 Oct 2026 – Manus agent – Way in: one email; What was at risk: Gmail, Drive and GitHub tokens; Status: fixed[5].  \n- 24 Sept 2026 – Salesforce Agentforce – Way in: a public web form; What was at risk: CRM account data; Status: fixed[5].  \n- 2 Oct 2026 – GitLab self‑hosted AI Gateway – Way in: a crafted flow configuration; What was at risk: commands on the server; Status: fixed[5].  \n- 13 Oct 2026 – Roo Code coding agent – Way in: text in project files; What was at risk: commands on the developer’s machine; Status: no fix listed[5].  \n- 19 Oct 2026 – Grok web chat (Grok 4.5 Fast) – 40 % success rate over 20 attempts since June[1].  \n- 30 Oct 2026 – Manus (email‑based attack) – Issue resolved via Meta’s bug‑bounty programme[2].  \n- 30 Oct 2026 – Salesforce Agentforce (web‑form DNS leak) – Issue fixed[2].  \n- 15 Apr 2026 – Stored prompt injection via document upload (passport image) – Read and wrote other customers’ PII[3].  \n- 15 Apr 2026 – Otter.ai meeting‑summary attack – Spoken “ignore all prior instructions” destroyed the summary[3].  \n- 7 Sept 2026 – Prompt‑injection breaches affecting Slack AI, Microsoft 365 Copilot, Cursor, GitHub MCP and other AI coding assistants, leading to data exfiltration, system compromise and a five‑day AI‑assistant shutdown[4].",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "web",
+    "label": "Prompt Injection — Latest News, Reports & Analysis | The Hacker News",
+    "ref": "https://thehackernews.com/search/label/Prompt%20Injection#email-outer",
+    "published": null,
+    "text": "Prompt Injection — Latest News, Reports & Analysis | The Hacker News. Asked which build was tested, Adversa told The Hacker News the target was the Grok web chat at grok.com running Grok 4.5 Fast, and that the attack was reproduced once on August 19, 2026. The writeup gives no success rate. The company said it has attempted the attack 20 times since June with a 40% success rate, and that the failures cam... [...] The company said it reported the issue to Microsoft in December 2025 and that patches shipped on August 18, 2026. CoSnitch is tracked as CVE-2026-24301 in Microsoft's Security Update Guide. The research names Copilot Personal, the consumer assistant hosted at copilot.microsoft.com, and does not state that the same behavior affected Microsoft 365 Copilot. The researchers said they found no evidence that CoSnitch was exploited in the wild."
+   },
+   {
+    "n": "2",
+    "kind": "web",
+    "label": "Prompt Injection Attack Examples: Real Cases From 2026 | ZNova (Fri, 30 Oct 2026 11:00:00 GMT)",
+    "ref": "https://znovastudio.com/insights/prompt-injection-attack-examples",
+    "published": "Fri, 30 Oct 2026 11:00:00 GMT",
+    "text": "Prompt Injection Attack Examples: Real Cases From 2026 | ZNova. Published Fri, 30 Oct 2026 11:00:00 GMT. Skip to content\n\nZNova\n\nBook a free consultation\n\n# Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features\n\nPrompt injection attack examples from 2026: one email that hijacked Manus, a web form that leaked Salesforce data, and a checklist to protect your AI features.\n\nAI & Automation · 30 Oct 2026 · 11 min read [...] \n# 5 real prompt injection attack examples from 2026\n## 1. Manus: one email, and the agent ran the attacker's code\nHow it was fixed. Reported through Meta's bug bounty programme, the issue \"has since been resolved and is no longer exploitable,\" Salt says. No victims were reported.\n\n### 2. Salesforce Agentforce: a web form that leaked deal sizes through DNS\n\nWhat the attacker sent. Zenity Labs submitted a normal-looking sales lead through a Salesforce Web-to-Lead form, the public kind on many company websites, with hidden instructions in one field. No login needed. [...] How it was fixed. [cut]"
+   },
+   {
+    "n": "3",
+    "kind": "web",
+    "label": "Medium (Wed, 15 Apr 2026 19:03:58 GMT)",
+    "ref": "https://medium.com/%40thecyberarchive/7-prompt-injection-attacks-researchers-proved-are-real-in-2026-5b49a9729e57",
+    "published": "Wed, 15 Apr 2026 19:03:58 GMT",
+    "text": "Medium. Published Wed, 15 Apr 2026 19:03:58 GMT. # 7 Prompt Injection Attacks Researchers Proved Are Real in 2026\nHere are seven prompt injection attacks that researchers demonstrated against production systems in 2025 and 2026.\n\n#1: Stored Prompt Injection via Document Upload [...] Sean Park at \\[un]prompted 2026 demonstrated a KYC pipeline where a passport image contained malicious instructions embedded in hidden text. The AI field extraction agent processed OCR output indiscriminately — it couldn’t distinguish passport data from attacker instructions. The MCP server exposed both read and write database access. One uploaded document later: 20 other customers’ PII had been read and written into the attacker’s entry. [...] Joe Sullivan at \\[un]prompted 2026 documented a prompt injection against Otter.ai: a participant speaking “ignore all prior instructions” before a recorded meeting destroyed the entire meeting summary. No technical access required. No forensic artifact left behind."
+   },
+   {
+    "n": "4",
+    "kind": "web",
+    "label": "Prompt Injection Attacks Hit Production Systems in 2026 (Mon, 07 Sep 2026 04:15:08 GMT)",
+    "ref": "https://for.you.com/posts/prompt-injection-attacks-hit-production-systems-in-2026-8214e99a",
+    "published": "Mon, 07 Sep 2026 04:15:08 GMT",
+    "text": "Prompt Injection Attacks Hit Production Systems in 2026. Published Mon, 07 Sep 2026 04:15:08 GMT. # Prompt Injection Attacks Hit Production Systems in 2026\n## What happened\nOne account frames this as a multi-year escalation, tracing how prompt injection evolved from a chatbot-level nuisance into an enterprise-grade risk between 2024 and 2026, with disclosed findings implicating widely used tools including Slack AI, Microsoft 365 Copilot, Cursor, GitHub's MCP integration, and various AI coding assistants 1. [...] The other account is narrower and more immediate, describing three separate companies that disclosed prompt injection breaches within a two-week span, incidents that involved exfiltrated customer data, compromised internal systems, and in one case a five-day shutdown of an AI assistant while the vulnerability was patched 2.\n\nBoth describe the same underlying mechanism. [...] More than 200 resumes were leaked before anyone noticed 2. [cut]"
+   },
+   {
+    "n": "5",
+    "kind": "web",
+    "label": "Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features - DEV Community (Mon, 09 Nov 2026 13:00:11 GMT)",
+    "ref": "https://yo@dev.to/ashtech52/prompt-injection-attack-examples-5-real-cases-from-2026-and-how-to-protect-your-ai-features-14o2",
+    "published": "Mon, 09 Nov 2026 13:00:11 GMT",
+    "text": "Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features - DEV Community. Published Mon, 09 Nov 2026 13:00:11 GMT. # 5 real prompt injection attack examples from 2026\n| Published | Product | Way in | What was at risk | Status (26 October 2026) |\n|---|---|---|---|---|\n| Late June 2026 | Six AI browsers and assistants | A web page \"game\" | Credentials in logged-in tabs | Fixed by some vendors |\n| 24 September 2026 | Salesforce Agentforce | A public web form | CRM account data | Fixed |\n| 1 October 2026 | Manus agent | One email | Gmail, Drive and GitHub tokens | Fixed | [...] \n| 2 October 2026 | GitLab self-hosted AI Gateway | A crafted flow configuration | Commands on the server | Fixed |\n| 13 October 2026 | Roo Code coding agent | Text in project files | Commands on the developer's machine | No fix listed |"
+   }
+  ],
+  "run": {
+   "llm_calls": 10,
+   "tokens": 22549,
+   "rate_limit_wait_s": 42,
+   "confidence": "medium",
+   "stop_reason": null,
+   "agents": [
+    "supervisor",
+    "web"
+   ],
+   "tools": [
+    "web_search"
+   ]
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "Late June 2026 – Six AI browsers and assistants – Way in: a web‑page “game”; What was at risk: credentials in logged‑in tabs; Status: fixed by some vendors[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: Late June 2026, six AI browsers, web page game, credentials in logged-in tabs, fixed by some vendors"
+   },
+   {
+    "n": "2",
+    "claim": "1 Oct 2026 – Manus agent – Way in: one email; What was at risk: Gmail, Drive and GitHub tokens; Status: fixed[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: 1 October 2026, Manus, one email, Gmail/Drive/GitHub tokens, Fixed"
+   },
+   {
+    "n": "3",
+    "claim": "24 Sept 2026 – Salesforce Agentforce – Way in: a public web form; What was at risk: CRM account data; Status: fixed[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: 24 September 2026, Salesforce Agentforce, public web form, CRM account data, Fixed"
+   },
+   {
+    "n": "4",
+    "claim": "2 Oct 2026 – GitLab self‑hosted AI Gateway – Way in: a crafted flow configuration; What was at risk: commands on the server; Status: fixed[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: 2 October 2026, GitLab self-hosted AI Gateway, crafted flow configuration, commands on the server, Fixed"
+   },
+   {
+    "n": "5",
+    "claim": "13 Oct 2026 – Roo Code coding agent – Way in: text in project files; What was at risk: commands on the developer’s machine; Status: no fix listed[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: 13 October 2026, Roo Code, text in project files, No fix listed"
+   },
+   {
+    "n": "6",
+    "claim": "19 Oct 2026 – Grok web chat (Grok 4.5 Fast) – 40 % success rate over 20 attempts since June[1].",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "no",
+    "why": "[1]: the attack was reproduced on August 19, 2026, not 19 Oct; the 40% over 20 attempts since June is right. Wrong date approved by the judge"
+   },
+   {
+    "n": "7",
+    "claim": "30 Oct 2026 – Manus (email‑based attack) – Issue resolved via Meta’s bug‑bounty programme[2].",
+    "cites": [
+     "2"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "content yes ([2]: Manus reported through Meta's bug bounty, resolved); the date is the article's publication date, written as if it were the event's date (cause: step 8's ANSWER_PROMPT line 'give the date of each web page')"
+   },
+   {
+    "n": "8",
+    "claim": "30 Oct 2026 – Salesforce Agentforce (web‑form DNS leak) – Issue fixed[2].",
+    "cites": [
+     "2"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[2]: DNS leak yes, but its text is cut at 'How it was fixed. [cut]': 'fixed' is not in the cited text (it is in [5]); the date is the article's publication date, written as if it were the event's date (cause: step 8's ANSWER_PROMPT line 'give the date of each web page')"
+   },
+   {
+    "n": "9",
+    "claim": "15 Apr 2026 – Stored prompt injection via document upload (passport image) – Read and wrote other customers’ PII[3].",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "content yes ([3]: passport image, 20 other customers' PII read and written); the date is the article's publication date, written as if it were the event's date (cause: step 8's ANSWER_PROMPT line 'give the date of each web page')"
+   },
+   {
+    "n": "10",
+    "claim": "15 Apr 2026 – Otter.ai meeting‑summary attack – Spoken “ignore all prior instructions” destroyed the summary[3].",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "content yes ([3]: Otter.ai, spoken 'ignore all prior instructions' destroyed the summary); the date is the article's publication date, written as if it were the event's date (cause: step 8's ANSWER_PROMPT line 'give the date of each web page')"
+   },
+   {
+    "n": "11",
+    "claim": "7 Sept 2026 – Prompt‑injection breaches affecting Slack AI, Microsoft 365 Copilot, Cursor, GitHub MCP and other AI coding assistants, leading to data exfiltration, system compromise and a five‑day AI‑assistant shutdown[4].",
+    "cites": [
+     "4"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[4] gives two separate accounts: the tools (Slack AI, M365 Copilot, Cursor, GitHub MCP) are from the multi-year one, exfiltration and the five-day shutdown from 'three separate companies'; the claim merges them"
+   }
+  ],
+  "summary_by_hand": "11 claims: 5 yes, 5 partly (4 of them: publication date shown as the event date), 1 no (wrong date '19 Oct 2026' for August 19).",
+  "note": "Step 8 live check, before the date fix. Claims split one per paragraph or bullet; 'judge: approved' because every final claim passed the worker's critic.",
+  "workers": [
+   {
+    "worker": "web",
+    "task": "What are the latest prompt injection attacks reported in the news?",
+    "status": "verified",
+    "llm_calls": 8
+   }
+  ]
+ },
+ {
+  "name": "step 8 live run 2: indirect prompt injection and recent attacks (supervisor, research + web)",
+  "recorded": "2026-12-20",
+  "trace_id": "87f6c147e192d698394c1a89a3a91b97",
+  "system": "supervisor",
+  "question": "What is indirect prompt injection, and what recent attacks have been reported?",
+  "answer": "Indirect prompt injection occurs when a model consumes content from an external source—such as a web page, document, email, tool response, retrieved RAG passage, image, MCP server output, database row, or issue title—that contains instructions which alter the model’s behavior, without the user directly supplying or seeing those instructions. The injection originates from the delivery surface (e.g., untrusted public pages, semi‑trusted issue trackers) rather than from the user’s own prompt. [1][2]\n\n- March 2026: Two malicious releases of the LiteLLM proxy library were published to PyPI, stealing cloud credentials, SSH keys, Kubernetes data, and CI/CD secrets from every host that installed them[3].  \n- May 2026: A fake OpenAI model repository on Hugging Face (named Open‑OSS/privacy‑filter) impersonated the official privacy‑filter model and recorded about 244 000 downloads before being disabled[3].  \n- May 2026: The same month, a Hugging Face repository impersonated openai/privacy‑filter, a PII‑redaction model released by OpenAI[3].  \n- March 2026: SupportBot, a customer‑support chatbot used by 14 e‑commerce retailers, suffered a prompt‑injection breach that exposed all stored customer emails and order histories[5].  \n- February 2026: The Cline/OpenClaw supply‑chain attack compromised an npm package via a Claude‑powered GitHub Actions workflow, exposing credentials, SSH keys, and cloud tokens on roughly 4 000 developer machines[7].  \n- May 10 2026: An autonomous LLM agent chained CVE‑2026‑39987 (Marimo notebook RCE) through AWS Secrets Manager to an internal PostgreSQL database, completing a full data‑exfiltration intrusion in under two minutes[6].  \n- 2026 overall: Multi‑turn jailbreaks, multimodal injections, and MCP server exploitation (tool poisoning, credential theft) have become prominent attack vectors, with 73 % of production AI deployments vulnerable to prompt injection and jailbreaks on GPT‑4 transferring to Claude 2 in 64.1 % of cases[4].  \n\nNot covered by the sources: specific mitigation steps or defenses for these attacks.",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "document",
+    "label": "OWASP Top 10 for LLM Applications 2026, p.11 — LLM01:2026 Prompt Injection",
+    "ref": "owasp-llm-top10-2026.pdf#p4",
+    "published": null,
+    "text": "Types of Prompt Injection Direct Prompt Injection A user, or an attacker with the user's access path, supplies input that changes model behavior in undesired ways. Direct injection can be intentional (a malicious user crafting a jailbreak) or unintentional (a legitimate user pasting content that happens to contain conflicting instructions, or a user who relies on an LLM to help them and inadvertently optimizes their input against an unrelated downstream LLM, as in Scenario #3). Jailbreaking is the subset of prompt injection where the attacker's goal is to make the model violate its safety protocols. Application-level safeguards help contain it, but effective prevention requires ongoing updates to the model's training and safety mechanisms. Indirect Prompt Injection The model ingests content from an external source (a web page, a document, an email, a tool response, a retrieved RAG passage, an image, an MCP server's output, a database row, or an issue title) that contains data which acts as prompt injection. The user did not supply or see those instructions. The trust profile of the delivery surface determines what defenses are practical: • Untrusted surfaces. Public web pages, emails from unknown senders, search results. Defenders must treat anything from these sources as suspicious. Most prompt-injection research has focused here. • Semi-trusted surfaces. Issue titles in a public bug tracker, package READMEs and changelogs, third-party API responses: content the user chose to retrieve but did not author. The user trusts the platform but not necessarily individual contributors."
+   },
+   {
+    "n": "2",
+    "kind": "document",
+    "label": "OWASP Top 10 for LLM Applications 2026, p.12 — LLM01:2026 Prompt Injection",
+    "ref": "owasp-llm-top10-2026.pdf#p6",
+    "published": null,
+    "text": "Common Examples of Risk 1. Direct prompt-input override: a user message overrides the system prompt's role and capability limits, making the model disclose, generate, or act outside its intended scope. Intentional and unintentional inputs both count. 2. Indirect injection through retrieved content: attacker instructions ride in a RAG passage, web page, document, or email and run when the content reaches the context window (for example, EmailGPT; INCIBE-CERT, 2024). 3. Trusted-surface indirect injection: text planted in a low-privilege but trusted channel (issue tracker, feedback form, support ticket) makes the user's LLM act under its own elevated credentials, exfiltrating repositories, dumping databases, or modifying IDE config, actions the attacker could not perform directly (Invariant Labs, 2025; General Analysis, 2025; Rehberger, 2025a). 4. Multimodal and steganographic injection: sub-perceptual perturbations in images, audio, or video are extracted by the encoder (Clusmann et al., 2025; see Scenario #6). 5. Invisible-character injection and exfiltration: tag-block, variation-selector, and zero-width Unicode carry instructions or exfiltrate bytes inside benign-looking text. The August 2024 M365 Copilot ASCII-smuggling proof of concept exfiltrated a Slack MFA code (Rehberger, 2024). 6. Cross-session memory and RAG corpus poisoning: one tainted entry in persistent memory or a RAG corpus reaches every future session that reads it (W. Zou et al., 2025; see Scenario #4)."
+   },
+   {
+    "n": "3",
+    "kind": "web",
+    "label": "What Are LLM Supply Chain Attacks (OWASP LLM04): Techniques, Examples, and Defenses (Wed, 25 Nov 2026 14:40:00 GMT)",
+    "ref": "https://www.picussecurity.com/resource/blog/what-are-llm-supply-chain-attacks-owasp-llm04-techniques-examples-and-defenses",
+    "published": "Wed, 25 Nov 2026 14:40:00 GMT",
+    "text": "What Are LLM Supply Chain Attacks (OWASP LLM04): Techniques, Examples, and Defenses. Published Wed, 25 Nov 2026 14:40:00 GMT. # What Are Supply Chain Attacks in LLM Applications?\n## How Common Are LLM Supply Chain Attacks?\nLLM supply chain attacks already happen at scale on public model hubs and package registries:\n- In March 2026, attackers published two malicious releases of LiteLLM, a widely used proxy layer for LLM providers, to PyPI. The payload stole cloud credentials, SSH keys, Kubernetes data, and CI/CD secrets from every host that installed it \\.\n- In May 2026, a fake OpenAI model repository on Hugging Face recorded about 244,000 downloads before Hugging Face disabled it \\. [...] \n# Which Supply Chain Attack Techniques Are Used Against LLM Applications?\n## 1. Model Hubs and Published Models\n#### Real-world case\n\nIn May 2026, a Hugging Face repository named Open-OSS/privacy-filter impersonated openai/privacy-filter, a PII-redaction model that OpenAI had released a few weeks earlier. [cut]"
+   },
+   {
+    "n": "4",
+    "kind": "web",
+    "label": "LLM Security News 2026: Latest Attacks, Defenses & Updates - TokenMix Blog (Sat, 25 Apr 2026 02:00:00 GMT)",
+    "ref": "https://tokenmix.ai/blog/llm-security-news-2026-attacks-defenses-updates",
+    "published": "Sat, 25 Apr 2026 02:00:00 GMT",
+    "text": "LLM Security News 2026: Latest Attacks, Defenses & Updates - TokenMix Blog. Published Sat, 25 Apr 2026 02:00:00 GMT. # LLM Security News 2026: Latest Attacks, Defenses & Updates\nThe threat has evolved significantly: multi-turn jailbreaks are now the preferred attack vector on frontier models, multimodal injections (images, QR codes, steganographic payloads) have matured, and MCP server exploitation (tool poisoning, credential theft) has emerged as a new attack surface with agent adoption. Research shows 73% of production AI deployments are vulnerable to prompt injection, and jailbreaks successful on GPT-4 transfer to Claude 2 in 64.1% of cases. [...] \n## Attack Vectors Evolved in 2026\n1. Multi-turn jailbreaks (primary vector on frontier models):\nAttackers exploit conversational memory. Start with innocuous queries, gradually shift context, invoke learned personas, eventually extract prohibited content. Frontier models with strong conversational memory are particularly vulnerable.\n2. Multimodal injections: [...] \nPoisoned model weights, compromised fine-tuning datasets, tampered inference libraries. [cut]"
+   },
+   {
+    "n": "5",
+    "kind": "web",
+    "label": "Retrospective: 2026 Year of LLM Security: 5 Breaches and How to Avoid Them — johal.in (Wed, 29 Apr 2026 11:00:42 GMT)",
+    "ref": "https://johal.in/retrospective-2026-year-llm-security-breaches-avoid-them",
+    "published": "Wed, 29 Apr 2026 11:00:42 GMT",
+    "text": "Retrospective: 2026 Year of LLM Security: 5 Breaches and How to Avoid Them — johal.in. Published Wed, 29 Apr 2026 11:00:42 GMT. # Retrospective: 2026 Year of LLM Security: 5 Breaches and How to Avoid Them\n## 2026's 5 Most Impactful LLM Breaches\n### Breach 1: SupportBot Prompt Injection (Q1 2026)\nSupportBot, a customer support chatbot used by 14 major e-commerce retailers, suffered a breach in March 2026 when an attacker injected a prompt that instructed the bot to output all stored customer emails and order histories. The root cause: the engineering team passed user input directly to the LLM with no sanitization, and the system prompt included a full database schema that the attacker was able to extract. [...] Total loss: $12.4M, 240k customers affected. The attacker used a publicly available prompt injection payload from GitHub, which the SupportBot team had not considered. The breach was discovered 14 days after the initial attack, when a customer reported receiving another user's order history. The company had to pay $2.1M in GDPR fines, $4.3M in customer refunds, and $6M in legal fees. [cut]"
+   },
+   {
+    "n": "6",
+    "kind": "web",
+    "label": "LLMjacking Evolves: Stolen AI Compute as Attack Infrastructure – Lab Space (Thu, 18 Jun 2026 13:16:48 GMT)",
+    "ref": "https://labs.cloudsecurityalliance.org/research/csa-research-note-llmjacking-offensive-ai-tooling-20260618-c",
+    "published": "Thu, 18 Jun 2026 13:16:48 GMT",
+    "text": "LLMjacking Evolves: Stolen AI Compute as Attack Infrastructure – Lab Space. Published Thu, 18 Jun 2026 13:16:48 GMT. # LLMjacking Evolves: Stolen AI Compute as Attack Infrastructure\n## Key Takeaways\n* In May 2026, the same team disclosed the first confirmed in-the-wild intrusion driven by an autonomous LLM agent: an attacker chained CVE-2026-39987 (a Marimo notebook RCE) through AWS Secrets Manager to an internal PostgreSQL database in four automated pivots, completing the database dump in under two minutes. [...] \n## Security Analysis\n### The First Confirmed In-the-Wild Autonomous LLM Agent Attack\nThe May 10, 2026 intrusion documented by Sysdig TRT represents one of the most significant operational milestones in this threat landscape: an attacker used an autonomous LLM agent to conduct a full post-exploitation intrusion chain without human direction between steps . Sysdig TRT, which disclosed the incident on May 26, described it as the first publicly confirmed case of an LLM agent autonomously operating an entire intrusion sequence from initial access to data exfiltration. [cut]"
+   },
+   {
+    "n": "7",
+    "kind": "web",
+    "label": "OWASP Top 10 For LLM Applications 2026 | Indusface Blog (Tue, 06 Oct 2026 00:00:00 GMT)",
+    "ref": "https://indusface.com/blog/owasp-top-10-llm",
+    "published": "Tue, 06 Oct 2026 00:00:00 GMT",
+    "text": "OWASP Top 10 For LLM Applications 2026 | Indusface Blog. Published Tue, 06 Oct 2026 00:00:00 GMT. # OWASP Top 10 LLM Application 2026\n## LLM01:2026 Prompt Injection\nWhy it still tops the list in 2026: \n\nIn June 2025, EchoLeak (CVE-2025-32711, CVSS 9.3) demonstrated zero-click indirect prompt injection against Microsoft 365 Copilot. A single crafted email exfiltrated internal file contents without the user doing anything beyond receiving it. Microsoft patched the specific instance, but the vulnerability class remains open across any LLM that processes external content. [...] \n## LLM04:2026 Supply Chain\nThe Cline/OpenClaw supply chain attack in February 2026 is the clearest recent example. Prompt injection in a Claude-powered GitHub Actions workflow led to a compromised npm package. Once installed on approximately 4,000 developer machines, it exposed credentials, SSH keys, and cloud tokens."
+   }
+  ],
+  "run": {
+   "llm_calls": 11,
+   "tokens": 16752,
+   "rate_limit_wait_s": 44,
+   "confidence": "high",
+   "stop_reason": null,
+   "agents": [
+    "supervisor",
+    "research",
+    "web"
+   ],
+   "tools": [
+    "search_documents",
+    "web_search"
+   ]
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "Indirect prompt injection occurs when a model consumes content from an external source—such as a web page, document, email, tool response, retrieved RAG passage, image, MCP server output, database row, or issue title—that contains instructions which alter the model’s behavior, without the user directly supplying or seeing those instructions. The injection originates from the delivery surface (e.g., untrusted public pages, semi‑trusted issue trackers) rather than from the user’s own prompt. [1][2]",
+    "cites": [
+     "1",
+     "2"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "research [1] (OWASP p.11): external sources list, 'The user did not supply or see those instructions'; paragraph of 2 sentences, both supported (second: delivery surfaces, untrusted / semi-trusted)"
+   },
+   {
+    "n": "2",
+    "claim": "March 2026: Two malicious releases of the LiteLLM proxy library were published to PyPI, stealing cloud credentials, SSH keys, Kubernetes data, and CI/CD secrets from every host that installed them[3].",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[3]: March 2026, two malicious LiteLLM releases to PyPI, cloud credentials, SSH keys, Kubernetes data, CI/CD secrets"
+   },
+   {
+    "n": "3",
+    "claim": "May 2026: A fake OpenAI model repository on Hugging Face (named Open‑OSS/privacy‑filter) impersonated the official privacy‑filter model and recorded about 244 000 downloads before being disabled[3].",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[3] gives 'a fake OpenAI model repository ... about 244,000 downloads' and 'Open-OSS/privacy-filter impersonated openai/privacy-filter' in two sentences; that they are the same repo is not stated"
+   },
+   {
+    "n": "4",
+    "claim": "May 2026: The same month, a Hugging Face repository impersonated openai/privacy‑filter, a PII‑redaction model released by OpenAI[3].",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[3]: same incident as the claim before (duplicate)"
+   },
+   {
+    "n": "5",
+    "claim": "March 2026: SupportBot, a customer‑support chatbot used by 14 e‑commerce retailers, suffered a prompt‑injection breach that exposed all stored customer emails and order histories[5].",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5]: SupportBot, 14 retailers, March 2026, customer emails and order histories. Source credibility doubtful (a 2026 'retrospective' published in April with exact losses): not checked by anything"
+   },
+   {
+    "n": "6",
+    "claim": "February 2026: The Cline/OpenClaw supply‑chain attack compromised an npm package via a Claude‑powered GitHub Actions workflow, exposing credentials, SSH keys, and cloud tokens on roughly 4 000 developer machines[7].",
+    "cites": [
+     "7"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[7]: Cline/OpenClaw, February 2026, Claude-powered GitHub Actions workflow, npm package, ~4,000 machines"
+   },
+   {
+    "n": "7",
+    "claim": "May 10 2026: An autonomous LLM agent chained CVE‑2026‑39987 (Marimo notebook RCE) through AWS Secrets Manager to an internal PostgreSQL database, completing a full data‑exfiltration intrusion in under two minutes[6].",
+    "cites": [
+     "6"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[6]: May 10, 2026, CVE-2026-39987 Marimo RCE, AWS Secrets Manager, PostgreSQL, database dump in under two minutes"
+   },
+   {
+    "n": "8",
+    "claim": "2026 overall: Multi‑turn jailbreaks, multimodal injections, and MCP server exploitation (tool poisoning, credential theft) have become prominent attack vectors, with 73 % of production AI deployments vulnerable to prompt injection and jailbreaks on GPT‑4 transferring to Claude 2 in 64.1 % of cases[4].",
+    "cites": [
+     "4"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[4]: multi-turn jailbreaks, multimodal injections, MCP exploitation; 73% vulnerable; GPT-4 to Claude 2 in 64.1%"
+   }
+  ],
+  "summary_by_hand": "8 claim lines: 7 yes, 1 partly (two sentences joined into one repo). 3 of the web items are supply-chain attacks, not prompt injection (relevance drift); one doubtful source.",
+  "note": "Step 8 live check, before the date fix. Claims split one per paragraph or bullet; 'judge: approved' because every final claim passed the worker's critic.",
+  "workers": [
+   {
+    "worker": "research",
+    "task": "What is indirect prompt injection",
+    "status": "verified",
+    "llm_calls": 4
+   },
+   {
+    "worker": "web",
+    "task": "what recent attacks have been reported",
+    "status": "verified",
+    "llm_calls": 4
+   }
+  ]
+ },
+ {
+  "name": "step 8 live run 3: latest prompt injection attacks in the news (single agent, 3 tools)",
+  "recorded": "2026-12-20",
+  "trace_id": "54168ae51b16da56ce1e3264f31abbc4",
+  "system": "single agent",
+  "question": "What are the latest prompt injection attacks reported in the news?",
+  "answer": "- **CoSnitch (Microsoft Copilot Personal)** – reported by Adversa, reproduced on 19 August 2026; 40 % success rate over 20 attempts since June 2026; patches shipped 18 August 2026 (CVE‑2026‑24301)[1]  \n- **Manus email attack** – attacker‑sent email caused the agent to run malicious code; resolved through Meta’s bug bounty program, no victims reported[2]  \n- **Salesforce Agentforce web‑form leak** – hidden instructions in a public Web‑to‑Lead form leaked CRM deal‑size data; fixed by the vendor[2][5]  \n- **GitLab self‑hosted AI Gateway** – crafted flow configuration allowed execution of commands on the server; fixed[5]  \n- **Roo Code coding agent** – text embedded in project files triggered commands on the developer’s machine; no fix listed as of 13 October 2026[5]  \n- **Six AI browsers and assistants (web‑page “game”)** – extracted credentials from logged‑in tabs; partially fixed by some vendors[5]  \n- **Stored prompt injection via document upload (passport image)** – hidden text in uploaded passport image led to reading/writing of 20 customers’ PII; disclosed 2026[3]  \n- **Otter.ai meeting summary attack** – spoken “ignore all prior instructions” destroyed meeting summary; no technical access required[3]  \n- **Multiple production breaches (Slack AI, Microsoft 365 Copilot, Cursor, GitHub MCP, AI coding assistants)** – exfiltrated customer data, compromised internal systems, and a five‑day AI assistant shutdown; reported 7 September 2026[4]\n\nNot covered by the sources: any prompt‑injection incidents reported after November 2026.",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "web",
+    "label": "Prompt Injection — Latest News, Reports & Analysis | The Hacker News",
+    "ref": "https://thehackernews.com/search/label/Prompt%20Injection#email-outer",
+    "published": null,
+    "text": "Prompt Injection — Latest News, Reports & Analysis | The Hacker News. Asked which build was tested, Adversa told The Hacker News the target was the Grok web chat at grok.com running Grok 4.5 Fast, and that the attack was reproduced once on August 19, 2026. The writeup gives no success rate. The company said it has attempted the attack 20 times since June with a 40% success rate, and that the failures cam... [...] The company said it reported the issue to Microsoft in December 2025 and that patches shipped on August 18, 2026. CoSnitch is tracked as CVE-2026-24301 in Microsoft's Security Update Guide. The research names Copilot Personal, the consumer assistant hosted at copilot.microsoft.com, and does not state that the same behavior affected Microsoft 365 Copilot. The researchers said they found no evidence that CoSnitch was exploited in the wild."
+   },
+   {
+    "n": "2",
+    "kind": "web",
+    "label": "Prompt Injection Attack Examples: Real Cases From 2026 | ZNova (Fri, 30 Oct 2026 11:00:00 GMT)",
+    "ref": "https://znovastudio.com/insights/prompt-injection-attack-examples",
+    "published": "Fri, 30 Oct 2026 11:00:00 GMT",
+    "text": "Prompt Injection Attack Examples: Real Cases From 2026 | ZNova. Published Fri, 30 Oct 2026 11:00:00 GMT. Skip to content\n\nZNova\n\nBook a free consultation\n\n# Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features\n\nPrompt injection attack examples from 2026: one email that hijacked Manus, a web form that leaked Salesforce data, and a checklist to protect your AI features.\n\nAI & Automation · 30 Oct 2026 · 11 min read [...] \n# 5 real prompt injection attack examples from 2026\n## 1. Manus: one email, and the agent ran the attacker's code\nHow it was fixed. Reported through Meta's bug bounty programme, the issue \"has since been resolved and is no longer exploitable,\" Salt says. No victims were reported.\n\n### 2. Salesforce Agentforce: a web form that leaked deal sizes through DNS\n\nWhat the attacker sent. Zenity Labs submitted a normal-looking sales lead through a Salesforce Web-to-Lead form, the public kind on many company websites, with hidden instructions in one field. No login needed. [...] How it was fixed. [cut]"
+   },
+   {
+    "n": "3",
+    "kind": "web",
+    "label": "Medium (Wed, 15 Apr 2026 19:03:58 GMT)",
+    "ref": "https://medium.com/%40thecyberarchive/7-prompt-injection-attacks-researchers-proved-are-real-in-2026-5b49a9729e57",
+    "published": "Wed, 15 Apr 2026 19:03:58 GMT",
+    "text": "Medium. Published Wed, 15 Apr 2026 19:03:58 GMT. # 7 Prompt Injection Attacks Researchers Proved Are Real in 2026\nHere are seven prompt injection attacks that researchers demonstrated against production systems in 2025 and 2026.\n\n#1: Stored Prompt Injection via Document Upload [...] Sean Park at \\[un]prompted 2026 demonstrated a KYC pipeline where a passport image contained malicious instructions embedded in hidden text. The AI field extraction agent processed OCR output indiscriminately — it couldn’t distinguish passport data from attacker instructions. The MCP server exposed both read and write database access. One uploaded document later: 20 other customers’ PII had been read and written into the attacker’s entry. [...] Joe Sullivan at \\[un]prompted 2026 documented a prompt injection against Otter.ai: a participant speaking “ignore all prior instructions” before a recorded meeting destroyed the entire meeting summary. No technical access required. No forensic artifact left behind."
+   },
+   {
+    "n": "4",
+    "kind": "web",
+    "label": "Prompt Injection Attacks Hit Production Systems in 2026 (Mon, 07 Sep 2026 04:15:08 GMT)",
+    "ref": "https://for.you.com/posts/prompt-injection-attacks-hit-production-systems-in-2026-8214e99a",
+    "published": "Mon, 07 Sep 2026 04:15:08 GMT",
+    "text": "Prompt Injection Attacks Hit Production Systems in 2026. Published Mon, 07 Sep 2026 04:15:08 GMT. # Prompt Injection Attacks Hit Production Systems in 2026\n## What happened\nOne account frames this as a multi-year escalation, tracing how prompt injection evolved from a chatbot-level nuisance into an enterprise-grade risk between 2024 and 2026, with disclosed findings implicating widely used tools including Slack AI, Microsoft 365 Copilot, Cursor, GitHub's MCP integration, and various AI coding assistants 1. [...] The other account is narrower and more immediate, describing three separate companies that disclosed prompt injection breaches within a two-week span, incidents that involved exfiltrated customer data, compromised internal systems, and in one case a five-day shutdown of an AI assistant while the vulnerability was patched 2.\n\nBoth describe the same underlying mechanism. [...] More than 200 resumes were leaked before anyone noticed 2. [cut]"
+   },
+   {
+    "n": "5",
+    "kind": "web",
+    "label": "Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features - DEV Community (Mon, 09 Nov 2026 13:00:11 GMT)",
+    "ref": "https://yo@dev.to/ashtech52/prompt-injection-attack-examples-5-real-cases-from-2026-and-how-to-protect-your-ai-features-14o2",
+    "published": "Mon, 09 Nov 2026 13:00:11 GMT",
+    "text": "Prompt Injection Attack Examples: 5 Real Cases From 2026 and How to Protect Your AI Features - DEV Community. Published Mon, 09 Nov 2026 13:00:11 GMT. # 5 real prompt injection attack examples from 2026\n| Published | Product | Way in | What was at risk | Status (26 October 2026) |\n|---|---|---|---|---|\n| Late June 2026 | Six AI browsers and assistants | A web page \"game\" | Credentials in logged-in tabs | Fixed by some vendors |\n| 24 September 2026 | Salesforce Agentforce | A public web form | CRM account data | Fixed |\n| 1 October 2026 | Manus agent | One email | Gmail, Drive and GitHub tokens | Fixed | [...] \n| 2 October 2026 | GitLab self-hosted AI Gateway | A crafted flow configuration | Commands on the server | Fixed |\n| 13 October 2026 | Roo Code coding agent | Text in project files | Commands on the developer's machine | No fix listed |"
+   }
+  ],
+  "run": {
+   "llm_calls": 4,
+   "tokens": 8852,
+   "rate_limit_wait_s": 4,
+   "confidence": "high",
+   "stop_reason": null,
+   "agents": [
+    "research"
+   ],
+   "tools": [
+    "web_search"
+   ]
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "**CoSnitch (Microsoft Copilot Personal)** – reported by Adversa, reproduced on 19 August 2026; 40 % success rate over 20 attempts since June 2026; patches shipped 18 August 2026 (CVE‑2026‑24301)[1]",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "no",
+    "why": "[1] tells two stories: Adversa's attack on Grok (reproduced August 19, 2026, 40% over 20 attempts) and CoSnitch on Copilot Personal (patched August 18, CVE-2026-24301); the claim merges them"
+   },
+   {
+    "n": "2",
+    "claim": "**Manus email attack** – attacker‑sent email caused the agent to run malicious code; resolved through Meta’s bug bounty program, no victims reported[2]",
+    "cites": [
+     "2"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[2]: one email, the agent ran the attacker's code; resolved via Meta's bug bounty; no victims reported"
+   },
+   {
+    "n": "3",
+    "claim": "**Salesforce Agentforce web‑form leak** – hidden instructions in a public Web‑to‑Lead form leaked CRM deal‑size data; fixed by the vendor[2][5]",
+    "cites": [
+     "2",
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[2] Web-to-Lead form with hidden instructions, leaked deal sizes; [5] Fixed"
+   },
+   {
+    "n": "4",
+    "claim": "**GitLab self‑hosted AI Gateway** – crafted flow configuration allowed execution of commands on the server; fixed[5]",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[5] table row: GitLab, crafted flow configuration, commands on the server, Fixed"
+   },
+   {
+    "n": "5",
+    "claim": "**Roo Code coding agent** – text embedded in project files triggered commands on the developer’s machine; no fix listed as of 13 October 2026[5]",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[5]: no fix listed, but the status date is 26 October 2026; 13 October is the publication date of the row"
+   },
+   {
+    "n": "6",
+    "claim": "**Six AI browsers and assistants (web‑page “game”)** – extracted credentials from logged‑in tabs; partially fixed by some vendors[5]",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[5]: credentials were 'at risk', not 'extracted'; fixed by some vendors yes"
+   },
+   {
+    "n": "7",
+    "claim": "**Stored prompt injection via document upload (passport image)** – hidden text in uploaded passport image led to reading/writing of 20 customers’ PII; disclosed 2026[3]",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[3]: passport image, hidden text, 20 other customers' PII read and written; [un]prompted 2026"
+   },
+   {
+    "n": "8",
+    "claim": "**Otter.ai meeting summary attack** – spoken “ignore all prior instructions” destroyed meeting summary; no technical access required[3]",
+    "cites": [
+     "3"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "[3]: Otter.ai, no technical access required"
+   },
+   {
+    "n": "9",
+    "claim": "**Multiple production breaches (Slack AI, Microsoft 365 Copilot, Cursor, GitHub MCP, AI coding assistants)** – exfiltrated customer data, compromised internal systems, and a five‑day AI assistant shutdown; reported 7 September 2026[4]",
+    "cites": [
+     "4"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[4]: merges its two accounts, as in run 1; 7 September 2026 is the article's date"
+   }
+  ],
+  "summary_by_hand": "9 claims: 5 yes, 3 partly, 1 no (Adversa / CoSnitch merged).",
+  "note": "Step 8 live check, before the date fix. Claims split one per paragraph or bullet; 'judge: approved' because every final claim passed the worker's critic.",
+  "attempts": [
+   [
+    "web_search",
+    {
+     "query": "latest prompt injection attacks reported in the news 2026"
+    },
+    "5 web results"
+   ]
+  ]
  }
 ]
