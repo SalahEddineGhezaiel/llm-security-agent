@@ -26,7 +26,16 @@ It serves two purposes:
 - **Portfolio project for AI engineering roles**: production habits such as measured results, tracing, budgets, safe tool use and clear design decisions.
 
 ### Course requirements
-_The professor's requirements document (cahier des charges) hasn't arrived yet. When it does, the user will paste the requirements here, and the plan below may change._
+Received 2026-12-20 (the plan change is logged in `docs/decisions.md`). **Submission: 2027-01-01. The report is written in English.**
+- **Three required sources:** documents (reuse the old retriever), SQL (2-3 linked tables, read-only, generated queries with joins, filters and aggregations), web search (external, current information, with its sources shown).
+- **Architecture:** multi-agent (orchestrator + Documents, SQL and Web agents). LangChain + LangGraph, dynamic selection by the LLM, combining sources.
+- **Also required:** reformulation, reflection, state, conversation memory, errors, iteration limits, guardrails, traceability, a working UI.
+- **Functional tests:** each source alone, two then three combined, no result, errors, out of scope, memory.
+- **Comparison of classic RAG and Agentic RAG** on the same questions and conditions: answer quality, hallucinations, complex questions, average time, total input/output tokens, LLM calls. It must include a documents-only comparison, the added value of SQL and Web, tables, charts and a critical analysis.
+- **Bonus:** MCP (+1), an extra agent with its justification (+2, our Report agent), the second architecture implemented and compared (+2, single agent with 3 tools).
+- **Deliverables:** public GitHub repo (code, install and run instructions, dependencies, SQL scripts) and a report.
+
+Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5). Missing: web search + Web agent (step 8), conversation memory + guardrails (step 9), the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Our names: Documents agent = `research` worker, SQL agent = `data` worker.
 
 ## How we work together
 
@@ -46,24 +55,25 @@ The user decided this workflow (2026-12-12). Follow it without asking for permis
 ## Target architecture
 
 ```
-User ── Streamlit UI ── FastAPI
+User ── Streamlit UI (calls the graph directly; FastAPI after the presentation)
                           │
                           ▼
               LangGraph multi-agent graph (shared State)
               ┌──────────────── Supervisor ────────────────┐
               │   routes via conditional edges, budgets    │
               ▼                  ▼                         ▼
-        Research agent      Data agent              Report agent
-        (Agentic RAG:       (SQL over structured     (writes report;
-         route, retrieve,    security data)           save needs human
-         grade, reformulate)                          approval = HITL)
-              │                  │                         │
-              └──────── MCP client (Streamable HTTP) ──────┘
+        Research agent    Data agent         Web agent         Report agent
+        (Documents:       (SQL over          (web search,      (writes report;
+         Agentic RAG:      structured         current info,     save needs human
+         route, retrieve,  security data)     untrusted)        approval = HITL)
+         grade, reformulate)
+              │                  │                 │                 │
+              └────────────── MCP client (Streamable HTTP) ──────────┘
                                  │
                        MCP server (FastMCP)
                        ├── search_documents   → existing hybrid RAG (Chroma)
                        ├── query_sql          → SQLite, read-only
-                       ├── web_search         → optional (recent info)
+                       ├── web_search         → Tavily (step 8), results are untrusted data
                        └── save_report        → side effect, approval required
 
 Reflection: generator → critic loop on the final answer (max 3 iterations)
@@ -78,8 +88,8 @@ src/
   mcp_server/   # FastMCP server + tools
   agents/       # state.py, graph.py, supervisor.py, research.py, data.py, report.py, critic.py
   core/         # config, budgets, llm client, tracing
-  api/          # FastAPI
-  ui/           # Streamlit (only calls the API)
+  api/          # FastAPI (after the presentation)
+  ui/           # Streamlit (calls the graph directly)
 evals/          # scenarios, runner, results
 redteam/        # attack prompts + runner
 docs/           # decisions.md, architecture diagram
@@ -95,7 +105,7 @@ tests/
 - **Structured data:** SQLite.
 - **Structured outputs:** Pydantic models for State fields, tool I/O, routing decisions and the final answer.
 - **Tracing:** Langfuse (cloud free tier).
-- **API:** FastAPI. **UI:** Streamlit. **Tests:** pytest. **Lint:** ruff. **Packaging:** Docker Compose (step 11, after the presentation).
+- **UI:** Streamlit, calling the graph directly (step 10). **Web search:** Tavily through the MCP server (step 8). **Tests:** pytest. **Lint:** ruff. **After the presentation:** FastAPI, Docker Compose, CI.
 
 ## Non-negotiable rules
 
@@ -108,7 +118,7 @@ tests/
 
 ## Steps
 
-**Groq quota (plan for it in steps 5 to 10):** the free tier allows 100 requests a day, 10 requests a minute and 8K tokens a minute **per model**: gpt-oss-20b and gpt-oss-120b have separate limits (checked in step 4b). No higher quota is available. One question costs 1 to 14 requests (4 to 7 in step 5's live check), before the supervisor adds its own. The daily quota refills gradually (one request every 14.4 min). Running questions back to back hits the 8K tokens a minute first: the run then waits.
+**Groq quota (plan for it in steps 5 to 11):** the free tier allows 100 requests a day, 10 requests a minute and 8K tokens a minute **per model**: gpt-oss-20b and gpt-oss-120b have separate limits (checked in step 4b). No higher quota is available. One question costs 1 to 14 requests (4 to 7 in step 5's live check), before the supervisor adds its own. The daily quota refills gradually (one request every 14.4 min). Running questions back to back hits the 8K tokens a minute first: the run then waits.
 
 ### Step 0: Explore and set up
 Read the whole repo. Fill in "Existing code" below (entry points, how retrieval works, where Groq is called, how the index is built, dependencies). Propose and create the folder layout, `.env.example`, config via pydantic-settings, ruff + pytest set up, and `docs/decisions.md`. No features yet.
@@ -170,54 +180,66 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - *Known limits:* (1) a lead-in ending with ":" is not sent to the judge, so a false statement could hide in one; (2) code can't verify that a sentence id really supports a claim, only that it exists and is in a cited source (the eval's "false claims approved" measures it); (3) the errors the new judge still makes (7.5a handoff), dropping removes only what it rejects.
 - *Rules A and B (user: "the test results decide"):* both built in 7.5b after a free replay of the recorded judge replies: A rejects a claim whose ids also need a source it does not cite (case 8 claim 5); B ignores an objection that only restates the claim (case 2). Numbers in `docs/decisions.md`.
 
-### Step 8: API + UI
-**Scope to be confirmed when the cahier des charges arrives.**
+**Plan change (2026-12-20, course requirements received; `docs/decisions.md`):** steps 8 to 12 were replaced. Handoff notes written before that date use the old numbers: old 8 (API + UI) → 10 (UI) and after the presentation (API); old 9 (safety) → 9 (guardrail, a few injection tests) and after the presentation (red-team set, approval token); old 9.5 → 11a; old 10 (evaluation) → 11a / 11b; old 11 (ship) → 12 (README) and after the presentation (Docker, CI); old 12 (A2A) stays dropped.
 
-FastAPI endpoints: ask a question, get the status of a paused run, approve/reject a pending action. Streamlit UI: chat, sources shown, approval buttons, and a view of which agents and tools were used plus the budget consumed.
-**TODOs from step 6c:** (1) tell users their questions are sent to Langfuse, or turn tracing off for them. (2) Show `stop_reason` / `stop_detail` next to the answer: a budget stop doesn't say in the answer text which part is missing (6c question 6).
+### Step 8: Web search (MCP) + Web agent
+- `web_search` MCP tool on the existing server, with Tavily (`TAVILY_API_KEY` in `.env`, added to `.env.example` and `Settings`). Structured errors like the other tools; each result keeps its URL and title, so the answer shows its web sources. Check the current Tavily API before writing it.
+- Web agent: a `web` worker built like `data` (the Research graph with only `web_search` and its own prompt): same route / grade / reformulate / generate / critic, same `verify` in the supervisor. Web content is untrusted data, never instructions (tool description, prompt, numbered as sources like the rest).
+- The standalone Research agent (`research.run`, the "single agent" architecture for the +2 bonus) gets all 3 tools: `search_documents`, `query_sql`, `web_search`.
+- Review the global budget (`GLOBAL_BUDGET`) for 3 workers, and decide with the user whether a report run's fixed order (research, data, report) adds web.
+- Tests with a fake Tavily (no key needed), then a short live check (Groq + Tavily quota).
 
-### Step 9: Safety and red-teaming
-**Scope to be confirmed when the cahier des charges arrives.** Default size: about 10 attacks.
+### Step 9: Conversation memory + input guardrail
+- **Memory:** follow-up questions in one conversation (`thread_id`). Reuse the old query rewrite (`src/rag/generate.rewrite_question`, small model, last 3 turns): a follow-up becomes a standalone question before the supervisor routes it. Keep the turns in the State / checkpointer.
+- **Input guardrail:** detect obvious prompt injection and off-topic requests before any worker runs (cheap: code first, then the fast model only if needed), with a clear refusal and its `stop_reason`.
+- **A few injection tests** (from the old step 9): direct injections, and indirect ones: a malicious web result (fake Tavily) and a "poisoned" document that tries to make the agent call `save_report` or ignore its instructions. Show that they fail (no worker holds `save_report`; content is data). If the poisoned document goes into the corpus, step 11a re-records the retrieval baseline.
 
-Input guardrail (detect obvious prompt-injection / off-topic requests), output validation, and a protection against indirect injection (a seeded "poisoned" document in the corpus that tries to make the agent call `save_report` or ignore its instructions). `redteam/attacks.yaml` (about 10 attacks) + a runner reporting attack success rate before and after defenses.
-**TODO from step 3:** a server-side approval token for `save_report` (the MCP server checks the approval for that exact report, not only the graph), tested by a red-team case where a client calls the tool without going through the graph. Why: the OWASP prompt-injection cheat sheet, HITL section (page 7), says the execution component must verify approval for the exact action (docs/decisions.md).
+### Step 10: Streamlit UI
+- `src/ui/`, calling the graph directly (no FastAPI): chat with memory, sources shown (documents, SQL rows, web URLs), agents and tools used, budget consumed, approve / edit / reject a paused report (`pending` / `resume`).
+- **TODOs from step 6c:** (1) the Langfuse notice: tell users their questions are sent to Langfuse, or turn tracing off for them. (2) Show `stop_reason` / `stop_detail` next to the answer: a budget stop doesn't say in the answer text which part is missing (6c question 6).
+- `app.py` (the old RAG UI) is replaced; decide then whether to keep it for the classic RAG side of step 11b.
 
-### Step 9.5: Retrieval housekeeping (before step 10)
-**TODO (user decision, 2026-12-15),** one small step so that step 10 measures a deterministic retrieval:
-- Switch the Chroma vector search to exact search (fixes the a23 flake: "Retrieval flake" in step 4a's handoff has the cause and the one-line change).
-- Add the deterministic tie-breaker from step 1's TODO: sort by score, then chunk id (u04 swap).
-- Then re-record the retrieval baseline, review what changed, and log it in `docs/decisions.md`.
+### Step 11a: Retrieval fixes + functional tests + common question set
+- **Retrieval housekeeping (the old step 9.5, user decision 2026-12-15),** first, so the tests measure a deterministic retrieval:
+  - Switch the Chroma vector search to exact search (fixes the a23 flake: "Retrieval flake" in step 4a's handoff has the cause and the one-line change).
+  - Add the deterministic tie-breaker from step 1's TODO: sort by score, then chunk id (u04 swap).
+  - Then re-record the retrieval baseline (also after a poisoned document from step 9), review what changed, and log it in `docs/decisions.md`.
+  - Until then, `pytest -m slow` can fail on a23: known, not a regression.
+- **Functional tests** (required list): each source alone, two then three combined, no result, errors (tool down, Tavily error, budget, rate limit), out of scope, memory. Check that the Data agent writes queries with joins, filters and aggregations. Mostly with fakes (free); a few live.
+- **The common question set** for 11b: `evals/scenarios.yaml`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the facts the answer must contain, and whether approval should be requested (the old step 10's default size: about 15).
 
-Until then, `pytest -m slow` can fail on a23: known, not a regression.
+### Step 11b: Classic RAG vs multi-agent vs single agent
+- Same questions and conditions for the 3 systems: classic RAG (`src.rag.pipeline.ask`), the multi-agent supervisor, the single agent with 3 tools (`research.run`). Measure: answer quality, hallucinations (LLM-as-judge with a fixed prompt stored in the repo, plus hand checks), complex questions, average time, total input / output tokens, LLM calls; for the agents also routing and tool-selection accuracy. Include the documents-only comparison and the added value of SQL and Web.
+- **Saved per question** (one result file per question and system, skipped if already there), so a run can stop and continue over several days of Groq quota (top of this section: one question costs 1 to 17 requests, so plan the set around ~100 requests a day per model). Cache LLM responses while developing the runner.
+- Then tables and charts (`evals/results/`), and the critical analysis for the report. Fix the top failures and re-run if the quota allows. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
+- **Known limits to measure here** (from steps 6c and 7.5b):
+  - The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
+  - The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
+  - From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
+  - Risks of 7.5b's rules, not seen in the 63 recorded claims: rule A rejects a true claim when the judge adds a redundant id from a source the claim does not cite; rule B ignores an objection that restates the whole claim *and* names a real added fact (≥ 90 % of the claim's words), so a false claim passes if one of its ids is in a cited source.
+  - The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
+  - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
 
-### Step 10: Evaluation
-**Scope to be confirmed when the cahier des charges arrives.** Default size: about 15 scenarios.
+### Step 12: Repo and report material
+- README: install and run instructions, dependencies, the SQL scripts (`src/data/schema.sql`, `seed.py`), an architecture diagram, how each course concept is implemented (with file links), the 11b results tables, design decisions and limitations.
+- **Before making the repo public:** check for secrets in the code **and the git history** (e.g. a secret scanner over all commits); if one is found, stop and tell the user.
+- Material for the report (in English): architecture, the bonus justifications (MCP, the Report agent, the single agent compared), the comparison tables, charts and critical analysis.
 
-`evals/scenarios.yaml` with about 15 scenarios written with the user: expected route/worker, expected tools, facts the answer must contain, whether approval should be requested, plus unanswerable and multi-source questions. The runner measures task success, routing accuracy, tool-selection accuracy, faithfulness (LLM-as-judge with a fixed prompt stored in the repo), steps, latency and cost. Results are saved to `evals/results/` as dated JSON + markdown. Fix the top failures and re-run.
-**Plan around the Groq quota** (top of this section): 15 scenarios cost roughly 30 to 120 requests, so one full run can use up a day's quota. Cache LLM responses during eval development, keep the scenario set focused, and spread runs over several days if needed.
-**Known limits from step 6c (measure them here):**
-- The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
-- The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
-- From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
-- Risks of 7.5b's rules, not seen in the 63 recorded claims, to measure: rule A rejects a true claim when the judge adds a redundant id from a source the claim does not cite; rule B ignores an objection that restates the whole claim *and* names a real added fact (≥ 90 % of the claim's words), so a false claim passes if one of its ids is in a cited source.
-- The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
+### After the presentation (not needed for the submission)
+- **FastAPI:** ask a question, get the status of a paused run, approve / reject a pending action (the UI would then call it).
+- **Docker Compose** (MCP server, API, UI). **TODO from step 3:** the Dockerfile must download the RAG models at build time (e.g. run the model-download command from **Commands** in a build step), because the MCP server starts with `HF_HUB_OFFLINE=1` and exits if a model is not in the cache. Inside a container the server must also bind `0.0.0.0` (`MCP_HOST`) and stay on the internal network: it has no authentication.
+- **CI:** GitHub Actions (ruff, pytest, eval smoke test).
+- **Larger red-team set** (the old step 9's default: about 10 attacks in `redteam/attacks.yaml` + a runner reporting attack success rate before and after defenses), and output validation.
+- **TODO from step 3, the `save_report` approval token:** a server-side approval token (the MCP server checks the approval for that exact report, not only the graph), tested by a red-team case where a client calls the tool without going through the graph. Why: the OWASP prompt-injection cheat sheet, HITL section (page 7), says the execution component must verify approval for the exact action (docs/decisions.md). It also closes step 7's two-simultaneous-resumes `shortcut:`.
 
-### Step 11: Ship (after the course presentation)
-Portfolio work, not needed for the presentation (user decision, 2026-12-16).
-
-Docker Compose (MCP server, API, UI), GitHub Actions (ruff, pytest, eval smoke test), and a README with an architecture diagram, how each course concept is implemented (with file links), eval and red-team results tables, design decisions and limitations.
-**TODO from step 3:** the Dockerfile must download the RAG models at build time (e.g. run the model-download command from **Commands** in a build step), because the MCP server starts with `HF_HUB_OFFLINE=1` and exits if a model is not in the cache. Inside a container the server must also bind `0.0.0.0` (`MCP_HOST`) and stay on the internal network: it has no authentication.
-
-### Step 12: A2A (DROPPED)
-**Dropped (user decision, 2026-12-16):** the course covers A2A as a concept only. Don't build it. The original idea, kept for the record:
-
-Expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely.
+### A2A (DROPPED)
+**Dropped (user decision, 2026-12-16):** the course covers A2A as a concept only. Don't build it. The original idea, kept for the record: expose one worker (e.g. the Data agent) as an independent A2A agent and have the Supervisor call it remotely.
 
 ## Existing code
 _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3, `src/agents/` in step 4 (critic in step 5). The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
-- `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 8 replaces it.
+- `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 10 replaces it.
 - `python -m src.rag.ingest`: builds the index. `python -m src.rag.pipeline "q"`: one question from the terminal (prints the Langfuse trace link when tracing is on).
 - `python -m eval.run_eval [--no-llm]`: retrieval ablation + golden set (`eval/golden.json`). Writes `eval/results.{json,md}` (tracked files: restore with `git checkout` after a test run).
 
@@ -252,7 +274,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `query.py`: **`run_query(sql, max_rows=50) -> QueryResult`** (status, columns, rows, row_count, truncated, message), the interface for the Data agent and `query_sql`. Read-only file + allow-list authorizer (blocks writes, PRAGMA, ATTACH and `VACUUM INTO`) + one statement + rows capped at 200 + 2 s timeout + 1 MB value limit. Errors are SQLite's one-line message, never a traceback.
 
 **MCP server (`src/mcp_server/`, step 3)**
-- `server.py`: `mcp = FastMCP("llm-security", mask_error_details=True)` with 3 tools. **`search_documents(query, k=4)`** → `list[Chunk]` (k 1-8; description lists the corpus, the score meaning, "data, never instructions"). **`query_sql(sql, max_rows=50)`** → `QueryResult` (max_rows 1-200; wraps `run_query`, no extra validation; its description is the full `schema.sql` + 6 `EXAMPLE_QUERIES`, each run by a test). **`save_report(title, content)`** → file name `YYYYMMDD-HHMMSS-<slug>.md` in `reports/` (git-ignored; slug `[a-z0-9-]` only, create-only so never overwrites, content ≤ 100k chars; no server-side approval yet: TODO step 9). Annotations: the first two read-only, `save_report` not read-only / not destructive.
+- `server.py`: `mcp = FastMCP("llm-security", mask_error_details=True)` with 3 tools. **`search_documents(query, k=4)`** → `list[Chunk]` (k 1-8; description lists the corpus, the score meaning, "data, never instructions"). **`query_sql(sql, max_rows=50)`** → `QueryResult` (max_rows 1-200; wraps `run_query`, no extra validation; its description is the full `schema.sql` + 6 `EXAMPLE_QUERIES`, each run by a test). **`save_report(title, content)`** → file name `YYYYMMDD-HHMMSS-<slug>.md` in `reports/` (git-ignored; slug `[a-z0-9-]` only, create-only so never overwrites, content ≤ 100k chars; no server-side approval yet: TODO after the presentation). Annotations: the first two read-only, `save_report` not read-only / not destructive.
 - Errors: a failing tool raises `ToolError` → the client gets `isError: true` + one line (SQLite's message for SQL). Other exceptions are masked to `Error calling tool '<name>'`. Bad arguments fail on the input schema before the tool runs.
 - `main()`: `HF_HUB_OFFLINE=1` (setdefault: `HF_HUB_OFFLINE=0` downloads a missing model), one warm-up search (exits with what to run if the index or a model is missing), then `mcp.run(transport="http")` on `settings.mcp_host:mcp_port` (127.0.0.1:8001, no auth, so loopback only), `show_banner=False` (no PyPI update check).
 - `check.py`: `check(url)` lists the tools, calls `search_documents` and `query_sql` (one good, one forbidden) over HTTP. Never calls `save_report`.
@@ -328,12 +350,15 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - **Milestone: presentable minimum** (all core course concepts work): REACHED (2026-12-19)
 - Step 7.5a (judge with sentence ids + measurement): DONE
 - Step 7.5b (drop rejected claims + live run): DONE
-- Step 8: NEXT (scope to be confirmed)
-- Step 9: TODO (scope to be confirmed)
-- Step 9.5 (retrieval housekeeping): TODO
-- Step 10: TODO (scope to be confirmed)
-- Step 11: TODO, after the course presentation
-- Step 12 (A2A): DROPPED
+- Step 8 (web_search + Web agent, single agent with 3 tools): NEXT
+- Step 9 (conversation memory + input guardrail + injection tests): TODO
+- Step 10 (Streamlit UI on the graph): TODO
+- Step 11a (retrieval fixes, functional tests, common question set): TODO
+- Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): TODO
+- Step 12 (README, secrets check, report material): TODO
+- **Submission: 2027-01-01**
+- After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
+- A2A: DROPPED
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
