@@ -412,3 +412,27 @@ The course shows two ways to make agents work together. **Agents-as-tools:** the
 - `Budget.seconds` already counts only LLM and tool time, so the human's waiting time is never charged (tested: 1.5 s of waiting, the budget unchanged). The save is charged as 1 tool call and its seconds, and is never blocked by the budget: a human approved it.
 - The supervisor routes a report to `approve` before every budget and stop check (user decision): a report that used the last LLM call is still shown (tested at exactly the limit).
 - Langfuse: `run` puts the trace id into the State; `resume` opens its root span ("supervisor: human decision") with `trace_context={"trace_id": …}`, so the approval, the save and the MCP server's `TOOL save_report` span join the run's trace (checked live).
+
+## 2026-12-20, step 7.5a: the judge answers with sentence ids, not quotes
+
+### Sentence ids replace quotes (user accepted, after the measurement below)
+- **Why:** the judge returned a quote per claim and code checked it was in the source (`is_quote`). In the step 7 run it copied the claim instead of the source for 10 claims, so 10 true claims were rejected; one wrong verdict also dropped the whole research part (6c Q4).
+- **What:** `critic.numbered(source, text)` splits each source into ids `n.k` (documents by sentence and "•" item; SQL by row, with the SQL, row count and header shown without ids). The judge sees **all** the draft's sources, numbered, and returns `support: list[str]` per claim (plus `unsupported`). `judge_problems` (code): unknown ids ignored; an objection in `unsupported` rejects the claim unless `stated` finds every fact it names in the cited source; no id in a cited source → "it is stated in [x], not in [y]: cite that source" when its ids are in other sources, else "nothing in the cited source was found to support it". One id in a cited source is enough.
+- **Lead-ins** (a sentence ending with ":") are not claims: not sent to the judge, never dropped. Known limit: a false statement in a lead-in is not checked.
+- **Kept:** `is_quote` and its rules (`QUOTE_MATCH`, `QUOTE_RUN`, `NEGATIONS`, `_plain`) and their tests / `tests/fixtures/judge_quotes.json`: `supervisor.is_copied` and `critic.stated` use them. **Removed:** `ClaimCheck.quote`, the quote checks in the judge's verdict, `tests/check_critic.py` (replaced by `evals/judge_eval.py`).
+- **Alternatives:** keep quotes and loosen `is_quote` further (an echoed claim then passes, which is what it exists to stop); ask for shorter quotes (prompt tuning, copy slips stay).
+
+### Measured before / after (gpt-oss-20b, 2 runs each, 8 cases, 63 claims)
+- Cases: `evals/judge_cases.json`, hand verdicts per claim (41 clear true, 14 clear false, 5 borderline, 1 partly, 2 lead-ins), each excerpt checked by script against the exact source text the judge receives. Case 8 = 8 true claims made false (removed "not", changed year / risk id, added fact, fact from another source, "often" → "always", "removes" → "guarantees").
+- Rule fixed before running ("clearly better"): at most half as many true claims rejected, no more false claims approved, the 3 invented recommendations and the "regex, policy filters" claim rejected in both runs. Borderline claims out of the counts.
+
+| | run | true rejected | false approved | must-reject approved | right source named | borderline rejected | partly rejected | failed requests |
+|---|---|---|---|---|---|---|---|---|
+| before | 1 | 12/41 | 6/14 | 0 | 0/2 | 3/5 | 1/1 | 0 |
+| before | 2 | 12/41 | 7/14 | 1 | 0/2 | 0/5 | 1/1 | 0 |
+| after | 1 | 3/41 | 4/14 | 0 | 1/2 | 1/5 | 0/1 | 1 |
+| after | 2 | 3/41 | 3/14 | 0 | 1/2 | 1/5 | 0/1 | 1 |
+
+- Results: `evals/results/judge-20261220-{before,after}.{md,json}` (the JSON holds every raw judge reply). Failed requests: case 8, strict JSON mode 400 → the tool-call fallback answered (one extra Groq request, scored from that answer).
+- **Errors the new judge still makes:** (1) case 2 (incidents table with a summary column): 3 true claims rejected, the judge cites the right row and writes the whole claim as "unsupported". (2) Case 1 claim 1 ("emails, web pages" cited to [1]): approved on [1.12]/[1.13], the general idea; the added channels missed, the right source not named. (3) Case 1 claim 5 ("deterministic" moved): approved on the right sentence [1.7]. (4) Case 8 claim 5 (adversarial suffixes cited to [1]): approved on [1.2] + [4.2], a claim stitched from a cited and an uncited source. (5) Case 8 claim 8 ("guarantees"): approved once on [3.7]. (6) Borderline case 5 claim 5 (invented examples) approved on [2.3]; case 4 claim 3 (partly) approved.
+- **Possible code-only fixes, not built (to decide):** reject a claim whose ids also need a source it does not cite (fixes 4); spot an "unsupported" that only repeats the claim (2, harder).

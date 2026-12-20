@@ -155,6 +155,21 @@ All core course concepts work: from here the project can be presented, even if t
 **TODO (user, 2026-12-19), to discuss before building.** In the live step 7 run, the judge rejected 12 claims and 10 were true, because it copied the claim instead of the source. Keeping only approved claims would delete true ones. So first make the judge reliable: code numbers the source sentences and the judge returns sentence ids, not quotes. Only then, if a claim is still rejected, drop that claim instead of the whole part.
 The step 7 run, with the judge's answer for each of the 12 rejected claims and the hand verdicts (10 yes, 1 partly, 1 no), is the 4th case in `evals/recorded_cases.json` (trace 024cd7e7fa3ecf7125701a27e0013629). The earlier problem it builds on: one wrong verdict drops the whole research part of a report (6c Q4 runs, traces 142dd64c2b93ba0da8d0670b9a5226b2, 246d1eb35cccf765585edf977547c124).
 
+Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids + before/after measurement: DONE (handoff below). **7.5b** = drop rejected claims + live run: NEXT. 7.5b continues on the branch `step-7.5-judge-ids` (no new branch; no merge until the user approves the whole step).
+
+**7.5b plan (approved by the user, 2026-12-20; section 3 starts only after the user confirms in the new session):**
+- *Dropping (section 3):* `critic.drop_claims(draft, rejected)` removes the rejected sentences (numbers as in `split_claims`). A kept sentence that took its line's citation keeps it (append its line's [n] if it had none of its own). An empty bullet, a lead-in whose list is gone, and a heading with nothing left under it go too. Use `judge_problems` (claim number → problem) to know which claims are rejected.
+- *When:* only on the last draft (research: draft `MAX_DRAFTS` in the `critic` node; report: after its one rewrite in `report.write_report`), only when the code checks passed and the judge rejected some claims. Code-check failures on the last draft (bad [n], uncited, unknown identifier) keep today's behavior: the judge is not called.
+- *Research:* the answer ends with "Note: N claims were left out because the checks could not verify them." New `stop_reason="claims_dropped"` (add to `StopReason`) → `supervisor.verify` gives status `partial` (evidence); confidence ≤ medium; the dropped claims (text + problem) go in `stop_detail`.
+- *Report:* confidence ≤ medium (today any `report.feedback` makes it low: `conclude` must tell dropped from kept-whole). The approval screen (`proposal`: `rejected_claims`) lists the dropped claims; the saved file (`document`) does not contain them, only the line "N claims were left out because the checks could not verify them." (no "## Claims the checks could not verify" section in that case). `ReportDraft` needs the count (e.g. `dropped: int`) or a flag.
+- *Missing part on the last draft:* the judge's `missing` becomes a "Not covered by the sources:" line instead of a rejection.
+- *Too little left:* if fewer than half of the claims survive (or none), today's behavior: research `not_approved` (the part is lost, `NOT_VERIFIED` note); report kept whole, every rejected claim listed in the file under "## Claims the checks could not verify", confidence low.
+- *Section 4, tests:* `drop_claims` (citations kept, empty bullet / lead-in / heading removed), the half rule on both sides (exactly half kept → dropped; fewer → today's behavior), research `claims_dropped` → `partial` and confidence medium, report note + confidence + file without the dropped claims + approval screen with them, `missing` → "Not covered" line. Mutation-check each new rule. Then `uv run pytest -q`, `uv run pytest -q -m slow`, `uv run ruff check .`.
+- *Section 4, live:* tracing on, start the MCP server and keep it running after the pause (the approval saves through it). Run `uv run python -m src.agents.supervisor "Write a short security report on prompt injection with real incidents"` (~15-17 Groq requests); it stops at the approval. Give the user the exact `uv run python -m src.agents.supervisor --resume <thread_id> --approve` command: the user approves it. Check every claim of the report against its source by hand; record the run in `evals/recorded_cases.json`. Check the quota first.
+- *Section 4, docs:* `docs/decisions.md` (dropping, the half rule, the live run), CLAUDE.md progress + handoff, then ask for approval; merge as in **Git workflow** (branch `step-7.5-judge-ids`).
+- *Known limits:* (1) a lead-in ending with ":" is not sent to the judge, so a false statement could hide in one; (2) code can't verify that a sentence id really supports a claim, only that it exists and is in a cited source (the eval's "false claims approved" measures it); (3) the errors the new judge still makes (7.5a handoff), dropping removes only what it rejects.
+- *Open, for the user to decide before or in 7.5b (not built):* two code-only fixes the 7.5a numbers suggest: reject a claim whose ids also need a source it does not cite (case 8 claim 5), and spot an "unsupported" that only repeats the claim (case 2, harder).
+
 ### Step 8: API + UI
 **Scope to be confirmed when the cahier des charges arrives.**
 
@@ -253,10 +268,10 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
   - The tool the router calls is the route. On a retry, a document search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled.
   - `grade`: free gate (`passes_gate`), then the fast model only if there is new evidence. It also sets `stop_reason`.
-  - `critic`: free checks, then the judge (fast model), then code checks the judge's quotes. At most `MAX_DRAFTS` = 3. It sets `critique.rewrite`, which `after_critic` reads.
+  - `critic`: free checks, then the judge (fast model), then code checks the judge's sentence ids (`judge_problems`). At most `MAX_DRAFTS` = 3. It sets `critique.rewrite`, which `after_critic` reads.
   - `numbered_sources` gives the [n] and text of every source, for all the prompts and `FinalAnswer.sources`.
   - A 429 that survives the waits and the fallback raises `RateLimited` in `ask`; `stops_when_rate_limited` (around each LLM node) turns it into `stop_reason="rate_limit"`.
-- `critic.py`: pure functions and the judge's prompt and schema. `code_checks(draft, sources)` and `judge_feedback(review, draft, sources)` return the feedback, "" = nothing to fix. `NOT_COVERED` marks the one line that needs no citation.
+- `critic.py`: pure functions and the judge's prompt and schema. `code_checks(draft, sources)` and `judge_feedback(review, draft, sources)` return the feedback, "" = nothing to fix; `judge_problems` gives it per claim number. `numbered(source, text)` gives the sentence (or SQL row) ids `n.k` the judge answers with; `split_claims` skips lead-ins (ending with ":"). `is_quote` is kept for `supervisor.is_copied` and `stated`. `NOT_COVERED` marks the one line that needs no citation.
 - `state.py`: `ResearchState` (TypedDict), `initial_state`, and `Attempt`, `SqlResult`, `Grade`, `Critique`, `Source` (`ref` = chunk id or SQL), **`FinalAnswer`** (answer, sources, agents_used, tools_used, confidence, budget_used, stop_reason, stop_detail).
 - `src/core/`: `budgets.py` (**`Budget`**: frozen; `charge(...)` returns a copy, `short_of(...)` names the limit hit or None), `llm.py` (`chat_model(name, temperature=0)`; **`fast_chat_model()`** = the fast model with the 429 fallback; `measure_rate_limit_wait(limit)`, which enforces the wait cap), `mcp_client.py` (**`open_tools(allowed, server=None)`**: async context manager, one MCP session, allow-list).
 
@@ -284,7 +299,7 @@ uv run python -m src.agents.supervisor --max-llm-calls 6 "question"  # same with
 uv run python -m src.agents.supervisor --resume <thread_id> --approve  # save a paused report as shown (or --reject, or --edit reports/drafts/<thread_id>.md); from any terminal
 uv run python -m src.agents.supervisor --status <thread_id>  # show what a paused run waits on (add --checkpoints PATH to use a copy of storage/checkpoints.db)
 uv run python -m src.agents.supervisor --draw  # regenerate docs/supervisor_graph.md (a test checks it)
-uv run python -m tests.check_critic       # the real judge on 3 recorded answers: 6 Groq requests, run after changing its prompt or model
+uv run python -m evals.judge_eval --label after  # the real judge on evals/judge_cases.json (8 cases, hand verdicts): 16 Groq requests (2 runs); results in evals/results/judge-<date>-<label>.*; run after changing the judge's prompt, model or checks
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
@@ -308,7 +323,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 6c: DONE
 - Step 7: DONE
 - **Milestone: presentable minimum** (all core course concepts work): REACHED (2026-12-19)
-- Step 7.5 (make the report judge reliable, then keep its approved claims): NEXT, before the presentation
+- Step 7.5a (judge with sentence ids + measurement): DONE
+- Step 7.5b (drop rejected claims + live run): NEXT, before the presentation (branch `step-7.5-judge-ids`)
 - Step 8: TODO (scope to be confirmed)
 - Step 9: TODO (scope to be confirmed)
 - Step 9.5 (retrieval housekeeping): TODO
@@ -318,6 +334,22 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 7.5a (2026-12-20): the judge answers with sentence ids, measured. The user accepted the new judge.**
+- Built: `critic.numbered` (source → ids `n.k`; SQL by row), `ClaimCheck.support` (ids) replaces `quote`, the judge sees all sources, `judge_problems` (per claim; "it is stated in [x], not in [y]" from the ids' owners), lead-ins skipped by `split_claims`. `is_quote` kept for `is_copied` / `stated`. `evals/judge_cases.json` (8 cases, 63 claims, hand verdicts checked by script against the exact source text) + `evals/judge_eval.py` (replaces `tests/check_critic.py`). Decisions + full numbers in `docs/decisions.md` (2026-12-20). Fast suite 306 pass, ruff clean. Not run: `pytest -m slow` (no retrieval change), mutation checks of the new id rules (do them in 7.5b with the rest).
+- Before / after (gpt-oss-20b, clear verdicts only; borderline and partly apart):
+
+  | | run | true rejected | false approved | must-reject approved | right source named | borderline rejected | partly rejected | failed requests |
+  |---|---|---|---|---|---|---|---|---|
+  | before | 1 | 12/41 | 6/14 | 0 | 0/2 | 3/5 | 1/1 | 0 |
+  | before | 2 | 12/41 | 7/14 | 1 | 0/2 | 0/5 | 1/1 | 0 |
+  | after | 1 | 3/41 | 4/14 | 0 | 1/2 | 1/5 | 0/1 | 1 |
+  | after | 2 | 3/41 | 3/14 | 0 | 1/2 | 1/5 | 0/1 | 1 |
+
+- Errors the new judge still makes: case 2 (incidents table with summary): 3 true claims rejected, the right row cited but the whole claim written as "unsupported"; case 1 claim 1 ("emails, web pages" on [1]) and claim 5 ("deterministic" moved) approved; case 8 claim 5 (adversarial suffixes, ids from [1] and the uncited [4]) approved; case 8 claim 8 ("guarantees") approved once; borderline case 5 claim 5 (invented examples) and the partly claim approved. Failed requests: one per "after" run (case 8, strict JSON 400 → tool-call fallback, one extra request).
+- Results: `evals/results/judge-20261220-{before,after}.{md,json}` (committed; the JSON has every raw judge reply with its ids).
+- Groq used today: about 35 requests on gpt-oss-20b (1 quota check, 16 before, 16 after, 2 from the 400 fallback) and 1 on gpt-oss-120b (quota check); about 64 and 98 left (read the quota again at the start of 7.5b).
+- Next: 7.5b, plan in Step 7.5 above.
 
 **Step 7 (2026-12-19): Human-in-the-Loop.**
 - Built: `approve` and `save` nodes, `Approval`, the SQLite checkpointer, `run` / `pending` / `resume` and the CLI flags in `supervisor.py` (see "Existing code" and `docs/decisions.md`, step 7). Added `langgraph-checkpoint-sqlite==3.2.0` (+ aiosqlite). Report limits moved to `src/core/config.py`.
