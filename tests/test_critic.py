@@ -314,7 +314,6 @@ def test_the_dates_of_the_recorded_web_runs():
     for c in cases[5:8]:
         sources = [(Source(n=int(s["n"]), kind=s["kind"], label=s["label"], ref=s["ref"], published=s["published"]),
                     s["text"]) for s in c["sources"]]
-        rejected[c["trace_id"]] = [k for k, claim in enumerate(split_claims(c["answer"]), 1)
-                                   if critic.date_problems(claim, sources)]
+        rejected[c["trace_id"]] = list(critic.date_rejects(c["answer"], sources))
     assert rejected == {"08feda8e68fbc494ebd5d60972a3b3a6": [6, 7, 8, 9, 10, 11],
                         "87f6c147e192d698394c1a89a3a91b97": [], "54168ae51b16da56ce1e3264f31abbc4": []}

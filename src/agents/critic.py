@@ -150,12 +150,18 @@ def date_problems(claim: Claim, sources: list[tuple[Source, str]]) -> list[str]:
         if pages:
             words = re.findall(r"\w+", claim.text[:start].lower())[-DATE_WORDING:]
             if not {"published", "reported"} & set(words):
-                problems.append(f'- "{claim.text}" {claim.where()}: {written} is the date [{pages[0].n}] was published, '
+                problems.append(f'{written} is the date [{pages[0].n}] was published, '
                                 f'not the date of an event. Write "published {written}", or remove it.')
         elif not any(same_day(day, d) for _, text in cited for *_, d in dates(text)):
-            problems.append(f'- "{claim.text}" {claim.where()}: the date {written} is not in the cited source. Give only '
+            problems.append(f'the date {written} is not in the cited source. Give only '
                             "a date the page states.")
     return problems
+
+
+def date_rejects(draft: str, sources: list[tuple[Source, str]]) -> dict[int, str]:
+    """Claim number (as in `split_claims`) → its date problems. On the last draft these claims are dropped like the
+    ones the judge rejects, not the whole answer (user decision, step 8 fix)."""
+    return {n: "; ".join(p) for n, claim in enumerate(split_claims(draft), 1) if (p := date_problems(claim, sources))}
 
 
 def code_checks(draft: str, sources: list[tuple[Source, str]]) -> str:
@@ -172,7 +178,7 @@ def code_checks(draft: str, sources: list[tuple[Source, str]]) -> str:
         extra = {i for i in identifiers(text) - identifiers(cited_text(claim, sources)) if len(i) > 1}
         if extra and not set(claim.cites) & set(check["invalid"]):
             problems.append(f'- "{claim.text}" {claim.where()}: {", ".join(sorted(extra))} is not in the cited source.')
-        problems += date_problems(claim, sources)
+        problems += [f'- "{claim.text}" {claim.where()}: {p}' for p in date_problems(claim, sources)]
     return "\n".join(problems)
 
 
@@ -283,12 +289,15 @@ def left_out(n: int) -> str:
     return f"{n} claim{' was' if n == 1 else 's were'} left out because the checks could not verify {'it' if n == 1 else 'them'}."
 
 
-def trim(review: Review, draft: str, sources: list[tuple[Source, str]], judged=lambda x: x) -> tuple[str, list[str]] | None:
+def trim(review: Review, draft: str, sources: list[tuple[Source, str]], judged=lambda x: x,
+         dated: dict[int, str] | None = None) -> tuple[str, list[str]] | None:
     """The last draft without the claims the judge rejected, and its `missing` as a "Not covered" line: (draft, the
     dropped claims with why). None (the draft is rejected whole, as before step 7.5b) when fewer than half the claims
     are left, or when the result does not read as the kept claims or fails the code checks.
-    judged: the text the judge saw (the report's body, without headings)."""
-    claims, problems = split_claims(judged(draft)), judge_problems(review, judged(draft), sources)
+    judged: the text the judge saw (the report's body, without headings). dated: `date_rejects` of that text, dropped
+    too and counted in the half rule."""
+    claims = split_claims(judged(draft))
+    problems = dict(sorted(((dated or {}) | judge_problems(review, judged(draft), sources)).items()))
     kept = len(claims) - len(problems)
     if not kept or 2 * kept < len(claims):
         return None

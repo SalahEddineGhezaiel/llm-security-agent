@@ -42,6 +42,8 @@ from src.agents.critic import (
     NOT_COVERED,
     Review,
     code_checks,
+    date_rejects,
+    drop_claims,
     gaps,
     judge_feedback,
     judge_request,
@@ -450,16 +452,19 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         if draft == REFUSAL:
             return {"critique": Critique(approved=True)}
         feedback, review = code_checks(draft, sources), None
-        if not feedback:
+        # The last draft: claims with a wrong date are dropped like rejected claims, not the whole answer (user
+        # decision, step 8 fix), if they are its only code problem. The judge still checks the rest.
+        dated = date_rejects(draft, sources) if feedback and state["drafts"] >= MAX_DRAFTS else {}
+        if not feedback or (dated and not code_checks(drop_claims(draft, set(dated)), sources)):
             if short := budget.short_of(llm_calls=1):
                 return stop("budget", short, "the answer was not checked")
             review, budget = await ask_for(Review, budget, JUDGE_PROMPT, judge_request(state["question"], draft, sources))
-            feedback = judge_feedback(review, draft, sources)
+            feedback = "\n".join(filter(None, [feedback, judge_feedback(review, draft, sources)]))
         if not feedback:
             return {"critique": Critique(approved=True), "budget": budget}
         if state["drafts"] >= MAX_DRAFTS:
             # The last draft: keep what the judge approved, if enough of it is left (user decision, step 7.5b)
-            if review and (cut := trim(review, draft, sources)):
+            if review and (cut := trim(review, draft, sources, dated=dated)):
                 text, dropped = cut
                 reason = state["stop_reason"] or ("claims_dropped" if dropped else "partial_evidence")
                 detail = "\n".join(filter(None, [state["stop_detail"]] + (

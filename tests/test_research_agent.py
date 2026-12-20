@@ -491,6 +491,36 @@ def test_web_result_is_a_source_with_its_url_title_and_date(web):
         "On 2026-11-03, attackers hid instructions in a shared document [1].", [(source, text)])
 
 
+# Step 8 fix: the page's text is "Attack news. Published 2026-11-03. Attackers hid ..." (ids 1.1, 1.2, 1.3)
+GOOD, DATED = "Attackers hid instructions in a shared document [1].", "On 2026-11-03 Grok was hit [1]."
+
+
+def test_a_wrong_date_on_the_last_draft_drops_that_claim_only(web):
+    """A wrong date is code feedback on drafts 1 and 2 (no judge call). On draft 3 the claim is dropped as in 7.5b."""
+    web.returns([page()])
+    fast = FakeLLM(websearch(), SUFFICIENT, approved("1.3", "1.3"))  # one judge call: draft 3 only
+    strong = FakeLLM(*[message(f"{GOOD} {DATED}")] * 3)
+    final = run(fast, strong)["final"]
+    assert "was published, not the date of an event" in strong.prompts[1]  # the rewrite got the date feedback
+    assert final.answer == f"{GOOD}\n\nNote: 1 claim was left out because the checks could not verify it."
+    assert (final.confidence, final.stop_reason) == ("medium", "claims_dropped")
+    assert '"On 2026-11-03 Grok was hit." [1]: 2026-11-03 is the date [1] was published' in final.stop_detail
+
+
+def test_a_wrong_date_with_another_code_problem_still_rejects_the_last_draft(web):
+    web.returns([page()])
+    fast = FakeLLM(websearch(), SUFFICIENT)  # no judge call at all
+    final = run(fast, FakeLLM(*[message(f"{GOOD} {DATED}\nNobody needs any source for this claim.")] * 3))["final"]
+    assert (final.confidence, final.stop_reason) == ("low", "not_approved")
+
+
+def test_wrong_dates_count_in_the_half_rule(web):
+    web.returns([page()])
+    fast = FakeLLM(websearch(), SUFFICIENT, approved("1.3", "1.3", "1.3"))
+    final = run(fast, FakeLLM(*[message(f"{GOOD} {DATED} On 3 May 2026 Grok was hit [1].")] * 3))["final"]
+    assert (final.confidence, final.stop_reason) == ("low", "not_approved")  # 1 claim of 3 left: too little
+
+
 def test_today_is_read_at_call_time_and_reaches_route_reformulate_and_answer(web, monkeypatch):
     for day in ("2031-05-04", "2032-01-09"):  # two runs, two dates: never frozen at import
         monkeypatch.setattr(research, "today", lambda day=day: day)
