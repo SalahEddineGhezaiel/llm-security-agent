@@ -261,3 +261,60 @@ def test_trim_gives_up_when_the_result_does_not_read_as_the_kept_claims():
 def test_left_out():
     assert critic.left_out(1) == "1 claim was left out because the checks could not verify it."
     assert critic.left_out(3) == "3 claims were left out because the checks could not verify them."
+
+
+# Step 8 fix: dates in web claims. A web source's text starts with its title and "Published <date>.", as in
+# research.numbered_sources; this page also prints its own date in its text (a byline), like ZNova in live run 1.
+WEB = [(Source(n=1, kind="web", label="ZNova", ref="u1", published="Fri, 30 Oct 2026 11:00:00 GMT"),
+        "ZNova. Published Fri, 30 Oct 2026 11:00:00 GMT. AI · 30 Oct 2026 · The attack was reproduced on August 19, 2026."),
+       (Source(n=2, kind="document", label="Doc", ref="d"), "The patch shipped on 3 March 2026."),
+       (Source(n=3, kind="web", label="News", ref="u3", published="2026-08-19"), "News. Published 2026-08-19. Grok was hit.")]
+
+@pytest.mark.parametrize(("text", "day"), [
+    ("19 Oct 2026", (10, 19, 2026)), ("October 19, 2026", (10, 19, 2026)), ("2026-10-19", (10, 19, 2026)),
+    ("19th October 2026", (10, 19, 2026)), ("October 19th", (10, 19, None)), ("the 1st of Sept.", (9, 1, None)),
+    ("May 10 2026", (5, 10, 2026)), ("Fri, 31 Oct 2026 11:00:00 GMT", (10, 31, 2026)), ("19\u202fAug\u202f2026", (8, 19, 2026)),
+])
+def test_dates_are_read_in_every_format(text, day):
+    assert [d for *_, d in critic.dates(text)] == [day]
+
+@pytest.mark.parametrize("text", ["Late June 2026", "May 2026: the same month", "20 attempts since June", "they may 5"])
+def test_month_and_year_alone_is_not_a_date(text):
+    assert critic.dates(text) == []
+
+@pytest.mark.parametrize(("draft", "problem"), [
+    ("The attack was reproduced on 19 August 2026 [1].", ""),  # an event date the page's text states
+    ("It was reproduced on Aug 19th [1].", ""),  # no year: day and month decide
+    ("It was reproduced on 2026-08-19 [1].", ""),  # another format than the page's
+    ("LLM02 was reproduced on 19 August 2026 [1].", "llm02 is not in the cited source"),  # the rest is still checked
+    ("The patch shipped on 3 March 2026 [1][2].", ""),  # in a cited source that is not the web page
+    ("Grok was hit, reported on 19 August 2026 [3].", ""),  # the page's own date, written as its date
+    ("ZNova published this on 30 Oct 2026 [1].", ""),
+    ("The article was published by Wired on 30 Oct 2026 [1].", ""),  # "published" 4 words before the date
+    ("It was published by Wired staff on 30 Oct 2026 [1].", ""),  # 5 words before: the limit
+    ("It was published by the Wired team on 30 Oct 2026 [1].", "was published, not the date of an event"),  # 6 words
+    ("On 30 Oct 2026 Manus was attacked [1].", "is the date [1] was published, not the date of an event"),  # a byline
+    ("Grok was hit on 19 August 2026 [3].", "is the date [3] was published"),
+    ("On 30 Oct 2026 Manus was attacked, as reported [1].", "was published, not the date"),  # the word must come first
+    ("On 19 Oct 2026 Grok was attacked [1].", "the date 19 Oct 2026 is not in the cited source"),
+    ("The attack was reproduced on 19 August 2025 [1].", "the date 19 August 2025 is not in the cited source"),
+    ("The patch shipped on 3 March 2026 [1].", "the date 3 March 2026 is not in the cited source"),  # [2] holds it
+    ("The patch shipped on 9 May 2026 [2].", ""),  # documents only: not checked (identifiers are, above)
+    ("Grok was attacked in October 2026 [1].", ""),  # month and year: not checked
+])
+def test_dates_in_web_claims(draft, problem):
+    found = code_checks(draft, WEB)
+    assert problem in found if problem else found == ""
+
+def test_the_dates_of_the_recorded_web_runs():
+    """Replay of step 8's live runs 1-3: the check rejects exactly the 6 run 1 claims whose date is wrong (hand
+    verdicts in evals/recorded_cases.json): 19 Oct for August 19, and 5 publication dates written as event dates."""
+    cases = json.loads((Path(__file__).parents[1] / "evals" / "recorded_cases.json").read_text(encoding="utf-8"))
+    rejected = {}
+    for c in cases[5:8]:
+        sources = [(Source(n=int(s["n"]), kind=s["kind"], label=s["label"], ref=s["ref"], published=s["published"]),
+                    s["text"]) for s in c["sources"]]
+        rejected[c["trace_id"]] = [k for k, claim in enumerate(split_claims(c["answer"]), 1)
+                                   if critic.date_problems(claim, sources)]
+    assert rejected == {"08feda8e68fbc494ebd5d60972a3b3a6": [6, 7, 8, 9, 10, 11],
+                        "87f6c147e192d698394c1a89a3a91b97": [], "54168ae51b16da56ce1e3264f31abbc4": []}

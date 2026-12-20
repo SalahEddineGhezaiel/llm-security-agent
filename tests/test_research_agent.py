@@ -478,15 +478,17 @@ DOWN = f"{UNAVAILABLE} invalid Tavily API key"
 
 def test_web_result_is_a_source_with_its_url_title_and_date(web):
     web.returns([page()])
-    strong = FakeLLM(message("On 2026-11-03, attackers hid instructions in a shared document [1]."))
+    strong = FakeLLM(message("Published 2026-11-03: attackers hid instructions in a shared document [1]."))
     state = run(FakeLLM(websearch(), SUFFICIENT, APPROVED), strong)
     final = state["final"]
     assert [(s.kind, s.ref, s.label) for s in final.sources] == [("web", "https://news.test/a", "Attack news (2026-11-03)")]
     assert final.tools_used == ["web_search"] and final.confidence == "high"
     source, text = research.numbered_sources(state)[0]
     assert text == "Attack news. Published 2026-11-03. Attackers hid instructions in a shared document."
-    # the date is in what the critic reads: a true date is not "not in the cited source"
-    assert code_checks(final.answer, [(source, text)]) == ""
+    # the date is in what the judge reads, and kept apart for the critic's date check (step 8 fix)
+    assert source.published == "2026-11-03" and code_checks(final.answer, [(source, text)]) == ""
+    assert "was published, not the date of an event" in code_checks(
+        "On 2026-11-03, attackers hid instructions in a shared document [1].", [(source, text)])
 
 
 def test_today_is_read_at_call_time_and_reaches_route_reformulate_and_answer(web, monkeypatch):
@@ -500,7 +502,7 @@ def test_today_is_read_at_call_time_and_reaches_route_reformulate_and_answer(web
         route, reformulate = fast.prompts[0], fast.prompts[1]
         assert f"Today's date: {day}." in route and f"Today's date: {day}." in reformulate
         assert "latest or recent" in reformulate and f"Today's date: {day}." in strong.prompts[0]
-        assert "Give the date of each web page" in strong.prompts[0]
+        assert 'only as "published <date>"' in strong.prompts[0]
         assert state["attempts"][0].error == "" and research.outcome(state["attempts"][0]) == "0 web results"
     # the retry searches the reformulated question, not the router's own words
     assert web.queries == ["latest attacks", "prompt injection attacks reported recently"] * 2

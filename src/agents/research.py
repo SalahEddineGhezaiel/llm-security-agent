@@ -103,8 +103,9 @@ earlier searches: the technical term, a synonym, or a more general or more speci
 add facts. Output only the question."""
 
 ANSWER_PROMPT = SYSTEM_PROMPT + f"""
-A source can be a passage, an SQL result from the security database, or a web page. Give the date of each web page
-you use when the source has one.
+A source can be a passage, an SQL result from the security database, or a web page. A web page's own date is when it
+was published: write it only as "published <date>" or "reported on <date>", never as the date of an event. Give the
+date of an event only when the page's text states it.
 If the sources answer only part of the question, answer that part, then add one last line
 starting with "{NOT_COVERED}" that names the rest.
 Cite a source only for what it states itself: no examples or details of your own. Do not write a closing summary.
@@ -181,14 +182,16 @@ def table_text(table: QueryResult) -> str:
 
 def numbered_sources(state: ResearchState) -> list[tuple[Source, str]]:
     """The evidence as [1], [2]... with its text: the same numbers in every prompt and in FinalAnswer."""
-    found = [("document", source_label(c.model_dump()), c.id, c.text) for c in state["chunks"]]
-    found += [("sql", "Security database", r.sql, f"{r.sql}\n{r.table.row_count} rows:\n{table_text(r.table)}")
+    found = [("document", source_label(c.model_dump()), c.id, None, c.text) for c in state["chunks"]]
+    found += [("sql", "Security database", r.sql, None, f"{r.sql}\n{r.table.row_count} rows:\n{table_text(r.table)}")
               for r in state["sql_results"]]
-    # Title and date are in the text: what the critic and the judge read, so a true date is never "not in the source"
-    found += [("web", f"{r.title} ({r.published_date})" if r.published_date else r.title, r.url,
+    # Title and date are in the text: what the judge reads. The date is also kept apart (`published`), so the critic's
+    # date check can tell the page's own date from an event's date (step 8 fix).
+    found += [("web", f"{r.title} ({r.published_date})" if r.published_date else r.title, r.url, r.published_date,
                f"{r.title}." + (f" Published {r.published_date}." if r.published_date else "") + f" {r.content}")
               for r in state["web_results"]]
-    return [(Source(n=n, kind=kind, label=label, ref=ref), text) for n, (kind, label, ref, text) in enumerate(found, 1)]
+    return [(Source(n=n, kind=kind, label=label, ref=ref, published=published), text)
+            for n, (kind, label, ref, published, text) in enumerate(found, 1)]
 
 
 def evidence_text(state: ResearchState) -> str:

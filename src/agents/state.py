@@ -62,6 +62,7 @@ class Source(BaseModel):
     kind: Literal["document", "sql", "web"]
     label: str  # for people: title, pages and section, "Security database", or a web page's title and date
     ref: str  # for code: the chunk id, the SQL query, or the web page's URL
+    published: str | None = None  # a web page's publication date, as the search gave it: the critic's date check
 
 
 class FinalAnswer(BaseModel):

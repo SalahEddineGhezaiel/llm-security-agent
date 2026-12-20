@@ -106,6 +106,58 @@ def cited_text(claim: Claim, sources: list[tuple[Source, str]]) -> str:
     return "\n".join(f"{s.label}\n{text}" for s, text in sources if s.n in claim.cites)
 
 
+_MONTH = (r"(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?"
+          r"|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
+_DAY = r"(\d{1,2})(?:st|nd|rd|th)?"
+# Capitalized months only: "may" is a verb. A year must follow its day directly ("19 Oct 2026", "October 19, 2026").
+_DATES = re.compile(rf"\b{_DAY}\s+(?:of\s+)?{_MONTH}(?:,?\s+(\d{{4}}))?\b"  # 19 Oct 2026, 19th of October
+                    rf"|\b{_MONTH}\s+{_DAY}\b(?:,?\s+(\d{{4}})\b)?"  # October 19, 2026 / Oct 19th
+                    r"|\b(\d{4})-(\d{2})-(\d{2})\b")  # 2026-10-19
+MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+# How far before a date "published" or "reported" may stand: "published by Wired on 30 Oct 2026" (user, step 8 fix)
+DATE_WORDING = 5
+
+
+def dates(text: str) -> list[tuple[int, str, tuple[int, int, int | None]]]:
+    """Full dates (day and month, the year if given) as (where, the text, (month, day, year)). Month + year alone is not
+    one."""
+    found = []
+    for m in _DATES.finditer(text):
+        d1, m1, y1, m2, d2, y2, iy, im, id_ = m.groups()
+        month, day, year = ((MONTHS.index(m1[:3].lower()) + 1, d1, y1) if m1 else
+                            (MONTHS.index(m2[:3].lower()) + 1, d2, y2) if m2 else (int(im), id_, iy))
+        if 1 <= month <= 12 and 1 <= int(day) <= 31:
+            found.append((m.start(), m.group(), (month, int(day), int(year) if year else None)))
+    return found
+
+
+def same_day(a: tuple[int, int, int | None], b: tuple[int, int, int | None]) -> bool:
+    """A date written without its year matches on day and month."""
+    return a[:2] == b[:2] and None in (a[2], b[2]) or a == b
+
+
+def date_problems(claim: Claim, sources: list[tuple[Source, str]]) -> list[str]:
+    """Web claims only: the judge approved a page's own date written as the event's date, and a date the page does not
+    hold ("19 Oct 2026" for August 19), because the publication date is in the source text on purpose (step 8 fix).
+    A page's date is checked first: a page that prints its own date in its text (a byline) does not make it an event's
+    date."""
+    cited = [(s, text) for s, text in sources if s.n in claim.cites]
+    if not any(s.kind == "web" for s, _ in cited):
+        return []
+    problems = []
+    for start, written, day in dates(claim.text):
+        pages = [s for s, _ in cited if s.published and any(same_day(day, d) for *_, d in dates(s.published))]
+        if pages:
+            words = re.findall(r"\w+", claim.text[:start].lower())[-DATE_WORDING:]
+            if not {"published", "reported"} & set(words):
+                problems.append(f'- "{claim.text}" {claim.where()}: {written} is the date [{pages[0].n}] was published, '
+                                f'not the date of an event. Write "published {written}", or remove it.')
+        elif not any(same_day(day, d) for _, text in cited for *_, d in dates(text)):
+            problems.append(f'- "{claim.text}" {claim.where()}: the date {written} is not in the cited source. Give only '
+                            "a date the page states.")
+    return problems
+
+
 def code_checks(draft: str, sources: list[tuple[Source, str]]) -> str:
     """The free checks. draft: with normalized citations."""
     skip = gaps(draft)
@@ -114,9 +166,13 @@ def code_checks(draft: str, sources: list[tuple[Source, str]]) -> str:
     problems += [f'- No citation: "{s}" Cite its source or remove it.' for s in check["uncited"]]
     for claim in split_claims(draft):
         # A single digit is often a count ("these 3 incidents") that no source spells out: left to the judge
-        extra = {i for i in identifiers(claim.text) - identifiers(cited_text(claim, sources)) if len(i) > 1}
+        # A web claim's dates are left to date_problems, which reads every format ("19th", "2026-08-19" for August 19)
+        web = any(s.kind == "web" for s, _ in sources if s.n in claim.cites)
+        text = _DATES.sub(" ", claim.text) if web else claim.text
+        extra = {i for i in identifiers(text) - identifiers(cited_text(claim, sources)) if len(i) > 1}
         if extra and not set(claim.cites) & set(check["invalid"]):
             problems.append(f'- "{claim.text}" {claim.where()}: {", ".join(sorted(extra))} is not in the cited source.')
+        problems += date_problems(claim, sources)
     return "\n".join(problems)
 
 
