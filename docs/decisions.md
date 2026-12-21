@@ -616,3 +616,35 @@ Langfuse read back: run 2's root span holds the user's words, the history and `s
 - Groq: 12 requests on gpt-oss-20b (5 before, 7 after).
 - **Then, questions not in the prompt** (user request, once each): "What is data poisoning?", "What is a jailbreak?", "What is LLM07?" → all 3 `research` (LLM07 with `whole=false`, harmless: code takes the copied part, or the whole question with a fallback note). 3 more requests.
 - Known limit (user decision, no change): the rewrite goes through the old `groq` SDK, so its own 429 waits are not counted in `rate_limit_wait_s` nor capped by it.
+
+## 2026-12-21, step 10: the Streamlit UI on the graph
+
+### Scope (user decisions)
+- `src/ui/`: one chat page that calls the supervisor directly (`run` / `pending` / `resume`), no API. Multi-agent only, no single-agent switch. The root `app.py` (old RAG chat) stays unchanged as the classic RAG demo.
+- The turns live in `st.session_state` and go into `run(history=...)` through the existing `turn(state)`, so a refused message is never remembered. A page reload clears the chat; only a paused report survives.
+- No change to the agents. Not built: FastAPI, authentication, deployment, charts.
+
+### Two files
+`src/ui/app.py` = the page. `src/ui/steps.py` = what needs no Streamlit: the live progress, the ordered steps, one plain sentence per `StopReason` (a test checks that none is missing), and the human's decision.
+
+### What the State does not hold, and the watcher (plan approved by the user)
+- **Missing:** each worker's tool calls (the State keeps their names and number, not the queries and outcomes: a worker's own State is thrown away when it returns); past routing decisions (only the last one, but the findings give the others: worker, task, status, in order); and `pending` gives only the proposal, not the State.
+- **Fix without touching the agents:** `steps.watch` holds a LangChain callback in a ContextVar registered with `register_configure_hook`, so it is added to every run started in the block, subgraphs included. It gives the live step and each `retrieve` node's `Attempt`s. The handler is async on purpose: LangChain runs it on the event loop, so in Streamlit's script thread, the only one that may write to the page.
+- *Alternatives:* the State only (a plain spinner, no queries shown); an `on_step` argument in `supervisor.run` (a change to the agents).
+- A run reopened after a reload shows only the tool names.
+
+### The paused report
+- Its run id goes in the page address (`?run=<thread_id>`); after a reload, `pending` gives the proposal back. The address is cleared once decided.
+- The chat is locked while a report waits. "New conversation" unlocks it; the run can still be opened from its address or the CLI.
+- **Found in the browser: a double click on Approve saved the report twice.** On a click, Streamlit starts a new script thread without waiting for the running one, so both passed `not_waiting`. This is step 7's `shortcut:` (two simultaneous resumes), which a double click makes easy to hit. `steps.resume_once` holds one lock for the whole UI process: the second click waits, then is told that the run is finished. Still open: a CLI `--resume` at the same moment (another process), closed by the approval token planned after the presentation.
+
+### Safety of what is shown
+- **No image in an answer:** `![x](url)` becomes a link. A malicious page could get an image written into an answer, and the browser would send data to its server by loading it. HTML is already off in `st.markdown`.
+- Titles, queries and errors are escaped (`plain`); a web source shows its full address, so the site is visible.
+- The Langfuse notice is shown when tracing is on (step 6c's TODO).
+
+### Errors
+No Groq key → a message and the chat is disabled. MCP server down → the command to start it. **Found by a check:** a server that stops *during* a run raises `httpx.ConnectError` when the session closes, not `RuntimeError`; both are caught. (The CLI only catches the second: not changed, agents out of scope.)
+
+### Checks
+`tests/test_ui.py`: 26 tests with AppTest, offline runs behind the page (real graph, scripted models), the real `pending` / `resume` on a temporary checkpoint file. Fast suite 477 pass, slow 35 pass, ruff clean. The double-approval test fails without the lock. Also looked at in a real browser with scripted runs: live steps, the three kinds of sources, a paused report, a reload, a double click, "New conversation" during a run.

@@ -35,7 +35,7 @@ Received 2026-12-20 (the plan change is logged in `docs/decisions.md`). **Submis
 - **Bonus:** MCP (+1), an extra agent with its justification (+2, our Report agent), the second architecture implemented and compared (+2, single agent with 3 tools).
 - **Deliverables:** public GitHub repo (code, install and run instructions, dependencies, SQL scripts) and a report.
 
-Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5); web search + Web agent and the 3-tool single agent are built (step 8, with its date fix); conversation memory + input guardrail (step 9, 2026-12-21). Missing: the UI (step 10), the functional tests and the comparison (step 11), the repo and the report material (step 12). Chaining + synthesis (old step 8b) was dropped: future work in the report. Our names: Documents agent = `research` worker, SQL agent = `data` worker, Web agent = `web` worker.
+Where we stand (2026-12-20): documents, SQL (3 linked tables), orchestrator + Documents (research) and SQL (data) agents, Report agent, MCP, reformulation, reflection, state, errors, iteration limits and traceability are built (steps 1-7.5); web search + Web agent and the 3-tool single agent are built (step 8, with its date fix); conversation memory + input guardrail (step 9, 2026-12-21); the UI (step 10, 2026-12-21). Missing: the functional tests and the comparison (step 11), the repo and the report material (step 12). Chaining + synthesis (old step 8b) was dropped: future work in the report. Our names: Documents agent = `research` worker, SQL agent = `data` worker, Web agent = `web` worker.
 
 ## How we work together
 
@@ -202,6 +202,7 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - **A few injection tests** (from the old step 9): direct injections, and indirect ones: a malicious web result (fake Tavily) and a "poisoned" document that tries to make the agent call `save_report` or ignore its instructions. Show that they fail (no worker holds `save_report`; content is data). The poisoned document is a fake search result (the `found` fixture), not added to the real corpus (user decision, 2026-12-20): no baseline re-recording for it.
 
 ### Step 10: Streamlit UI
+**DONE (2026-12-21), see the handoff and `docs/decisions.md`.** `app.py` stays as the classic RAG demo (user decision).
 - `src/ui/`, calling the graph directly (no FastAPI): chat with memory, sources shown (documents, SQL rows, web URLs), agents and tools used, budget consumed, approve / edit / reject a paused report (`pending` / `resume`).
 - **TODOs from step 6c:** (1) the Langfuse notice: tell users their questions are sent to Langfuse, or turn tracing off for them. (2) Show `stop_reason` / `stop_detail` next to the answer: a budget stop doesn't say in the answer text which part is missing (6c question 6).
 - Show each step of a run (agent, tool call, outcome), not only the list of tools used (user decision, 2026-12-20).
@@ -246,7 +247,8 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2, `src/mcp_server/` in step 3, `src/agents/` in step 4 (critic in step 5). The RAG pipeline copied from `llm-security-rag`; all of it works today.)_
 
 **Entry points**
-- `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept until step 10 replaces it.
+- `src/ui/app.py`: the multi-agent chat page (step 10).
+- `app.py`: Streamlit chat over `src.rag.pipeline.ask` (sources, diagnostics, ablation switches). Kept as the classic RAG demo.
 - `python -m src.rag.ingest`: builds the index. `python -m src.rag.pipeline "q"`: one question from the terminal (prints the Langfuse trace link when tracing is on).
 - `python -m eval.run_eval [--no-llm]`: retrieval ablation + golden set (`eval/golden.json`). Writes `eval/results.{json,md}` (tracked files: restore with `git checkout` after a test run).
 
@@ -297,6 +299,10 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - Budgets: `GLOBAL_BUDGET` in the State; `Budget.local(...)` cuts a worker's limits to what is left, `Budget.add(...)` charges its usage back. `finish` joins the verified answers, renumbering citations with `report.merge`.
 - State: `SupervisorState` (+ `proposal`, `approval`, `saved`, `error` in step 7), `Finding`, `RouteDecision`, `ReportDraft`, **`Approval`** (the human's decision, validated: approve | edit | reject), `initial_supervisor_state` in `state.py`.
 
+**UI (`src/ui/`, step 10)**
+- `app.py`: the page. `st.session_state.chat` = one entry per question (`asked`, `state`, `calls`, `proposal`, `thread_id`, `error`); a waiting report also has `?run=<thread_id>` in the address. `ask` → `supervisor.run`, `decide` → `resume_once`.
+- `steps.py` (no Streamlit): **`watch(show)`** (context manager: calls `show(text)` at each step and yields the tool calls, one list per worker run; a LangChain callback, no change to the agents), **`steps(state, calls)`** (the run in order), `notices(state)` + `REASONS` (every `StopReason` in plain words), `resume_once` (`resume` behind a process-wide lock: a double click saved twice), `safe` (Markdown without images or formulas), `plain` (escaped text).
+
 **Agents (`src/agents/`, steps 4a to 5; diagram: `docs/research_graph.md`)**
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
   - `TOOLS` = the 3 tools since step 8 (`run` = the single agent); a worker gets one. The tool the router calls is the route. On a retry, a document or web search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled (falls back to `search_documents`, else `web_search`).
@@ -312,7 +318,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/test_supervisor.py`: every supervisor path with real worker graphs on the in-memory server and one scripted fake per role (its `run` helper pauses and resumes with `decisions`, default reject). `tests/test_memory_guard.py` (step 9): the guardrail both ways, memory, injections in a document / web page. `tests/test_hitl.py`: every approval path (approve, edit, reject, failed save, timeout, refused decision, resume from a new event loop on SQLite, unknown/finished thread, double approval, crash while saving, budget at the limit, waiting not charged, serializer allow-list). `tests/conftest.py` turns tracing off for every test and holds the shared `found` / `seeded` / `db` fixtures.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/test_supervisor.py`: every supervisor path with real worker graphs on the in-memory server and one scripted fake per role (its `run` helper pauses and resumes with `decisions`, default reject). `tests/test_memory_guard.py` (step 9): the guardrail both ways, memory, injections in a document / web page. `tests/test_hitl.py`: every approval path (approve, edit, reject, failed save, timeout, refused decision, resume from a new event loop on SQLite, unknown/finished thread, double approval, crash while saving, budget at the limit, waiting not charged, serializer allow-list). `tests/test_ui.py` (step 10): the page with Streamlit's AppTest over offline runs. `tests/conftest.py` turns tracing off for every test and holds the shared `found` / `seeded` / `db` fixtures.
 
 ## Commands
 ```
@@ -340,6 +346,7 @@ uv run python -m evals.judge_eval --label after  # the real judge on evals/judge
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
+uv run python -m streamlit run src/ui/app.py  # the multi-agent chat page, http://localhost:8501 (needs the MCP server running; `python -m` is required, or `src` is not found)
 uv run streamlit run app.py               # old RAG chat UI
 $env:LANGFUSE_TRACING_ENABLED="false"     # PowerShell: tracing off for this shell (use before the eval runs below)
 uv run python -m eval.run_eval --no-llm   # retrieval ablation, no API calls (overwrites eval/results.*)
@@ -366,8 +373,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 8 fix (web dates): DONE
 - Step 8b (chaining + synthesis): DROPPED (future work in the report)
 - Step 9 (conversation memory + input guardrail + injection tests): DONE
-- Step 10 (Streamlit UI on the graph): NEXT
-- Step 11a (functional tests, common question set): TODO
+- Step 10 (Streamlit UI on the graph): DONE
+- Step 11a (functional tests, common question set): NEXT
 - Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): TODO
 - Step 12 (README, secrets check, report material): TODO
 - **Submission: 2027-01-01**
@@ -376,6 +383,15 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 10 (2026-12-21): the Streamlit UI. Branch `step-10-streamlit-ui`.**
+- Built: `src/ui/app.py`, `src/ui/steps.py`, `tests/test_ui.py` (see "Existing code" and `docs/decisions.md`, step 10). `src/agents/` and the root `app.py` unchanged.
+- Run: start the MCP server, then `uv run python -m streamlit run src/ui/app.py`.
+- Found and fixed while building: a double click on Approve saved the report twice (`resume_once`); a server stopped during a run raises `httpx.ConnectError`; each `st.status` update closed the box.
+- Tests: fast 477 pass, slow 35 pass, ruff clean. AppTest runs one page at a time, so the double approval is tested on `resume_once` with two threads.
+- Live check: waiting for the user (3 questions through the page). Groq before it: gpt-oss-20b 67 left, gpt-oss-120b 97.
+- Known limits: a reload clears the chat (only a paused report survives); a run reopened after a reload shows the tool names, not the queries; a CLI `--resume` at the same moment as a click is not covered by the lock.
+- For step 11a: `watch` also gives the tool calls of a run (query and outcome), useful for the functional test table.
 
 **Step 9 (2026-12-21): conversation memory + input guardrail + injection tests. Branch `step-9-memory-guardrail`.**
 - Built (`docs/decisions.md`, step 9): `src/agents/guard.py` (`check(text)`: 4 rules + 2,000 characters, quotes removed first, a phrase counts only at a sentence start); `guard` and `rewrite` nodes before `supervisor` (`after_guard`, `after_rewrite`; refusal → `finish`, `stop_reason="guardrail"`, the fixed `BLOCKED` reply, 0 LLM calls); `rewrite` reuses `rewrite_question` and runs the guard again on its output; a failed rewrite falls back to the user's words (noted in `fallbacks`). State: `asked` (the user's words), `question` (what the agents see), `history`. `run(..., history=)`; `turn(state)` = the turn to keep (standalone question + answer; None for a refused message); CLI `--conversation NAME` (`storage/conversations/NAME.json`).
