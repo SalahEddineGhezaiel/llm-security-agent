@@ -101,8 +101,12 @@ SUPERVISOR_PROMPT = """You are the supervisor of a team that answers questions a
   asks for recent or current information, or when research or data found nothing on a question about LLM security.
   Never for a request that is not about LLM or AI security.
 - report: the user asks for a report to be written. Code then collects the findings and has the report written.
-- finish: the findings answer every part of the question, or nothing more can be found, or the request is not about
-  LLM or AI security (a greeting, "what can you do", anything else): code then replies.
+- finish: stop, no worker. finish never answers the question: code then joins the findings, or, with no findings,
+  sends a fixed reply saying what this assistant covers. Choose it only when the findings already answer every part
+  of the question, when nothing more can be found, or when the request is not about LLM or AI security (a greeting,
+  "what can you do", anything else).
+Every question about LLM or AI security needs at least one worker: with no findings yet, never finish on it. For
+example "What is indirect prompt injection?" goes to research.
 whole: true when the chosen worker alone can answer the user's entire question (the usual case); false when the
 question also needs another worker, for example "What is LLM05 and which incidents are linked to it?": research
 explains the risk, data lists the incidents; or "What is jailbreaking, and what recent attacks were reported?":
