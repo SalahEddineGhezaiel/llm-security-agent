@@ -1,8 +1,9 @@
 """The chat page of the multi-agent assistant. It calls the supervisor graph directly (no API).
 
 Start the MCP server first:  uv run python -m src.mcp_server.server
-Then, from the project root: uv run python -m streamlit run src/ui/app.py
-(`python -m` puts the project root on the path; a plain `streamlit run` does not find `src`.)
+Then, from the project root: uv run python -m streamlit run src/ui/app.py --server.address localhost
+(`python -m` puts the project root on the path; a plain `streamlit run` does not find `src`. `localhost`: the page has no
+login, and by default Streamlit is open to the whole network.)
 
 Streamlit runs this file from top to bottom at every click. What must survive is in st.session_state.chat: one entry
 per question, with the run's final State. A report waiting for its approval also has its run id in the page address

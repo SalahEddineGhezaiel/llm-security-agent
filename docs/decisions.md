@@ -642,6 +642,7 @@ Langfuse read back: run 2's root span holds the user's words, the history and `s
 - **No image in an answer:** `![x](url)` becomes a link. A malicious page could get an image written into an answer, and the browser would send data to its server by loading it. HTML is already off in `st.markdown`.
 - Titles, queries and errors are escaped (`plain`); a web source shows its full address, so the site is visible.
 - The Langfuse notice is shown when tracing is on (step 6c's TODO).
+- **Localhost only:** Streamlit listens on every network interface by default, and the page has no login (it can spend the Groq quota and approve reports). So the start command has `--server.address localhost`. Not in `.streamlit/config.toml`: the old `app.py` reads that file too.
 
 ### Errors
 No Groq key → a message and the chat is disabled. MCP server down → the command to start it. **Found by a check:** a server that stops *during* a run raises `httpx.ConnectError` when the session closes, not `RuntimeError`; both are caught. (The CLI only catches the second: not changed, agents out of scope.)

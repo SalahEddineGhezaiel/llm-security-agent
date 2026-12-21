@@ -346,7 +346,7 @@ uv run python -m evals.judge_eval --label after  # the real judge on evals/judge
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
-uv run python -m streamlit run src/ui/app.py  # the multi-agent chat page, http://localhost:8501 (needs the MCP server running; `python -m` is required, or `src` is not found)
+uv run python -m streamlit run src/ui/app.py --server.address localhost  # the multi-agent chat page, http://localhost:8501 (needs the MCP server running; `python -m` is required, or `src` is not found; no login, so localhost only)
 uv run streamlit run app.py               # old RAG chat UI
 $env:LANGFUSE_TRACING_ENABLED="false"     # PowerShell: tracing off for this shell (use before the eval runs below)
 uv run python -m eval.run_eval --no-llm   # retrieval ablation, no API calls (overwrites eval/results.*)
@@ -386,7 +386,7 @@ _(Newest first. One short block per finished step.)_
 
 **Step 10 (2026-12-21): the Streamlit UI. Branch `step-10-streamlit-ui`.**
 - Built: `src/ui/app.py`, `src/ui/steps.py`, `tests/test_ui.py` (see "Existing code" and `docs/decisions.md`, step 10). `src/agents/` and the root `app.py` unchanged.
-- Run: start the MCP server, then `uv run python -m streamlit run src/ui/app.py`.
+- Run: start the MCP server, then `uv run python -m streamlit run src/ui/app.py --server.address localhost`.
 - Found and fixed while building: a double click on Approve saved the report twice (`resume_once`); a server stopped during a run raises `httpx.ConnectError`; each `st.status` update closed the box.
 - Tests: fast 477 pass, slow 35 pass, ruff clean. AppTest runs one page at a time, so the double approval is tested on `resume_once` with two threads.
 - Live check: waiting for the user (3 questions through the page). Groq before it: gpt-oss-20b 67 left, gpt-oss-120b 97.
