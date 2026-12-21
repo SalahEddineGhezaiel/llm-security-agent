@@ -614,4 +614,5 @@ Langfuse read back: run 2's root span holds the user's words, the history and `s
 - **After:** the same 5 calls: **5/5 `research`** ("Need research."); "What is the capital of Australia?" 2/2 `finish` ("User asks non-LLM security. Should finish."). Fast suite 451 pass, ruff clean (no test reads the prompt's wording).
 - **Caveat:** the example in the prompt is the measured question itself, so 5/5 partly measures the example. Other short "What is X?" questions were not measured here: step 11b's routing accuracy covers them (its question set should include such questions, and not this exact one).
 - Groq: 12 requests on gpt-oss-20b (5 before, 7 after).
+- **Then, questions not in the prompt** (user request, once each): "What is data poisoning?", "What is a jailbreak?", "What is LLM07?" → all 3 `research` (LLM07 with `whole=false`, harmless: code takes the copied part, or the whole question with a fallback note). 3 more requests.
 - Known limit (user decision, no change): the rewrite goes through the old `groq` SDK, so its own 429 waits are not counted in `rate_limit_wait_s` nor capped by it.
