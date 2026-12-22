@@ -676,3 +676,17 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 - **Why:** the system's own model must not grade itself, and the Groq quota (100 requests a day per model) goes to the 3 systems.
 - **Alternative:** a Groq model as judge: no new key, but the same model family on both sides and a shared quota.
 - **To check when 11b starts:** Gemini's current free limits and its data terms (what happens to the questions, answers and source texts sent to it). Nothing is installed or chosen yet (package, model name, API key).
+
+## 2026-12-23, step 11a: functional tests and the common question set
+
+### Plan corrections (user decisions, 2026-12-22)
+- **Chaining is a course requirement** ("l'enchaînement et la combinaison des recherches"). Status written in CLAUDE.md after reading the code: partly built. The supervisor picks each worker after reading the earlier findings, but a finding's content never writes the next search (8b dropped). A limit for the report.
+- **No report requests in the common set:** classic RAG can't do them, and each costs 15-17 requests. Step 7's tests cover the approval.
+- **11b records failures, it doesn't tune:** only a bug that makes the measurement wrong is fixed. Why: fixing on the test questions and re-running would favor our systems.
+- **11b "Check before running" list** added, each with what the code does today. The report must justify the architecture. Dates: 11b starts by Dec 24-25, step 12 done by Dec 30.
+
+### Question set and test table
+- **`required_facts` / `optional_facts`** instead of one list: the 2 to 5 facts a fully correct answer needs, and details whose absence is not an error. Why: one long list would mark a correct short answer as incomplete.
+- **Web pages without a date:** the answer must not present their content as recent.
+- **Two columns in `evals/functional_tests.md`:** "Behavior" and "Claims checked by hand". Why: a wrong claim must stay visible, but it doesn't mean the tested behavior failed.
+- **Choices confirmed by the user:** u01 expects `data` (the incident is in the database, without a cost; extra searches are not a routing error); o01 is a security question outside LLM security, on purpose; d04 shares topics, not wording, with two golden questions.

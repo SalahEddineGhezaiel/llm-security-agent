@@ -28,7 +28,9 @@ It serves two purposes:
 ### Course requirements
 Received 2026-12-20 (the plan change is logged in `docs/decisions.md`). **Submission: 2027-01-01. The report is written in English.**
 - **Three required sources:** documents (reuse the old retriever), SQL (2-3 linked tables, read-only, generated queries with joins, filters and aggregations), web search (external, current information, with its sources shown).
-- **Architecture:** multi-agent (orchestrator + Documents, SQL and Web agents). LangChain + LangGraph, dynamic selection by the LLM, combining sources.
+- **Architecture:** multi-agent (orchestrator + Documents, SQL and Web agents). LangChain + LangGraph, dynamic selection by the LLM, combining **and chaining** searches ("l'enchaînement et la combinaison des recherches").
+  - *Chaining, real status: partly built.* Workers run one after another, and before each choice the supervisor sees every earlier finding (`supervisor.describe`: worker, task, status, the first 600 characters of the answer if it is evidence, otherwise why not). So a result can decide **which** worker runs next, or that the run stops (e.g. web after research found nothing). A report run's order is fixed, with no choice. Inside one agent, a retry is reformulated from what the grader says is missing; in the single agent it can go to another source.
+  - *Not built (8b dropped), a limit for the report:* using a result's **content** to write the next search. A worker's task must be words copied from the user's question (`is_copied`), and a worker never sees another worker's findings.
 - **Also required:** reformulation, reflection, state, conversation memory, errors, iteration limits, guardrails, traceability, a working UI.
 - **Functional tests:** each source alone, two then three combined, no result, errors, out of scope, memory.
 - **Comparison of classic RAG and Agentic RAG** on the same questions and conditions: answer quality, hallucinations, complex questions, average time, total input/output tokens, LLM calls. It must include a documents-only comparison, the added value of SQL and Web, tables, charts and a critical analysis.
@@ -211,15 +213,23 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 ### Step 11a: Functional tests + common question set
 - **Retrieval fixes dropped (user decision, 2026-12-20):** no exact search, no tie-breaker, no baseline re-recording. `pytest -m slow` can fail on a23 (Chroma's approximate search, step 4a's handoff): a known flaky test, not a regression. u04's order swap stays too.
 - **Functional tests** (required list): each source alone, two then three combined, no result, errors (tool down, Tavily error, budget, rate limit), out of scope, memory. Check that the Data agent writes queries with joins, filters and aggregations. Mostly with fakes (free); a few live. Save the results as a table for the report (test, sources, expected, result), including the live runs.
-- **The common question set** for 11b: `evals/scenarios.yaml`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the facts the answer must contain, and whether approval should be requested (the old step 10's default size: about 15).
+- **The common question set** for 11b: `evals/scenarios.json`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the required and optional facts. Exactly 15 standalone questions. No report requests: classic RAG can't do them and they cost 15-17 requests each; step 7's tests cover them.
 
 ### Step 11b: Classic RAG vs multi-agent vs single agent
+**Start by 2026-12-24/25.**
 - Same questions and conditions for the 3 systems: classic RAG (`src.rag.pipeline.ask`), the multi-agent supervisor, the single agent with 3 tools (`research.run`). Measure: answer quality, hallucinations (LLM-as-judge with a fixed prompt stored in the repo, plus hand checks), complex questions, average time, total input / output tokens, LLM calls; for the agents also routing and tool-selection accuracy. Include the documents-only comparison and the added value of SQL and Web.
 - **Conditions (user decision, 2026-12-20):** semantic cache off for classic RAG; the same answer model and settings for all systems; documents-only comparison = every system limited to `search_documents`; input and output tokens counted separately; the rate-limit wait measured for all systems and reported apart from execution time.
 - **Judge = Gemini, not Groq (user decision, 2026-12-22):** the 11b LLM-as-judge (answer quality, hallucinations) calls Gemini through LangChain, so the system's model doesn't grade itself and the Groq quota goes to the 3 systems. When 11b starts, check Gemini's current free limits and data terms (and the current LangChain package). The critic inside the agents stays on Groq.
 - **Saved per question** (one result file per question and system, skipped if already there), so a run can stop and continue over several days of Groq quota (top of this section: one question costs 1 to 17 requests, so plan the set around ~100 requests a day per model). Cache LLM responses while developing the runner.
-- Then tables and charts (`evals/results/`), and the critical analysis for the report. Fix the top failures and re-run if the quota allows. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
-- **Known limits to measure here** (from steps 6c and 7.5b):
+- Then tables and charts (`evals/results/`), and the critical analysis for the report. Record failures as limits for the report; fix only a bug that makes the measurement wrong. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
+- **Check before running** (what the code does today, checked 2026-12-22; nothing fixed yet):
+  - Input and output tokens available separately for the 3 systems. Today: classic RAG yes; both agents **no**, `Budget` keeps only the total, so the runner must read them from each reply.
+  - Classic RAG's rate-limit wait is measured. Today: **no**, the `groq` SDK waits silently.
+  - Same answer model settings everywhere. Today: yes (same model, temperature 0.1, `reasoning_effort="low"`).
+  - The supervisor and the single agent can be limited to `search_documents`. Today: single agent easy (`open_tools` + `build_graph`); supervisor **no switch**, and its prompt still offers data and web.
+  - A run stopped by a rate limit is not saved as a result: it is run again later.
+  - All systems answer a given web question on the same day.
+- **Known limits to mention in the report** (from steps 6c and 7.5b):
   - The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
   - The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
   - From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
@@ -231,9 +241,10 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
   - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
 
 ### Step 12: Repo and report material
+**Done by 2026-12-30** (submission 2027-01-01).
 - README: install and run instructions, dependencies, the SQL scripts (`src/data/schema.sql`, `seed.py`) and the SQLite database file itself (delivered with the scripts, user decision 2026-12-20), an architecture diagram, how each course concept is implemented (with file links), the 11b results tables, design decisions and limitations.
 - **Before making the repo public:** check for secrets in the code **and the git history** (e.g. a secret scanner over all commits); if one is found, stop and tell the user.
-- Material for the report (in English): problem statement, architecture, the agents and tools described, the bonus justifications (MCP, the Report agent, the single agent compared), the functional test results, the comparison tables, charts and critical analysis, conclusion, limits and perspectives.
+- Material for the report (in English): problem statement, architecture **and its justification (why multi-agent)**, the agents and tools described, the bonus justifications (MCP, the Report agent, the single agent compared), the functional test results, the comparison tables, charts and critical analysis, conclusion, limits and perspectives.
 
 ### After the presentation (not needed for the submission)
 - **FastAPI:** ask a question, get the status of a paused run, approve / reject a pending action (the UI would then call it).
