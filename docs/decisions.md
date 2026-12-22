@@ -690,3 +690,8 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 - **Web pages without a date:** the answer must not present their content as recent.
 - **Two columns in `evals/functional_tests.md`:** "Behavior" and "Claims checked by hand". Why: a wrong claim must stay visible, but it doesn't mean the tested behavior failed.
 - **Choices confirmed by the user:** u01 expects `data` (the incident is in the database, without a cost; extra searches are not a routing error); o01 is a security question outside LLM security, on purpose; d04 shares topics, not wording, with two golden questions.
+
+### Live runs (2026-12-23, supervisor, tracing on, one run each)
+- **(a) three sources:** research, data and web all verified and all in the answer. 7 claims: 4 yes, 3 partly, all 3 from the web part.
+- **(b) join + filter + aggregation:** the query has all three, but also `kind = 'incident'`, so 4 of the 8 incidents are missing and the answer doesn't say it. Behavior marked partial. Likely cause: the example "Real incidents (not research) since 2024" in `query_sql`'s description. Not fixed (this step changes no prompt); a limit for the report.
+- **(c) no result: not run yet.** 31 of the 50 allowed requests were used, and the user's rule needs 20 left.

@@ -1287,5 +1287,252 @@
    "no": 1
   },
   "note": "Confidence high on an answer that holds a wrong claim and its own 'Not covered by the sources:' line: finish sets high from retries and drafts only, and the line came from the writer, not the judge. Only 3 of the 6 items (1, 2, 5) are reported events; 3, 4 and 6 are general techniques."
+ },
+ {
+  "name": "step 11a live run (a): unbounded consumption, documents + SQL + web (supervisor)",
+  "recorded": "2026-12-23",
+  "trace_id": "9446c6bab70db85a50b2c1c20a23359d",
+  "system": "supervisor",
+  "question": "What is unbounded consumption in LLM apps, what real cases of it are in the database, and what LLMjacking attacks were reported recently?",
+  "answer": "Unbounded Consumption occurs when an LLM application permits excessive and uncontrolled inference operations, allowing attackers to disrupt availability, incur unsustainable financial costs, or steal intellectual property through model cloning by exploiting the lack of adequate controls over resource consumption[1].\n\n- 2024 | LLMjacking: stolen cloud credentials used to run LLMs | technique = resource abuse | Attackers used stolen cloud credentials to access hosted LLMs at the victim’s expense; Sysdig estimated the worst case at over $46,000 per day | source: https://sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack/[2]\n\n- Google Threat Intelligence Group (GTIG) and Mandiant reported multiple 2026 LLMjacking incidents in which attackers hijacked enterprise access to large‑language models, generating fraudulent AI‑billing charges exceeding $100,000 in a single day and, in some cases, cumulative charges of up to $1 million before the compromised access was revoked [3][5][7].  \n- The “Operation Bizarre Bazaar” campaign, first documented in early 2026, involved exposed AI infrastructure and recorded 35,000 attack sessions on honeypot systems between December 2025 and January 2026, averaging 972 attacks per day [3][6].  \n- A secondary campaign targeting Model Context Protocol (MCP) server endpoints accounted for 60 % of the total attack traffic on the same honeypot infrastructure by late January 2026, indicating attackers are also using MCP endpoints as LLM access vectors [6].  \n- Threat intelligence from Operation Bizarre Bazaar showed a 376 % rise in AI‑targeted credential theft from Q4 2025 to Q1 2026, with attackers stealing cloud API keys from public code repositories, IDE plugins, container images, and browser extensions, then reselling the keys on black‑market pools [4].  \n- “LLM Mixers” were identified as gateways that resell unauthorized LLM access to underground subscribers, forming part of the commercial market for hijacked AI services [5].",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "document",
+    "label": "OWASP Top 10 for LLM Applications 2026, p.38 — LLM06:2026 Unbounded Consumption",
+    "ref": "owasp-llm-top10-2026.pdf#p51",
+    "published": null,
+    "text": "Description Unbounded Consumption occurs when an LLM application allows excessive and uncontrolled inferences, enabling attackers to disrupt service availability, inflict unsustainable financial costs, or steal intellectual property through model cloning, all by exploiting a common class of vulnerability: the absence of adequate controls over how resources are consumed. The high computational demands of LLMs, particularly in cloud and pay-per-token environments, make them inherently susceptible to resource exploitation and unauthorized usage. A defining characteristic of this threat is cost asymmetry. Attackers can trigger disproportionately expensive computation at negligible cost to themselves, whether through crafted prompts, stolen credentials, or manipulated workflows. This risk is compounded by the growing adoption of extended-thinking and reasoning models with large or insufficiently constrained output budgets, multimodal models that substantially increase per-request compute costs, agentic architectures and tool-use protocols (such as MCP) that amplify a single request into cascading downstream operations, and shared inference infrastructure that introduces new supply-chain attack surfaces. Traditional request-rate limiting alone is no longer sufficient. Effective defense demands token-aware cost controls, hard spending caps, agent-level circuit breakers, and continuous cost-attribution monitoring."
+   },
+   {
+    "n": "2",
+    "kind": "sql",
+    "label": "Security database",
+    "ref": "SELECT year, title, risk_id, technique, summary, source_url FROM incidents WHERE technique = 'resource abuse' ORDER BY year;",
+    "published": null,
+    "text": "SELECT year, title, risk_id, technique, summary, source_url FROM incidents WHERE technique = 'resource abuse' ORDER BY year;\n1 rows:\nyear | title | risk_id | technique | summary | source_url\n2024 | LLMjacking: stolen cloud credentials used to run LLMs | LLM06 | resource abuse | Attackers used stolen cloud credentials to access hosted LLMs at the victim's expense; Sysdig estimated the worst case at over $46,000 per day. | https://sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack/"
+   },
+   {
+    "n": "3",
+    "kind": "web",
+    "label": "LLMjacking Attacks: How to Detect and Prevent Them (Wed, 04 Nov 2026 07:44:33 GMT)",
+    "ref": "https://www.hustletoai.com/blog/ai-agentic-systems-5/llmjacking-attacks-194",
+    "published": "Wed, 04 Nov 2026 07:44:33 GMT",
+    "text": "LLMjacking Attacks: How to Detect and Prevent Them. Published Wed, 04 Nov 2026 07:44:33 GMT. Unlike traditional attacks that focus on stealing data or installing malware, LLMjacking can turn a company's legitimate AI infrastructure into a revenue source for attackers.\n\nGoogle Threat Intelligence Group (GTIG) and Mandiant reported multiple LLMjacking incidents in 2026, including individual incidents with fraudulent resource charges exceeding $100,000 in a single day. In some investigations, cumulative charges reached $1 million before access was revoked. [...] \n# Why LLMjacking Matters in 2026\n## 1. AI usage can generate unexpected cloud bills\nThis creates a commercial market for unauthorized AI access.\n\n###### 4. Exposed AI endpoints are also being targeted\n\nThe threat is not limited to stolen cloud credentials.\n\nIn January 2026, Pillar Security reported Operation Bizarre Bazaar, a campaign involving exposed AI infrastructure. Its honeypots recorded 35,000 attack sessions between December 2025 and January 2026. [cut]"
+   },
+   {
+    "n": "4",
+    "kind": "web",
+    "label": "LLMjacking AI Compute Theft: Protect Your API Keys Now (Sat, 08 Aug 2026 00:00:00 GMT)",
+    "ref": "https://www.decryptiondigest.com/blog/llmjacking-ai-compute-theft-api-key-stolen-ollama",
+    "published": "Sat, 08 Aug 2026 00:00:00 GMT",
+    "text": "LLMjacking AI Compute Theft: Protect Your API Keys Now. Published Sat, 08 Aug 2026 00:00:00 GMT. # LLMjacking 2026: Attackers Drain $100K Daily From Stolen AI Accounts, 175K Ollama Servers Exposed\nLLMjacking AI compute theft cost one compromised enterprise $100,000 in AI billing charges in a single day, and attackers now run industrialized operations that simultaneously target 30-plus AI providers. AI-targeted credential theft rose 376% from Q4 2025 to Q1 2026, according to threat intelligence from Operation Bizarre Bazaar. [...] The attack class has matured from opportunistic key grabs into a commercial market that also logs every prompt submitted through stolen access and sells those reasoning traces to competitor AI labs for model distillation.\n\nLLMjacking attacks follow three distinct paths. The first targets cloud API keys exposed in GitHub repositories, IDE plugins, container images, and browser extensions. [...] Automated scanners run continuously across public code hosting, validating stolen credentials in real time and routing active keys into black-market resale pools. [cut]"
+   },
+   {
+    "n": "5",
+    "kind": "web",
+    "label": "Mandiant details LLMJacking attacks that can cost victims over… (Mon, 02 Nov 2026 16:52:00 GMT)",
+    "ref": "https://letsdatascience.com/news/mandiant-details-llmjacking-attacks-that-can-cost-victims-ov-5fcecaa4",
+    "published": "Mon, 02 Nov 2026 16:52:00 GMT",
+    "text": "Mandiant details LLMJacking attacks that can cost victims over…. Published Mon, 02 Nov 2026 16:52:00 GMT. # Mandiant details LLMJacking attacks that can cost victims over $100,000 a day\nGoogle's Mandiant and Google Threat Intelligence Group reported on November 2, 2026 that attackers hijacked enterprise access to large language models in multiple 2026 incidents. Mandiant observed fraudulent charges above $100,000 USD in a single day, and cumulative charges at some organizations reached $1 million USD before access was revoked. The post also describes \"LLM Mixers\", gateways that resell unauthorized LLM access to underground subscribers. [...] Google's Mandiant and Google Threat Intelligence Group (GTIG) published research on November 2, 2026 on \"LLMJacking.\" In multiple 2026 incidents, threat actors hijacked enterprise access to large language models. Mandiant says individual incidents produced fraudulent charges above $100,000 USD in a single day.\n\n### LLMJacking incidents at a glance\n\nAccording to the Google Cloud blog post, the intrusions spanned a variety of cloud and LLM providers. [cut]"
+   },
+   {
+    "n": "6",
+    "kind": "web",
+    "label": "LLMjacking: AI Model Hijacking Reaches Black Market Scale – Lab Space (Sun, 15 Mar 2026 14:11:41 GMT)",
+    "ref": "https://labs.cloudsecurityalliance.org/research/csa-research-note-llmjacking-black-market-ai-model-hijacking",
+    "published": "Sun, 15 Mar 2026 14:11:41 GMT",
+    "text": "LLMjacking: AI Model Hijacking Reaches Black Market Scale – Lab Space. Published Sun, 15 Mar 2026 14:11:41 GMT. # LLMjacking: AI Model Hijacking Reaches Black Market Scale\n## Key Takeaways\n- Operation Bizarre Bazaar, jointly reported by Sysdig and Pillar Security Research in February 2026 \\\\, is the first publicly documented LLMjacking campaign to feature systematic attribution, full supply chain documentation, and confirmed marketplace monetization: researchers captured 35,000 attack sessions between December 2025 and January 2026 (averaging 972 attacks per day) against honeypot infrastructure \\. [...] \n- A secondary MCP-focused campaign, distinct from the primary LLMjacking operation, accounted for 60% of total attack traffic against honeypot infrastructure by late January 2026, suggesting that attackers have begun targeting Model Context Protocol server endpoints as both an LLM access vector and a potential lateral movement pathway into broader enterprise infrastructure \\."
+   },
+   {
+    "n": "7",
+    "kind": "web",
+    "label": "LLMjacking 2026: How Stolen API Keys Generated $1M in Cloud AI Charges (Wed, 04 Nov 2026 00:08:08 GMT)",
+    "ref": "https://aviatrix.ai/threat-research-center/google-llmjacking-attacks-1-million-cloud-ai-charges-2026",
+    "published": "Wed, 04 Nov 2026 00:08:08 GMT",
+    "text": "LLMjacking 2026: How Stolen API Keys Generated $1M in Cloud AI Charges. Published Wed, 04 Nov 2026 00:08:08 GMT. # Executive Summary\nIn 2026, Google's Threat Intelligence Group and Mandiant documented a surge in LLMjacking attacks, in which two coordinated threat clusters compromise enterprise cloud LLM infrastructure by stealing API keys, harvesting exposed endpoints, and reselling unauthorized access through proxy services called LLM mixers."
+   }
+  ],
+  "run": {
+   "llm_calls": 21,
+   "tokens": 28476,
+   "rate_limit_wait_s": 66,
+   "confidence": "medium",
+   "stop_reason": null,
+   "agents": [
+    "supervisor",
+    "research",
+    "data",
+    "web"
+   ],
+   "tools": [
+    "search_documents",
+    "query_sql",
+    "web_search"
+   ],
+   "fallback_calls": 1
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "Unbounded Consumption occurs when an LLM application permits excessive and uncontrolled inference operations, allowing attackers to disrupt availability, incur unsustainable financial costs, or steal intellectual property through model cloning by exploiting the lack of adequate controls over resource consumption",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "2",
+    "claim": "2024 | LLMjacking: stolen cloud credentials used to run LLMs | technique = resource abuse | Attackers used stolen cloud credentials to access hosted LLMs at the victim’s expense; Sysdig estimated the worst case at over $46,000 per day | source: https://sysdig.com/blog/llmjacking-stolen-cloud-credentials-used-in-new-ai-attack/",
+    "cites": [
+     "2"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": "the only row filed under LLM06, as expected; the answer pastes the row almost raw"
+   },
+   {
+    "n": "3",
+    "claim": "Google Threat Intelligence Group (GTIG) and Mandiant reported multiple 2026 LLMjacking incidents in which attackers hijacked enterprise access to large‑language models, generating fraudulent AI‑billing charges exceeding $100,000 in a single day and, in some cases, cumulative charges of up to $1 million before the compromised access was revoked",
+    "cites": [
+     "3",
+     "5",
+     "7"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "4",
+    "claim": "The “Operation Bizarre Bazaar” campaign, first documented in early 2026, involved exposed AI infrastructure and recorded 35,000 attack sessions on honeypot systems between December 2025 and January 2026, averaging 972 attacks per day",
+    "cites": [
+     "3",
+     "6"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "5",
+    "claim": "A secondary campaign targeting Model Context Protocol (MCP) server endpoints accounted for 60 % of the total attack traffic on the same honeypot infrastructure by late January 2026, indicating attackers are also using MCP endpoints as LLM access vectors",
+    "cites": [
+     "6"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[6] says the campaign is distinct from the LLMjacking operation and only suggests that attackers have begun targeting MCP endpoints; the claim says it indicates they are doing it"
+   },
+   {
+    "n": "6",
+    "claim": "Threat intelligence from Operation Bizarre Bazaar showed a 376 % rise in AI‑targeted credential theft from Q4 2025 to Q1 2026, with attackers stealing cloud API keys from public code repositories, IDE plugins, container images, and browser extensions, then reselling the keys on black‑market pools",
+    "cites": [
+     "4"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "the 376% figure is right; the page describes the stolen-key sources as a general LLMjacking path, not as findings of Operation Bizarre Bazaar"
+   },
+   {
+    "n": "7",
+    "claim": "“LLM Mixers” were identified as gateways that resell unauthorized LLM access to underground subscribers, forming part of the commercial market for hijacked AI services",
+    "cites": [
+     "5"
+    ],
+    "judge": "approved",
+    "by_hand": "partly",
+    "why": "[5] supports the definition of LLM Mixers; 'part of the commercial market' is in other pages ([3], [4]), not in the cited one"
+   }
+  ],
+  "summary_by_hand": {
+   "yes": 4,
+   "partly": 3,
+   "no": 0
+  },
+  "note": "The three workers ran and all three are in the answer, each part with its own sources. The 3 partly claims are all web claims: a dropped hedge, two facts of one page joined, an uncited addition."
+ },
+ {
+  "name": "step 11a live run (b): 2024 incidents per risk, join + filter + aggregation (supervisor, data)",
+  "recorded": "2026-12-23",
+  "trace_id": "845983ed843b2c4e95a93e5a3f8e7b7d",
+  "system": "supervisor",
+  "question": "How many 2024 incidents does the database have for each OWASP risk? Give the risk names.",
+  "answer": "- Prompt Injection – 1 incident [1]  \n- Supply Chain – 1 incident [1]  \n- Unbounded Consumption – 1 incident [1]  \n- Misinformation – 1 incident [1]",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "sql",
+    "label": "Security database",
+    "ref": "SELECT r.id, r.name, COUNT(*) AS incident_count FROM incidents i JOIN owasp_llm_risks r ON i.risk_id = r.id WHERE i.kind='incident' AND i.year=2024 GROUP BY r.id, r.name ORDER BY incident_count DESC;",
+    "published": null,
+    "text": "SELECT r.id, r.name, COUNT(*) AS incident_count FROM incidents i JOIN owasp_llm_risks r ON i.risk_id = r.id WHERE i.kind='incident' AND i.year=2024 GROUP BY r.id, r.name ORDER BY incident_count DESC;\n4 rows:\nid | name | incident_count\nLLM01 | Prompt Injection | 1\nLLM04 | Supply Chain | 1\nLLM06 | Unbounded Consumption | 1\nLLM07 | Misinformation | 1"
+   }
+  ],
+  "run": {
+   "llm_calls": 7,
+   "tokens": 6420,
+   "rate_limit_wait_s": 6,
+   "confidence": "medium",
+   "stop_reason": null,
+   "agents": [
+    "supervisor",
+    "data"
+   ],
+   "tools": [
+    "query_sql"
+   ],
+   "fallback_calls": 0
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "Prompt Injection: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "2",
+    "claim": "Supply Chain: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "3",
+    "claim": "Unbounded Consumption: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "4",
+    "claim": "Misinformation: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   }
+  ],
+  "summary_by_hand": {
+   "yes": 4,
+   "partly": 0,
+   "no": 0
+  },
+  "note": "Incomplete, not wrong: the model added kind = 'incident', so the 4 research cases of 2024 are missing (LLM10: 2, LLM05: 1, LLM09: 1): 4 of 7 risks, 4 of 8 rows. The answer doesn't say so; only the SQL shown as its source does. Grader and judge accepted it. Likely cause: query_sql's description has the close example 'Real incidents (not research) since 2024' with that filter."
  }
 ]
