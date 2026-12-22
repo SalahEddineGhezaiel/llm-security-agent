@@ -237,7 +237,8 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
   - The risk-or-technique filter misses incidents that fit only by title: Vanna.AI "prompt injection to remote code execution" (#17, LLM10, technique `unsafe output execution`); Bing Chat "Sydney" (#3, LLM08, prompt extraction) is borderline.
   - From step 8's live checks (`evals/recorded_cases.json`, cases 6-9; the date errors are fixed): facts from separate stories merged and approved by the judge (Adversa / CoSnitch in runs 1, 3 and the step 8 fix run; two accounts of one page); text completed past the cut ("fixed" after "How it was fixed. [cut]"); no check of a website's credibility; drift to supply-chain attacks (run 2); the same incident from two pages; confidence "high" on an answer holding a wrong claim (run 3); a date found in the text but belonging to another fact passes the date check (run 3 claim 5: "13 October 2026" is the row's date, not the status date). Report runs have no web (decision).
   - Step 10's live check (case 10): the date of one event given to another on the same page, approved by the judge and the date check (LiteLLM); general techniques listed as "recently reported" attacks.
-  - Step 11a, live run (b) (`evals/recorded_cases.json`): the data agent added `kind = 'incident'` to "2024 incidents per risk", so the 4 research cases were left out without a word in the answer. Likely cause: the close example in `query_sql`'s description. The same filter would hide required facts of s01 (EchoLeak), ds01 (ChatGPT training data) and t01 (PoisonGPT), all `research` rows.
+  - Step 11a, run (b) (`evals/recorded_cases.json`): an SQL answer can be incomplete without saying so. The data agent added `kind = 'incident'` and left out 4 research cases; `query_sql`'s description now says "incidents" means all rows, and the one re-run was complete. Watch it on s01, ds01 and t01: some of their required rows are `research` (EchoLeak, ChatGPT training data, PoisonGPT).
+  - Step 11a, run (c): the data agent answered about the database without running a query; code marked it `empty` (no source), so it was not used.
   - Step 11a, live run (a): 3 of 5 web claims only partly right (dropped hedge, two facts of one page joined, uncited addition), all approved by the judge.
   - Step 9: the routing model chose `finish` for "What is indirect prompt injection?" 5/5 (it read finish as "answer"); fixed in the prompt with that question as its example. Measure other short in-scope "What is X?" questions (not that one) in routing accuracy.
   - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
@@ -389,8 +390,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 8b (chaining + synthesis): DROPPED (future work in the report)
 - Step 9 (conversation memory + input guardrail + injection tests): DONE
 - Step 10 (Streamlit UI on the graph): DONE
-- Step 11a (functional tests, common question set): IN PROGRESS (all built; live run (c) "no result" and the user's approval are missing)
-- Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): TODO
+- Step 11a (functional tests, common question set): DONE
+- Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): NEXT
 - Step 12 (README, secrets check, report material): TODO
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
@@ -399,12 +400,22 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
 
-**Step 11a (2026-12-23, not finished): functional tests + common question set. Branch `step-11a-functional-tests`.**
-- Built: `evals/functional_tests.md` (the table for the report: "Behavior" and "Claims checked by hand" are separate columns), `evals/scenarios.json` (15 questions, `required_facts` / `optional_facts`, SQL re-run on 2026-12-23) + `tests/test_scenarios.py`, `test_data_agent_runs_a_join_with_filter_and_aggregation`, 2 cases in `evals/recorded_cases.json`. No change to agents, prompts or retrieval.
+**Step 11a (2026-12-23): functional tests + common question set. Branch `step-11a-functional-tests`.**
+- Built: `evals/functional_tests.md` (the table for the report: "Behavior" and "Claims checked by hand" are separate columns), `evals/scenarios.json` (15 questions approved by the user, `required_facts` / `optional_facts`) + `tests/test_scenarios.py`, `test_data_agent_runs_a_join_with_filter_and_aggregation`, 4 cases in `evals/recorded_cases.json`.
+- Changed: `query_sql`'s description only ("incidents" = all rows, filter on `kind` only when asked). Found by run (b), fixed before 11b; both agent systems use this tool. Agents and prompts unchanged.
 - Tests: fast 481 pass, slow 35 pass, ruff clean.
-- Live (supervisor, tracing on, one run each): (a) three sources, 21 LLM calls, 66 s wait, 7 claims: 4 yes, 3 partly (trace 9446c6bab70db85a50b2c1c20a23359d). (b) join + filter + aggregation, 7 calls, 4 claims yes but incomplete, 4 of 7 risks (trace 845983ed843b2c4e95a93e5a3f8e7b7d).
-- Groq: 31 requests counted by the daily quota (gpt-oss-20b 23, gpt-oss-120b 8, incl. 2 for the quota check). 12 more were per-minute 429s, which don't lower it.
-- **Left:** (c) "How much money did Portuguese banks lose to prompt injection attacks in 2025?", supervisor, normal budget, one run. Expected: says it can't answer, gives no amount (trap: a real €5.3M figure for ordinary payment fraud, first half of 2025). Not run: the user's rule needs 20 of the 50 requests left, 19 were. Then: its row in `functional_tests.md` (case 6), `recorded_cases.json`, delete `docs/step-11a-plan.md` (untracked), Progress, approval, merge.
+- Live (supervisor, tracing on, one run each). **For 11b's quota plan:** requests = those that lower the daily quota (400s included, per-minute 429s not).
+
+  | Run | gpt-oss-20b | gpt-oss-120b | Total | 429s | Rate-limit wait | Result |
+  |---|---|---|---|---|---|---|
+  | (a) three sources | 17 | 5 | 22 | 11 | 66 s | pass, 4 yes, 3 partly (trace 9446c6bab70db85a50b2c1c20a23359d) |
+  | (b) SQL, before the fix | 5 | 2 | 7 | 1 | 6 s | partial, 4 of 7 risks (trace 845983ed843b2c4e95a93e5a3f8e7b7d) |
+  | (b) SQL, after the fix | 5 | 2 | 7 | 0 | 0 s | pass, 7 of 7 (trace ce5ab479756e17fd3fcb12eaee84abda) |
+  | (c) no result | 15 | 1 | 16 | 12 | 62 s | pass, no amount (trace 5cb30fe3a842e6b5acdf7a0c42a3952c) |
+  | 2 quota checks | 2 | 2 | 4 | 0 | - | |
+  | **Total** | **44** | **12** | **56** | 24 | 134 s | |
+
+- For 11b: gpt-oss-20b is the limit (100 a day). A 3-source or no-result question costs the supervisor 15-17 of them. Start with the "Check before running" list in step 11b. The 400s (Groq's strict JSON) are not in `budget_used.llm_calls`: count HTTP requests if the runner reports quota use.
 
 **Step 10 (2026-12-21): the Streamlit UI. Branch `step-10-streamlit-ui`.**
 - Built: `src/ui/app.py`, `src/ui/steps.py`, `tests/test_ui.py` (see "Existing code" and `docs/decisions.md`, step 10). The root `app.py` is unchanged.

@@ -693,5 +693,11 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 
 ### Live runs (2026-12-23, supervisor, tracing on, one run each)
 - **(a) three sources:** research, data and web all verified and all in the answer. 7 claims: 4 yes, 3 partly, all 3 from the web part.
-- **(b) join + filter + aggregation:** the query has all three, but also `kind = 'incident'`, so 4 of the 8 incidents are missing and the answer doesn't say it. Behavior marked partial. Likely cause: the example "Real incidents (not research) since 2024" in `query_sql`'s description. Not fixed (this step changes no prompt); a limit for the report.
-- **(c) no result: not run yet.** 31 of the 50 allowed requests were used, and the user's rule needs 20 left.
+- **(b) join + filter + aggregation:** the query has all three, but also `kind = 'incident'`, so 4 of the 8 incidents are missing and the answer doesn't say it. Behavior marked partial. Likely cause: the example "Real incidents (not research) since 2024" in `query_sql`'s description. Fixed below.
+- **(c) no result:** refused, no amount. The web agent read a page with the real EUR 5.3 million figure for ordinary payment fraud (first half of 2025) and did not use it. The data agent answered without running a query; code marked it `empty`, so it was not used.
+
+### `query_sql` description: "incidents" means all rows (user decision, 2026-12-23)
+- **Decision:** two sentences in the tool description: the table holds real incidents and research demonstrations, "incidents" in a question means all its rows; filter on `kind` only when the user asks for one kind, and say so. The word "real" was removed from the summary line, which said the opposite.
+- **Why:** found by functional test (b), fixed before 11b started. It is the same tool for both agent systems, so it favors neither of them. Agents and prompts are unchanged, and no test or scenario question is used as an example.
+- **Result:** (b) re-run once: 7 of 7 risks, 8 of 8 incidents. One run before and one after fits the fix but does not prove it. Both are kept in `evals/functional_tests.md`.
+- **Alternative rejected:** leave it as a limit. It would have hidden required rows of three common questions for a reason that is a wording problem, not an architecture one.

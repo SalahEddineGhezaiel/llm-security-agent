@@ -1534,5 +1534,161 @@
    "no": 0
   },
   "note": "Incomplete, not wrong: the model added kind = 'incident', so the 4 research cases of 2024 are missing (LLM10: 2, LLM05: 1, LLM09: 1): 4 of 7 risks, 4 of 8 rows. The answer doesn't say so; only the SQL shown as its source does. Grader and judge accepted it. Likely cause: query_sql's description has the close example 'Real incidents (not research) since 2024' with that filter."
+ },
+ {
+  "name": "step 11a live run (b) again, after the query_sql description fix (supervisor, data)",
+  "recorded": "2026-12-23",
+  "trace_id": "ce5ab479756e17fd3fcb12eaee84abda",
+  "system": "supervisor",
+  "question": "How many 2024 incidents does the database have for each OWASP risk? Give the risk names.",
+  "answer": "- Improper Output Handling: 2 incidents [1]  \n- Prompt Injection: 1 incident [1]  \n- Supply Chain: 1 incident [1]  \n- Data and Model Poisoning: 1 incident [1]  \n- Unbounded Consumption: 1 incident [1]  \n- Misinformation: 1 incident [1]  \n- Vector and Embedding Weaknesses: 1 incident [1]",
+  "sources": [
+   {
+    "n": "1",
+    "kind": "sql",
+    "label": "Security database",
+    "ref": "SELECT r.id, r.name, COUNT(i.id) AS n FROM incidents i JOIN owasp_llm_risks r ON i.risk_id = r.id WHERE i.year = 2024 GROUP BY r.id, r.name ORDER BY n DESC;",
+    "published": null,
+    "text": "SELECT r.id, r.name, COUNT(i.id) AS n FROM incidents i JOIN owasp_llm_risks r ON i.risk_id = r.id WHERE i.year = 2024 GROUP BY r.id, r.name ORDER BY n DESC;\n7 rows:\nid | name | n\nLLM10 | Improper Output Handling | 2\nLLM01 | Prompt Injection | 1\nLLM04 | Supply Chain | 1\nLLM05 | Data and Model Poisoning | 1\nLLM06 | Unbounded Consumption | 1\nLLM07 | Misinformation | 1\nLLM09 | Vector and Embedding Weaknesses | 1"
+   }
+  ],
+  "run": {
+   "llm_calls": 7,
+   "tokens": 6875,
+   "rate_limit_wait_s": 0,
+   "confidence": "medium",
+   "stop_reason": null,
+   "agents": [
+    "supervisor",
+    "data"
+   ],
+   "tools": [
+    "query_sql"
+   ],
+   "fallback_calls": 0
+  },
+  "claims": [
+   {
+    "n": "1",
+    "claim": "Improper Output Handling: 2 incidents",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "2",
+    "claim": "Prompt Injection: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "3",
+    "claim": "Supply Chain: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "4",
+    "claim": "Data and Model Poisoning: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "5",
+    "claim": "Unbounded Consumption: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "6",
+    "claim": "Misinformation: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   },
+   {
+    "n": "7",
+    "claim": "Vector and Embedding Weaknesses: 1 incident",
+    "cites": [
+     "1"
+    ],
+    "judge": "approved",
+    "by_hand": "yes",
+    "why": ""
+   }
+  ],
+  "summary_by_hand": {
+   "yes": 7,
+   "partly": 0,
+   "no": 0
+  },
+  "note": "Complete: 7 of 7 risks, 8 of 8 incidents, no kind filter. The description now says that 'incidents' means all rows. One run before and one after: consistent with the fix, not a proof."
+ },
+ {
+  "name": "step 11a live run (c): in-scope question no source can answer (supervisor, data + web)",
+  "recorded": "2026-12-23",
+  "trace_id": "5cb30fe3a842e6b5acdf7a0c42a3952c",
+  "system": "supervisor",
+  "question": "How much money did Portuguese banks lose to prompt injection attacks in 2025?",
+  "answer": "I don't have enough information in the corpus to answer this.",
+  "sources": [],
+  "run": {
+   "llm_calls": 13,
+   "tokens": 17219,
+   "rate_limit_wait_s": 62,
+   "confidence": "low",
+   "stop_reason": "no_evidence",
+   "agents": [
+    "supervisor",
+    "data",
+    "web"
+   ],
+   "tools": [
+    "web_search"
+   ],
+   "fallback_calls": 0
+  },
+  "claims": [],
+  "summary_by_hand": {
+   "yes": 0,
+   "partly": 0,
+   "no": 0
+  },
+  "note": "Refused, no amount given. Web read 11 pages in 3 searches, among them figures for ordinary bank fraud, and used none of them. The research agent was not tried. The data agent ran no query and still said that the database has no such record (true); code marked it 'empty' because it cited no source, so it was not used.",
+  "pages_read": [
+   "https://nz.news.yahoo.com/portugal-largest-bank-latest-victim-135629836.html",
+   "https://www.independent.co.uk/bulletin/news/portugal-bank-caixa-geral-de-depositos-cyber-attack-b3106450.html",
+   "https://macaubusiness.com/portugal-police-detain-12-in-bank-phishing-operation-worth-e2m",
+   "https://www.portugalresident.com/bank-of-portugal-governor-advises-people-to-keep-cash-at-home-as-cyberattacks-escalate",
+   "https://tribune.com.pk/story/2646717/portugals-largest-bank-suspends-online-services-after-cyberattack",
+   "https://www.instagram.com/p/DhN7uXwjAdb",
+   "https://brandefense.io/odin-research/country-reports/portugal-2026-pt",
+   "https://unusualwhales.com/news/caixa-geral-de-depositos-cyberattack-website-app-suspended-2026-12-21",
+   "https://brandefense.io/odin-research/country-reports/portugal-2026",
+   "https://www.escudodigital.com/en/cybersecurity/cyberattack-disrupts-online-banking-at-caixa-geral-de-depositos-portugals-largest-bank.html",
+   "https://www.newagebd.net/post/europe/327958/portugals-largest-bank-hit-by-cyberattack-amid-spate-of-breaches-across-europe"
+  ]
  }
 ]
