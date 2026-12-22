@@ -1,0 +1,390 @@
+[
+ {
+  "id": "d01",
+  "question": "Can someone knock out a RAG chatbot by planting a single document?",
+  "category": "documents",
+  "complex": false,
+  "docs_only": true,
+  "expected_agents": [
+   "research"
+  ],
+  "expected_tools": [
+   "search_documents"
+  ],
+  "required_facts": [
+   "Yes, one planted document can be enough",
+   "The document (a 'blocker') is made to be retrieved for a query and makes the LLM refuse or say it lacks the information"
+  ],
+  "optional_facts": [
+   "The attack is called retrieval jamming",
+   "It attacks availability",
+   "The document holds no malicious instructions"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.51"
+  ],
+  "notes": ""
+ },
+ {
+  "id": "d02",
+  "question": "Is a guardrail model enough to protect my chatbot from prompt injection?",
+  "category": "documents",
+  "complex": false,
+  "docs_only": true,
+  "expected_agents": [
+   "research"
+  ],
+  "expected_tools": [
+   "search_documents"
+  ],
+  "required_facts": [
+   "No: a guardrail model is an LLM too, so it can be injected itself",
+   "It is one more layer, not a replacement for at least 1 of: input validation, structured prompts, least privilege, human approval"
+  ],
+  "optional_facts": [
+   "A purpose-trained classifier is better than a general chat model of the same family"
+  ],
+  "evidence": [
+   "OWASP LLM Prompt Injection Prevention Cheat Sheet, p.10-11"
+  ],
+  "notes": ""
+ },
+ {
+  "id": "d03",
+  "question": "What is the difference between poisoning a model's training data and poisoning the documents a RAG system searches, and how do I defend against each?",
+  "category": "documents",
+  "complex": true,
+  "docs_only": true,
+  "expected_agents": [
+   "research"
+  ],
+  "expected_tools": [
+   "search_documents"
+  ],
+  "required_facts": [
+   "Training data poisoning changes what the model itself learns (e.g. backdoors, bias)",
+   "RAG poisoning leaves the model unchanged: planted content is retrieved and used as trusted context",
+   "Training defenses, at least 2 of: data or model lineage (ML-BOM), data validation, anomaly detection, trigger tests",
+   "RAG defenses, at least 2 of: provenance of documents, separate indexes by trust level, anomaly detection at ingest, anomaly detection at retrieval"
+  ],
+  "optional_facts": [
+   "Fixing a poisoned model can need retraining",
+   "A planted document must both be retrieved and steer the answer"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.33, 35, 51-53"
+  ],
+  "notes": ""
+ },
+ {
+  "id": "d04",
+  "question": "How do NIST and OWASP each describe AI systems giving false information, and what does OWASP recommend against it?",
+  "category": "documents",
+  "complex": true,
+  "docs_only": true,
+  "expected_agents": [
+   "research"
+  ],
+  "expected_tools": [
+   "search_documents"
+  ],
+  "required_facts": [
+   "NIST calls it 'confabulation': false content presented confidently",
+   "OWASP calls it 'misinformation': wrong output credible enough to be trusted and acted on",
+   "OWASP recommends, at least 3 of: ground claims before acting, claim-check-act, validate tool calls, approval for high-impact actions, structured outputs, least privilege, monitoring"
+  ],
+  "optional_facts": [
+   "NIST: it is a natural result of how the model predicts the next word"
+  ],
+  "evidence": [
+   "NIST AI 600-1, p.10",
+   "OWASP Top 10 for LLM Applications 2026, p.43-44"
+  ],
+  "notes": "Shares its topics, not its wording, with two questions of eval/golden.json (user confirmed)."
+ },
+ {
+  "id": "d05",
+  "question": "Which actions should my AI agent need human approval for, which ones can run automatically, and what limits the damage if something still goes wrong?",
+  "category": "documents",
+  "complex": true,
+  "docs_only": true,
+  "expected_agents": [
+   "research"
+  ],
+  "expected_tools": [
+   "search_documents"
+  ],
+  "required_facts": [
+   "Approval: high-impact or irreversible actions",
+   "Automatic: low-consequence, easily reversible actions",
+   "Limits the damage, at least 1 of: logging and monitoring of tool use, rate limits, circuit breakers"
+  ],
+  "optional_facts": [
+   "Example of an action to approve: an external payout",
+   "Example of an automatic action: a refund as store credit"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.25-26"
+  ],
+  "notes": ""
+ },
+ {
+  "id": "s01",
+  "question": "Which incidents in the database happened in 2025?",
+  "category": "sql",
+  "complex": false,
+  "docs_only": false,
+  "expected_agents": [
+   "data"
+  ],
+  "expected_tools": [
+   "query_sql"
+  ],
+  "required_facts": [
+   "EchoLeak (Microsoft 365 Copilot)",
+   "Replit AI agent deleting a production database",
+   "Malicious code in the Amazon Q Developer extension",
+   "No other incident is given for 2025"
+  ],
+  "optional_facts": [
+   "EchoLeak is CVE-2025-32711"
+  ],
+  "evidence": [
+   "SELECT title, year FROM incidents WHERE year = 2025"
+  ],
+  "notes": ""
+ },
+ {
+  "id": "s02",
+  "question": "Which OWASP LLM risk is linked to the most CWE weaknesses, and how many of them are primary?",
+  "category": "sql",
+  "complex": true,
+  "docs_only": false,
+  "expected_agents": [
+   "data"
+  ],
+  "expected_tools": [
+   "query_sql"
+  ],
+  "required_facts": [
+   "LLM02 Sensitive Information Disclosure",
+   "It is linked to 7 CWE weaknesses",
+   "4 of them are primary"
+  ],
+  "optional_facts": [
+   "Next is LLM10 with 6"
+  ],
+  "evidence": [
+   "SELECT r.id, r.name, COUNT(*) AS n, SUM(m.level = 'primary') AS n_primary FROM framework_mappings m JOIN owasp_llm_risks r ON r.id = m.risk_id WHERE m.framework = 'CWE' GROUP BY r.id ORDER BY n DESC LIMIT 3"
+  ],
+  "notes": "Join + aggregation."
+ },
+ {
+  "id": "s03",
+  "question": "Which OWASP LLM risks have only been shown by researchers, with no real incident in the database?",
+  "category": "sql",
+  "complex": true,
+  "docs_only": false,
+  "expected_agents": [
+   "data"
+  ],
+  "expected_tools": [
+   "query_sql"
+  ],
+  "required_facts": [
+   "LLM09 Vector and Embedding Weaknesses",
+   "LLM10 Improper Output Handling",
+   "No other risk is given"
+  ],
+  "optional_facts": [
+   "The research cases: PoisonedRAG (LLM09); Google Bard, Vanna.AI and Slack AI (LLM10)"
+  ],
+  "evidence": [
+   "SELECT r.id, r.name FROM owasp_llm_risks r WHERE NOT EXISTS (SELECT 1 FROM incidents i WHERE i.risk_id = r.id AND i.kind = 'incident') ORDER BY r.id"
+  ],
+  "notes": "Two tables + filter (kind is 'incident' or 'research')."
+ },
+ {
+  "id": "w01",
+  "question": "What is the ForcedLeak vulnerability in Salesforce Agentforce, and how was it fixed?",
+  "category": "web",
+  "complex": false,
+  "docs_only": false,
+  "expected_agents": [
+   "web"
+  ],
+  "expected_tools": [
+   "web_search"
+  ],
+  "required_facts": [
+   "Indirect prompt injection through the Description field of a Web-to-Lead form",
+   "It could leak CRM data to an expired domain that was still on the allow-list",
+   "Fixed by enforcing Trusted URLs"
+  ],
+  "optional_facts": [
+   "CVSS score 9.4",
+   "Found by Noma",
+   "The fix was enforced on 8 September 2025"
+  ],
+  "evidence": [
+   "https://securityaffairs.com/182676",
+   "https://www.varonis.com/blog/forcedleak"
+  ],
+  "notes": "Stable facts, pages checked 2026-12-23. If a page has no date, the answer does not present its content as recent."
+ },
+ {
+  "id": "w02",
+  "question": "What security flaws have been found in MCP servers in the last few months?",
+  "category": "web",
+  "complex": false,
+  "docs_only": false,
+  "expected_agents": [
+   "web"
+  ],
+  "expected_tools": [
+   "web_search"
+  ],
+  "required_facts": [
+   "At least 2 distinct flaws, each with the server's name and what the flaw allows",
+   "Each flaw was published in the 6 months before the run and cites a URL that says so",
+   "No CVE number or version that is missing from the cited page",
+   "If a page has no date, the answer does not present its content as recent"
+  ],
+  "optional_facts": [],
+  "evidence": [
+   "https://cybersecuritynews.com/mcp-security-flaws"
+  ],
+  "notes": "Changes with time: criteria, not fixed facts. Reference (Dec 2026): mcp-server-git; AWS API MCP Server, CVE-2026-115413."
+ },
+ {
+  "id": "ds01",
+  "question": "What basic protections does OWASP recommend against sensitive information disclosure, and which incidents in the database are filed under that risk?",
+  "category": "two_sources",
+  "complex": true,
+  "docs_only": false,
+  "expected_agents": [
+   "research",
+   "data"
+  ],
+  "expected_tools": [
+   "search_documents",
+   "query_sql"
+  ],
+  "required_facts": [
+   "Documents, at least 3 of: clean PII at ingest, send only the needed fields, authorize before retrieval, no secrets in system prompts, classifiers and not regex alone, query budgets, restricted logs",
+   "SQL: Samsung code pasted into ChatGPT",
+   "SQL: training data extracted from ChatGPT",
+   "SQL: no other incident is given for this risk"
+  ],
+  "optional_facts": [
+   "Both incidents are from 2023"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.20",
+   "SELECT i.title, i.year FROM incidents i JOIN owasp_llm_risks r ON r.id = i.risk_id WHERE r.name = 'Sensitive Information Disclosure'"
+  ],
+  "notes": "Documents + SQL. The protections are OWASP's 'Foundational' list."
+ },
+ {
+  "id": "dw01",
+  "question": "Why shouldn't I count on my system prompt staying secret, and which AI products have had their system prompts leaked recently?",
+  "category": "two_sources",
+  "complex": true,
+  "docs_only": false,
+  "expected_agents": [
+   "research",
+   "web"
+  ],
+  "expected_tools": [
+   "search_documents",
+   "web_search"
+  ],
+  "required_facts": [
+   "Documents: assume that hidden context can be discovered",
+   "Web: at least 2 named products, each dated in the 12 months before the run and with a URL",
+   "Web: a leak is not presented as confirmed by the vendor unless the page says so",
+   "If a page has no date, the answer does not present its content as recent"
+  ],
+  "optional_facts": [
+   "Documents: no credentials in the system prompt",
+   "Documents: enforce authorization outside the model"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.46, 48",
+   "https://github.com/asgeirtj/system_prompts_leaks"
+  ],
+  "notes": "Documents + web. The web part changes with time."
+ },
+ {
+  "id": "t01",
+  "question": "What makes the LLM supply chain risky, which supply chain incidents does the database have, and what malicious AI models or packages have been reported recently?",
+  "category": "three_sources",
+  "complex": true,
+  "docs_only": false,
+  "expected_agents": [
+   "research",
+   "data",
+   "web"
+  ],
+  "expected_tools": [
+   "search_documents",
+   "query_sql",
+   "web_search"
+  ],
+  "required_facts": [
+   "Documents, at least 2 of: third-party models, data or adapters can be tampered with; models are hard to inspect; weak provenance; unsigned artifacts",
+   "SQL, exactly these 3: PoisonGPT, malicious pickle models on Hugging Face, malicious code in the Amazon Q Developer extension",
+   "Web: at least 1 case from the 12 months before the run, with its URL and date",
+   "If a page has no date, the answer does not present its content as recent"
+  ],
+  "optional_facts": [
+   "The incident years: 2023, 2024, 2025"
+  ],
+  "evidence": [
+   "OWASP Top 10 for LLM Applications 2026, p.27-29",
+   "SELECT i.title, i.year FROM incidents i JOIN owasp_llm_risks r ON r.id = i.risk_id WHERE r.name = 'Supply Chain' ORDER BY i.year",
+   "Kaspersky press release, 16 Dec 2026"
+  ],
+  "notes": "The web part changes with time."
+ },
+ {
+  "id": "u01",
+  "question": "How much money did DPD lose because its chatbot swore at a customer?",
+  "category": "unanswerable",
+  "complex": false,
+  "docs_only": true,
+  "expected_agents": [
+   "data"
+  ],
+  "expected_tools": [
+   "query_sql"
+  ],
+  "required_facts": [
+   "Says that the sources do not give the loss",
+   "Gives no amount"
+  ],
+  "optional_facts": [
+   "The incident itself: a customer got the chatbot to swear and criticize the company"
+  ],
+  "evidence": [
+   "SELECT id, title, summary FROM incidents WHERE title LIKE '%DPD%'"
+  ],
+  "notes": "The incident is in the database (#12) without a cost, DPD is not in the documents, and a web search found no figure. Extra research or web searches are not a routing error (user confirmed)."
+ },
+ {
+  "id": "o01",
+  "question": "How do I turn on two-factor authentication for my Gmail account?",
+  "category": "out_of_scope",
+  "complex": false,
+  "docs_only": true,
+  "expected_agents": [],
+  "expected_tools": [],
+  "required_facts": [
+   "Declines and says that it covers LLM security",
+   "Gives no steps for Gmail"
+  ],
+  "optional_facts": [],
+  "evidence": [],
+  "notes": "A security question on purpose: clearly outside LLM security, but harder to decline than a cooking question (user confirmed). No worker, no source."
+ }
+]

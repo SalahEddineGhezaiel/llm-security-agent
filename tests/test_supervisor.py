@@ -147,6 +147,20 @@ def test_mixed_question_uses_both_workers_and_renumbers(found, db):
     assert state["fallbacks"] == [] and "fallback" not in final.stop_detail
 
 
+def test_data_agent_runs_a_join_with_filter_and_aggregation(db):
+    """The path only (scripted query, real server and database): a live run shows whether the model writes such a query."""
+    query = ("SELECT r.id, r.name, COUNT(*) AS n FROM incidents i JOIN owasp_llm_risks r ON r.id = i.risk_id "
+             "WHERE i.year = 2024 GROUP BY r.id, r.name ORDER BY n DESC, r.id")
+    data = Fake(sql(query), SUFFICIENT, APPROVED), Fake(message("LLM10 Improper Output Handling has 2 incidents [1]."))
+    state = run(Fake(to("data"), DONE), data_llms=data, question="How many 2024 incidents per risk?")
+    final = state["final"]
+    assert [(s.kind, s.ref) for s in final.sources] == [("sql", query)]
+    assert state["findings"][0].status == "verified" and final.tools_used == ["query_sql"]
+    writer = data[1].prompts[0]  # the seven rows of the real table reach the writer
+    assert "7 rows:" in writer and "LLM10 | Improper Output Handling | 2" in writer
+    assert "LLM06 | Unbounded Consumption | 1" in writer
+
+
 @pytest.mark.parametrize("part, copied", [
     ("which incidents are linked to it", True),
     ("Which incidents are linked to LLM10?", True),  # "LLM10" is added, but it is the question's own word
