@@ -50,7 +50,7 @@ from langgraph.types import Command, RetryPolicy, StateSnapshot, interrupt
 from pydantic import ValidationError
 
 from src.agents import research
-from src.agents.critic import is_quote
+from src.agents.critic import gaps, is_quote
 from src.agents.guard import check
 from src.agents.report import merge, write_report
 from src.agents.research import RATE_LIMITED, TOO_LARGE, WEB_DOWN, Stopped, ask, numbered_sources, structured
@@ -286,9 +286,10 @@ def conclude(state: SupervisorState) -> FinalAnswer:
     levels = ["low", "medium", "high"]
     if reason or not cited or unanswered or weak or (report and report.feedback and not report.dropped):
         confidence = "low"
-    else:  # claims left out of the report: what is left passed, so medium at most
-        confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(nothing or (report and report.dropped)),
-                         key=levels.index)
+    else:  # claims left out of the report: what is left passed, so medium at most; same when the answer (a worker's
+        # or the report's) names a part the sources do not cover
+        capped = nothing or (report and report.dropped) or gaps(answer)
+        confidence = min([f.result.confidence for f in evidence] + ["medium"] * bool(capped), key=levels.index)
     workers = [f.worker for f in findings] + (["report"] if report else [])
     return FinalAnswer(
         answer=answer, sources=cited, agents_used=["supervisor", *dict.fromkeys(workers)],

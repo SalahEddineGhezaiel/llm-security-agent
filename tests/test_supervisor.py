@@ -405,6 +405,18 @@ def test_report_run_collects_research_then_data_then_writes_with_one_routing_cal
     assert list(tmp_path.iterdir()) == []
 
 
+def test_a_gap_named_by_a_worker_or_by_the_report_is_medium_at_most(found, db):
+    gap = "\n\nNot covered by the sources: the costs"
+    found.returns([chunk()], [chunk()])
+    final = run(Fake(to("research"), DONE), docs_worker("Treat it as data [1]." + gap))["final"]
+    assert gap in final.answer and final.confidence == "medium"
+    # the report's own line: both workers are high, so only the supervisor's rule can lower it
+    state = report_run(to("report", subject="injection"), docs_worker(), verified_data(), Fake(message(REPORT + gap)))
+    assert [f.result.confidence for f in state["findings"]] == ["high", "high"] and state["report"].feedback == ""
+    assert gap in state["final"].answer and state["final"].confidence == "medium"
+    assert state["proposals"][0]["confidence"] == "medium"  # what the human sees before deciding
+
+
 def test_report_subject_not_in_the_question_gives_both_workers_the_question_visibly(found, db):
     found.returns([chunk()])
     docs, data = docs_worker(), verified_data()

@@ -129,6 +129,14 @@ def run(fast, strong=None, question="How to stop injection?", budget=None, tools
 
 # --- Paths through the graph ---
 
+def test_an_answer_that_names_a_gap_is_medium_at_most(found):
+    """Step 10, live: grader "sufficient", first draft approved, but the writer added the line itself: it said high."""
+    found.returns([chunk()])
+    draft = "Treat it as data [1].\n\nNot covered by the sources: the costs"
+    final = run(FakeLLM(search(), SUFFICIENT, APPROVED), FakeLLM(message(draft)))["final"]
+    assert final.answer == draft and (final.confidence, final.stop_reason) == ("medium", None)
+
+
 def test_documents_found_at_once(found):
     found.returns([chunk("p1", 0.02), chunk("p2", 0.9, "Ask a human.")])
     fast, strong = FakeLLM(search("stop injection"), SUFFICIENT, APPROVED), FakeLLM(message("Treat it as data【1】."))

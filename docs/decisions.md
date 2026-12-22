@@ -663,3 +663,10 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 3. **"Recently reported" is answered loosely (agents).** 3 of the 6 items are general techniques, not reported events.
 4. **A rate-limit wait is not shown while it lasts (page).** The box kept the current step for up to about 15 s at a time: `watch` only hears when a node starts or ends. The spinner turns and the total is in the budget line afterwards.
 5. **Tracebacks in the MCP server's terminal (library, harmless).** 9 `ClosedResourceError` in `standalone_sse_writer` (`mcp` package), one each time a client closes its session (3 per run). Every request answered 200 or 202.
+
+### Problem 2 fixed: an answer that names a gap is medium at most (user decision, 2026-12-22)
+- **Rule:** when the final answer holds a "Not covered by the sources:" line, confidence is at most medium, wherever the line comes from. Lower levels stay as they were (`partial_evidence` and a named gap after dropped claims are still low).
+- **Where:** `critic.gaps` (existing) is read in `research.finish` (a worker's answer, and the single agent) and in `supervisor.conclude` (also the report's own text, so the approval screen shows it).
+- **Why:** the writer can add that line itself after the grader said "sufficient", and "high" next to a missing part misleads the reader. *Alternative:* forbid the line when the grader said "sufficient": it would hide a gap the writer saw.
+- **Side effect:** a vague line, like the one in question 3 ("broader categories ... beyond those listed above"), also lowers the confidence. Accepted: code can't tell a vague gap from a real one.
+- **Checks:** 2 tests, each half of the rule removed in turn: each time a test fails. Fast suite 479 pass, ruff clean. No live re-run (user decision); case 10 keeps the "high" it was recorded with. Problems 1 and 3 go to step 11b, 4 and 5 stay as they are.

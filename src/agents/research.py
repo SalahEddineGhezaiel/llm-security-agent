@@ -504,7 +504,8 @@ def build_graph(tools: list[BaseTool], fast: BaseChatModel, strong: BaseChatMode
         elif reason or not cited:  # stopped early, refused, or an answer with nothing to back it (direct answers too)
             confidence = "low"
         else:
-            confidence = "medium" if state["retries"] or state["drafts"] > 1 else "high"
+            # gaps: the writer can name a part it did not cover although the grader said "sufficient" (step 10, live)
+            confidence = "medium" if state["retries"] or state["drafts"] > 1 or gaps(answer) else "high"
         return {"final": FinalAnswer(
             answer=answer, sources=cited, agents_used=[name],
             tools_used=list(dict.fromkeys(a.tool for a in state["attempts"] if a.ran)),
