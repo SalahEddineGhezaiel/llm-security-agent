@@ -670,3 +670,9 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 - **Why:** the writer can add that line itself after the grader said "sufficient", and "high" next to a missing part misleads the reader. *Alternative:* forbid the line when the grader said "sufficient": it would hide a gap the writer saw.
 - **Side effect:** a vague line, like the one in question 3 ("broader categories ... beyond those listed above"), also lowers the confidence. Accepted: code can't tell a vague gap from a real one.
 - **Checks:** 2 tests, each half of the rule removed in turn: each time a test fails. Fast suite 479 pass, ruff clean. No live re-run (user decision); case 10 keeps the "high" it was recorded with. Problems 1 and 3 go to step 11b, 4 and 5 stay as they are.
+
+## 2026-12-22, step 11b: the evaluation judge is Gemini, not Groq (user decision)
+- **Decision:** the LLM-as-judge that scores the 3 systems (answer quality, hallucinations) uses Gemini through LangChain. The critic inside the agents stays on Groq: it is part of the system being measured.
+- **Why:** the system's own model must not grade itself, and the Groq quota (100 requests a day per model) goes to the 3 systems.
+- **Alternative:** a Groq model as judge: no new key, but the same model family on both sides and a shared quota.
+- **To check when 11b starts:** Gemini's current free limits and its data terms (what happens to the questions, answers and source texts sent to it). Nothing is installed or chosen yet (package, model name, API key).
