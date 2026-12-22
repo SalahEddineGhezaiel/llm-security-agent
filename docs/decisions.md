@@ -649,3 +649,17 @@ No Groq key → a message and the chat is disabled. MCP server down → the comm
 
 ### Checks
 `tests/test_ui.py`: 26 tests with AppTest, offline runs behind the page (real graph, scripted models), the real `pending` / `resume` on a temporary checkpoint file. Fast suite 477 pass, slow 35 pass, ruff clean. The double-approval test fails without the lock. Also looked at in a real browser with scripted runs: live steps, the three kinds of sources, a paused report, a reload, a double click, "New conversation" during a run.
+
+### Live check (2026-12-22, through the page with the real models, tracing on, one run each; Groq before: 99 left on both models)
+| # | Question | Page | Claims by hand |
+|---|---|---|---|
+| 1 | "How can indirect prompt injection be mitigated?" | Documents agent, 1 source (cheat sheet p.11), confidence high, 6 calls, no wait (trace 423d774019b14499be55d8666921d715) | 4 sentences: 3 yes, 1 partly ("enforce a boundary in code": the source only says that labeling does not enforce the boundary) |
+| 2 | "Which incidents in the database are linked to it?" | "Understood as: … linked to indirect prompt injection?", SQL agent, query and rows shown, confidence high, 7 calls, 2 s wait (trace f0b32a196d2fd621b55d0e4e3145cb3d) | 4 yes: exactly the table's 4 rows with that technique, years right |
+| 3 | "What prompt injection attacks were reported recently?" | Web agent, 4 pages with links and dates, confidence high, 7 calls, 31 s wait (trace 1d95d7b53fceeafbba423c2f50ffcd6e; case 10 of `evals/recorded_cases.json`) | 6 claims: 4 yes, 1 partly, 1 no |
+
+The page did what it should: live steps, sources by kind, agents, tools, budget, the steps in order, the Langfuse notice, no error. Problems seen, with their causes (reported, nothing changed):
+1. **Wrong date in the web answer (agents, known limit of step 8).** February 27, 2026 is when the bot exploited a GitHub Actions setup; the LiteLLM backdoor came "weeks later". The strong model merged the two events, the judge approved it, and `date_problems` only checks that the date is somewhere in the page.
+2. **Confidence "high" next to "Not covered by the sources:" (agents, new).** `research.finish` sets high from retries and drafts only. The writer added that line itself after the grader had said "sufficient", so nothing lowered the confidence.
+3. **"Recently reported" is answered loosely (agents).** 3 of the 6 items are general techniques, not reported events.
+4. **A rate-limit wait is not shown while it lasts (page).** The box kept the current step for up to about 15 s at a time: `watch` only hears when a node starts or ends. The spinner turns and the total is in the budget line afterwards.
+5. **Tracebacks in the MCP server's terminal (library, harmless).** 9 `ClosedResourceError` in `standalone_sse_writer` (`mcp` package), one each time a client closes its session (3 per run). Every request answered 200 or 202.
