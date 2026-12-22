@@ -82,12 +82,14 @@ SQL_DESCRIPTION = f"""Run one read-only SQLite query (SELECT or WITH ... SELECT)
 database and return its columns and rows.
 
 Use it for exact, structured facts: the ten OWASP Top 10 for LLM Applications 2026 risks, how each risk maps to nine
-external frameworks (OWASP Agentic Top 10, MITRE ATLAS and ATT&CK, CWE, NIST, CSA AICM, AIVSS), and real LLM security
+external frameworks (OWASP Agentic Top 10, MITRE ATLAS and ATT&CK, CWE, NIST, CSA AICM, AIVSS), and LLM security
 incidents by year, technique or risk. For explanations and mitigations, use search_documents.
 
 Rules: one statement; reads only (the database refuses writes, PRAGMA and ATTACH); at most max_rows rows (default
 {MAX_ROWS}, at most {ROW_CAP}). `truncated` is true when more rows matched: refine the query. A failed query returns
 SQLite's one-line error: fix the query and retry. `=` on text is case-sensitive; LIKE is case-insensitive (ASCII).
+The incidents table holds real incidents and research demonstrations: "incidents" in a question means all its rows.
+Filter on `kind` only when the user asks for only real incidents or only research, and say so in the answer.
 
 Schema (the comments explain each column and list the allowed values):
 {SCHEMA.read_text(encoding="utf-8")}
