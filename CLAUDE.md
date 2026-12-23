@@ -416,7 +416,7 @@ _(Newest first. One short block per finished step.)_
 - **For 11b-2:** grade with `uv run python -m evals.gemini_judge` (6 of the runs are graded), then tables, charts, analysis.
   - **For the report: the hallucination score compares with all the retrieved sources, so it does not measure wrong citations.**
   - Read hallucination next to quality: classic RAG on s01 has 0 hallucination and quality 0 (6 real incidents, but from the documents, not the database). Show with it how many answers were left out (no claim) and how many declined.
-  - Check the judge's fact verdicts by hand at least where classic RAG answers a SQL or web question from the documents: its one error in the pilot is there (s01 fact 3, an incident named in other words, judged "missing"). Don't tune the prompt on the 15 questions.
+  - **First, before any table: check classic RAG's grades by hand.** The judge missed a correct fact in classic RAG's s01 answer: fact 3, the Amazon Q incident, named in other words, was judged "missing" (quality 0 instead of 0.25). Such errors make classic RAG look worse than it is. Don't tune the prompt on the 15 questions.
   - "Yes." counts as a claim. The runner's token counts include malformed replies that were asked again; the agents' `budget_used` does not.
 - Groq used: 31 requests (21 on gpt-oss-20b, 25 left at the end; 10 on gpt-oss-120b, 82 left). Gemini: 24.
 
