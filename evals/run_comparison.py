@@ -173,7 +173,7 @@ def final_answer(state: dict) -> FinalAnswer:
 
 def technical_errors(attempts: list[Attempt]) -> list[str]:
     """Tool errors that are not the system's own mistake. A wrong SQL query, or an unknown tool, is one: valid result."""
-    return [f"{a.tool}: {a.error}" for a in attempts if a.ran and (
+    return [f"{a.tool}: {a.error}" for a in attempts if (
         a.error.startswith(("tool server not reachable", "no answer after", "Error calling tool", UNAVAILABLE))
         or (a.tool == "web_search" and "Tavily" in a.error))]
 

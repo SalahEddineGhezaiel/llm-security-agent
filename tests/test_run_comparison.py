@@ -83,6 +83,14 @@ def test_a_run_is_saved_with_its_calls_and_tokens(groq_with, system, fast, stron
     assert not list(rc.RUNS.glob("**/*.tmp"))
 
 
+def test_a_classic_refusal_before_the_model_has_no_source_and_no_call(groq_with, monkeypatch):
+    fake = groq_with()
+    monkeypatch.setattr(pipeline, "retrieve", lambda q: ([{**chunk(score=0.00001).model_dump(), "child_ids": []}], [], {}))
+    assert rc.attempt(D01["classic"], {}) == ""
+    r = saved(D01["classic"])
+    assert (r["answer"], r["stop_reason"], r["sources"], fake.asked) == (generate.REFUSAL, "low_score", [], [])
+
+
 def test_malformed_output_is_counted_even_where_the_agents_budget_misses_it(groq_with):
     """A 400, then the tool-call fallback answers with the wrong tool (paid for, but unusable), then a good answer."""
     groq_with(malformed=1)

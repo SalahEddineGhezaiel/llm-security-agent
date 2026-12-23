@@ -55,7 +55,9 @@ what it does not know, or what its sources do not hold.
 
 unsupported: the statements that hold a fact no source states: a name, number, date, cause, example or technique that was
 added, a stronger wording ("often" become "always"), or two separate events joined into one. Compare with all the
-sources, not only the cited one. The same idea in other words is supported. Something merely true or plausible is not.
+sources, not only the cited one. Check each statement part by part: every example in parentheses and every item of a
+list must be stated by a source, and one part that is not is enough to list the statement, even if the rest is
+supported. The same idea in other words is supported. Something merely true or plausible is not.
 Never list a no_claim statement here.
 
 relevance: full, partial or none: does the answer address the question? declined: it gives no answer, because it says it
