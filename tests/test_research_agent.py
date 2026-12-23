@@ -93,13 +93,14 @@ class FakeLLM:
     model_name = "fake"
 
     def __init__(self, *replies):
-        self.replies, self.prompts, self.bound, self.methods = list(replies), [], [], []
+        self.replies, self.prompts, self.bound, self.methods, self.schemas = list(replies), [], [], [], []
 
     def bind_tools(self, tools, **kw):
         self.bound.append({t.name for t in tools})
         return self
 
     def with_structured_output(self, schema, method, **kw):
+        self.schemas.append(schema)
         async def structured(messages):
             self.methods.append(method)
             return await self.ainvoke(messages)

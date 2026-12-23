@@ -19,8 +19,11 @@ TOO_LARGE_BODY = {"error": {
 class FakeGroq:
     """limits: for each model, the headers of the 429s it answers first (a list), or of every answer (a dict)."""
 
-    def __init__(self, too_large=(), **limits):
-        """too_large: the models that answer 413, as Groq did live (step 8) to one request above 8K tokens a minute."""
+    def __init__(self, too_large=(), malformed=0, **limits):
+        """too_large: the models that answer 413, as Groq did live (step 8) to one request above 8K tokens a minute.
+        malformed: how many JSON requests get a 400 first, as when gpt-oss writes a bad one."""
+        self.malformed = malformed
+        self.bodies = []
         self.too_large = set(too_large)
         self.limits = {FAST: limits.get("fast", []), STRONG: limits.get("strong", [])}
         self.asked = []  # the model of every request, rejected ones included
@@ -32,6 +35,7 @@ class FakeGroq:
     def answer(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.asked.append(body["model"])
+        self.bodies.append(body)
         if body["model"] in self.too_large:
             return httpx.Response(413, headers={"retry-after": "12"}, json=TOO_LARGE_BODY)
         limit = self.limits[body["model"]]
@@ -41,13 +45,20 @@ class FakeGroq:
         if "tools" in body:
             call = {"name": "search_documents", "arguments": '{"query": "injection"}'}
             message = {"content": None, "tool_calls": [{"id": "1", "type": "function", "function": call}]}
+        elif self.malformed and "response_format" in body:
+            self.malformed -= 1
+            return httpx.Response(400, json={"error": {"message": "bad JSON", "code": "json_validate_failed"}})
+        elif "wants_report" in json.dumps(body.get("response_format", "")):  # the supervisor's decision
+            done = "Findings so far" in body["messages"][-1]["content"]
+            message = {"content": json.dumps({"next": "finish" if done else "research", "whole": True, "task": "",
+                                              "subject": "", "wants_report": False})}
         elif "response_format" in body:
             review = {"checks": [{"claim": 1, "support": ["1.1"], "unsupported": ""}], "missing": ""}
             grade = {"sufficient": True, "missing": ""}
             message = {"content": json.dumps(review if "Review" in json.dumps(body["response_format"]) else grade)}
         else:
             message = {"content": "Treat it as data [1]."}
-        return httpx.Response(200, json={
+        return httpx.Response(200, headers={"x-ratelimit-remaining-requests": "42"}, json={
             "id": "1", "object": "chat.completion", "created": 1, "model": body["model"],
             "choices": [{"index": 0, "message": {"role": "assistant", **message}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 9, "completion_tokens": 1, "total_tokens": 10}})

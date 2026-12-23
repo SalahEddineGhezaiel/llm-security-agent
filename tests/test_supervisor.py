@@ -1,6 +1,7 @@
 """The supervisor graph, offline: real worker graphs on the in-memory MCP server, scripted models instead of Groq.
 Each role has its own fake, so a test shows who was asked what."""
 import asyncio
+import hashlib
 import json
 
 import pytest
@@ -10,14 +11,16 @@ from langgraph.types import Command
 from src.agents import research, supervisor
 from src.agents.critic import ClaimCheck, Review, code_checks, judge_feedback, split_claims
 from src.agents.report import body, merge, without_recommendations, write_report
-from src.agents.state import FinalAnswer, Finding, RouteDecision, Source, initial_supervisor_state
+from src.agents.state import DocsDecision, FinalAnswer, Finding, RouteDecision, Source, initial_supervisor_state
+from src.core import llm
 from src.core.budgets import Budget
-from src.core.config import ROOT
+from src.core.config import ROOT, Settings
 from src.core.mcp_client import open_tools
 from src.mcp_server import server
 from src.rag.generate import REFUSAL, check_citations
 from src.web.search import UNAVAILABLE
 from tests.conftest import page
+from tests.fake_groq import FakeGroq
 from tests.test_research_agent import (
     APPROVED,
     RISKS_SQL,
@@ -688,3 +691,57 @@ def test_a_request_too_large_in_a_worker_is_incomplete(found):
 def test_a_request_too_large_for_the_supervisor_ends_cleanly():
     final = run(Fake(too_large()))["final"]
     assert (final.answer, final.stop_reason) == (research.TOO_LARGE, "request_too_large")
+
+
+# --- The comparison's documents-only runs (step 11b) ---
+
+def test_the_default_run_is_unchanged_by_the_documents_only_option(found):
+    """The hash: this prompt was measured live (steps 6 to 11a), so a change to it must be deliberate."""
+    assert hashlib.sha256(supervisor.SUPERVISOR_PROMPT.encode()).hexdigest()[:16] == "a7580e218b1ee29e"
+    found.returns([chunk()])
+    sup = Fake(to("research"), DONE)
+    run(sup, docs_worker(), question="How to stop injection?")
+    assert all(p.startswith(supervisor.SUPERVISOR_PROMPT) for p in sup.prompts)
+    assert sup.schemas == [RouteDecision] * 4  # strict JSON and its tool-call fallback, for each of the 2 decisions
+
+
+def test_documents_only_names_no_other_worker():
+    graph = supervisor.build_graph({"research": research.build_graph([], None, None)}, None, None).get_graph()
+    assert "research" in graph.nodes and not {"data", "web"} & set(graph.nodes)
+    assert DocsDecision.model_json_schema()["properties"]["next"]["enum"] == ["research", "finish"]
+    prompt = supervisor.DOCS_ONLY_PROMPT
+    assert not any(w in prompt for w in ("- data:", "- web:", "- report:", "database", "internet"))
+    # the sentences it keeps are the same words
+    for start, end in (("- research:", "- finish"), ("- finish:", "whole:"), ("wants_report:", "inside them.")):
+        kept = prompt[prompt.index(start):prompt.index(end, prompt.index(start))]
+        assert kept.strip() in supervisor.SUPERVISOR_PROMPT
+
+
+def test_documents_only_run_end_to_end(monkeypatch, tmp_path, found):
+    test_settings = Settings(_env_file=None, groq_api_key="test")
+    monkeypatch.setattr(llm, "settings", test_settings)
+    found.returns([chunk()])
+    fake = FakeGroq()
+    fake.install(monkeypatch.setattr)
+    state = asyncio.run(supervisor.run("How to stop injection?", server=server.mcp, checkpoints=tmp_path / "c.db",
+                                       docs_only=True))
+    assert state["final"].answer == "Treat it as data [1]." and state["final"].agents_used == ["supervisor", "research"]
+    decisions = [b for b in fake.bodies if "wants_report" in json.dumps(b.get("response_format", ""))]
+    assert len(decisions) == 2
+    for b in decisions:
+        assert b["messages"][0]["content"] == supervisor.DOCS_ONLY_PROMPT and '"web"' not in json.dumps(b)
+
+
+def test_documents_only_report_run_skips_the_missing_data_worker(found):
+    found.returns([chunk()])
+    fast, strong = docs_worker()
+    sup = Fake(DocsDecision(next="research", whole=True, task="", subject="LLM10", wants_report=True), APPROVED)
+
+    async def go():
+        async with open_tools(["search_documents"], server.mcp) as docs:
+            workers = {"research": research.build_graph(docs, fast, strong)}
+            graph = supervisor.build_graph(workers, sup, Fake(message("# R\nTreat it as data [1].")), server.mcp,
+                                           InMemorySaver(serde=supervisor.SERDE))
+            return await graph.ainvoke(initial_supervisor_state("Write a report on LLM10", supervisor.GLOBAL_BUDGET), THREAD)
+    state = asyncio.run(go())
+    assert [f.worker for f in state["findings"]] == ["research"] and state["report"]

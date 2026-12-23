@@ -140,6 +140,11 @@ class RouteDecision(BaseModel):
                                            "question, even one about reports or incidents")
 
 
+class DocsDecision(RouteDecision):
+    """Documents-only runs (step 11b): the schema itself offers no other worker."""
+    next: Literal["research", "finish"]
+
+
 class ReportDraft(BaseModel):
     title: str
     content: str  # Markdown
