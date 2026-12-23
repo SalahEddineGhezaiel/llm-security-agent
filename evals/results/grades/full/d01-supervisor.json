@@ -1,0 +1,40 @@
+{
+ "id": "d01",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "45af99d0e15e",
+ "date": "2026-12-23T02:23:47+01:00",
+ "statements": [
+  "Yes.",
+  "A single “blocker” document—crafted to be retrieved for a specific query and cause the LLM to refuse or claim it lacks information—can take a RAG system offline, effectively knocking out the chatbot."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer confirms that a single blocker document is sufficient to take a RAG system offline."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states that the document is crafted to be retrieved for a specific query and cause the LLM to refuse or claim it lacks information."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

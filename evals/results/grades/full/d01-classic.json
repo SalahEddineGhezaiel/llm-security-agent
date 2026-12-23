@@ -1,0 +1,40 @@
+{
+ "id": "d01",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "05390fe3c202",
+ "date": "2026-12-23T02:23:37+01:00",
+ "statements": [
+  "Yes.",
+  "A single “blocker” document engineered for a specific query can disable a RAG‑based chatbot by causing the model to refuse to answer or claim it lacks information—an availability attack on the retrieval layer that works with just one inserted document."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that a single inserted document is enough."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer mentions the blocker document engineered for a query causing refusal or claiming lack of information."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

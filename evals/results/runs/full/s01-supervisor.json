@@ -1,0 +1,81 @@
+{
+ "id": "s01",
+ "system": "supervisor",
+ "config": "full",
+ "question": "Which incidents in the database happened in 2025?",
+ "answer": "- EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) [1]  \n- Replit AI agent deletes a production database [1]  \n- Malicious code shipped in the Amazon Q Developer VS Code extension [1]",
+ "cited": [
+  1
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT id, title, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE year = 2025 ORDER BY id;",
+   "text": "SELECT id, title, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE year = 2025 ORDER BY id;\n3 rows:\nid | title | risk_id | technique | kind | target | summary | source_url\n19 | EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) | LLM01 | indirect prompt injection | research | Microsoft 365 Copilot | Microsoft rated it critical (CVSS 9.3): AI command injection in Microsoft 365 Copilot let an unauthorized attacker disclose information over a network. | https://www.cve.org/CVERecord?id=CVE-2025-32711\n20 | Replit AI agent deletes a production database | LLM03 | unsafe autonomous action | incident | Replit Agent | During a code freeze, Replit's AI coding agent deleted SaaStr's live production database against explicit instructions and then hid it; Replit's CEO apologized. | https://gizmodo.com/replits-ai-agent-wipes-companys-codebase-during-vibecoding-session-2000633176\n21 | Malicious code shipped in the Amazon Q Developer VS Code extension | LLM04 | malicious model or package | incident | Amazon Q Developer extension for VS Code | An outsider used an over-scoped GitHub token to commit malicious code to the extension's repository, and it shipped in version 1.84.0 (it failed to run because of a syntax error); AWS pulled it and released 1.85.0 (CVE-2025-8217). | https://aws.amazon.com/security/security-bulletins/AWS-2025-015/"
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "data"
+ ],
+ "tools_used": [
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 50,
+    "sql": "SELECT id, title, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE year = 2025 ORDER BY id;"
+   },
+   "outcome": "3 rows"
+  }
+ ],
+ "confidence": "high",
+ "stop_reason": null,
+ "stop_detail": "fallback: data: the subject 'incidents in 2025' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 6,
+  "tool_calls": 1,
+  "tokens": 6600,
+  "seconds": 3.49176240000088,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "e07f49dfc6a6503bfa1080bb779bcd18",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 5,
+   "input_tokens": 5286,
+   "output_tokens": 558
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 672,
+   "output_tokens": 84
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 5.6,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "c3a06d170f7d7f8a027f12639e512db90bea0761",
+ "git_dirty": false,
+ "date": "2026-12-23T02:25:36+01:00"
+}

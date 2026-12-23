@@ -1,0 +1,54 @@
+{
+ "id": "s01",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "be554efd0252",
+ "date": "2026-12-23T02:27:15+01:00",
+ "statements": [
+  "DeepSeek’s January 2025 exposure of more than one million rows of logs and API keys",
+  "The Amazon Q VS Code extension repository commit of a destructive system prompt (reverted by AWS)",
+  "The Amazon Q runtime injection that executed arbitrary code",
+  "Invariant Labs’ 2025 exfiltration of private repositories via a poisoned GitHub issue",
+  "The General Analysis 2025 dump of a production database through Cursor’s Supabase MCP server",
+  "The malicious postmark‑mcp npm package that BCC’d email to an attacker (reported 2025)"
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention EchoLeak."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention the Replit AI agent deleting a production database."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention malicious code in the Amazon Q Developer extension."
+   },
+   {
+    "fact": 4,
+    "verdict": "wrong",
+    "why": "The answer gives multiple other 2025 incidents."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0,
+  "fully_correct": false,
+  "wrong_facts": 1,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 6,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

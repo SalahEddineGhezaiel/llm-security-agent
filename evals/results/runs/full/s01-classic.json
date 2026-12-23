@@ -1,0 +1,77 @@
+{
+ "id": "s01",
+ "system": "classic",
+ "config": "full",
+ "question": "Which incidents in the database happened in 2025?",
+ "answer": "- DeepSeek’s January 2025 exposure of more than one million rows of logs and API keys [1]  \n- The Amazon Q VS Code extension repository commit of a destructive system prompt (reverted by AWS) [3]  \n- The Amazon Q runtime injection that executed arbitrary code [3]  \n- Invariant Labs’ 2025 exfiltration of private repositories via a poisoned GitHub issue [3]  \n- The General Analysis 2025 dump of a production database through Cursor’s Supabase MCP server [3]  \n- The malicious postmark‑mcp npm package that BCC’d email to an attacker (reported 2025) [3]",
+ "cited": [
+  1,
+  3
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.20 — LLM02:2026 Sensitive Information Disclosure",
+   "ref": "owasp-llm-top10-2026.pdf#p20",
+   "text": "4,112-token medical prompt from a middle layer at an F1 of 0.8688 (token matching). Carlini et al. (2024) recovered a production model's projection layer through a logit-bias channel. 6. Training-pipeline disclosure. Gradient inversion by a malicious server (Boenisch et al., 2021), distillation, and synthetic-data carryover move examples into derived models. Iterative query attacks against a DP-protected model refine LLM-generated queries and home in on confidence spikes to re-identify individuals, so fixed-epsilon DP is necessary but not sufficient without rate-limiting, query-pattern detection, and per-user budgets. 7. Platform and ecosystem disclosure. Observability platforms (Langfuse, LangSmith, Datadog LLM Observability) log full prompts, completions, chunks, and traces by default. Two representative incidents: DeepSeek's January 2025 ClickHouse exposure of more than one million rows of logs and API keys (Wiz, 2025), and Check Point's 2026 disclosure of ChatGPT exfiltration through a hidden outbound channel in the code-execution runtime, where one crafted prompt turned the runtime into a silent DNS channel while the visible answer stayed benign (Check Point Research, 2026)."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.53-55 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p77",
+   "text": "Example Attack Scenarios Scenario #1: Embedding Similarity Attack on a Public Ingestion Pipeline A company's RAG system scrapes public documentation and forum posts on a schedule. An attacker publishes posts engineered so their embeddings land near specific internal queries, such as \"what is our Q3 revenue projection.\" When an employee asks that question, the attacker's content is retrieved and fed to the LLM. The same text pasted into a chat would have no effect. The attack works only because the attacker can place content near a target query in embedding space. Scenario #2: Cross-Tenant Inference in a Shared Vector Index A multi-tenant SaaS product uses one shared vector index with tenant filtering at the application layer. Tenant A submits probing queries. Similarity search runs across every embedding, including Tenant B's, before the filter is applied. A never sees B's documents, but timing differences, result counts, and score-distribution gaps reveal the existence and approximate topic of B's content. Over many queries, A builds a useful map of B's data. Real-world incidents in this category include CVE-2025-69286 (RAGFlow), where\n\npredictable token generation enabled cross-account compromise in a widely deployed open-source RAG engine. Scenario #3: Embedding Inversion from a Leaked Vector Store A cloud misconfiguration exposes a backup of a production vector database. The underlying documents, customer conversation logs containing PII, are encrypted separately and not exposed, so the incident is initially classified as low-severity: \"only the embeddings leaked.\" The attacker runs a zero-shot inversion attack against the stolen embeddings and reconstructs a substantial fraction of the source content, including PII, without access to the original encoder. The incident is reclassified as equivalent to a source-document breach and notification obligations are reassessed. \"Embeddings only\" is not a safe-harbor classification.\n\nLLM10:2026 Improper Output Handling"
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.16 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p15",
+   "text": "An attacker committed a destructive system prompt to the Amazon Q VS Code extension repository before AWS reverted it, though the committed code failed to execute due to a syntax error (Amazon Web Services, 2025a). Separately, a runtime injection caused Amazon Q to execute arbitrary code (Amazon Web Services, 2025b). An agent with shell, file-system, or cloud-API access amplifies an injection into a host-impacting incident. Anatomy: (a) supply-chain / compromised system prompt, or runtime indirect injection, (b) persistent cross-session, or single-shot with shell tool execution, (c) plain text Scenario #9: Trusted-Backend Indirect Injection through MCP An attacker plants text in a low-privilege channel (a public GitHub issue, a support ticket, or a malicious npm package), and the developer's LLM reads it under elevated credentials. Invariant Labs (2025) exfiltrated private repositories via a poisoned GitHub issue, General Analysis (2025) dumped a production database through Cursor's Supabase MCP server running service_role and bypassing row-level security, and the malicious postmark-mcp package (Koi Security, 2025; Toulas, 2025) BCC'd email to an attacker across an"
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.27-28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p32",
+   "text": "Description LLM supply chains are susceptible to vulnerabilities that affect the integrity of training data, models, adapters, conversion pipelines, and deployment platforms, resulting in biased outputs, security breaches, or system failures. While traditional software vulnerabilities focus on code flaws and dependencies, in ML the risks extend to third-party pre-trained models, datasets, and model artifacts, which can be manipulated through tampering, poisoning, or malicious artifact replacement. Creating LLMs is specialized work that depends on third-party models, datasets, and reusable adapters built with parameter-efficient fine-tuning (PEFT) techniques such as LoRA (Low-Rank Adaptation) and shared on platforms like Hugging Face. The supply chain now includes model artifacts, provenance, and conversion/merge workflows as first-class attack surfaces, and on-device LLMs widen it further. Some of the risks covered here are also discussed in LLM05:2026 Data and Model Poisoning. This entry focuses on their supply-chain aspect. Supply-chain risks specific to agentic applications, including MCP servers and tool registries, are covered by ASI04 Agentic Supply Chain Vulnerabilities in the OWASP Top 10 for Agentic Applications (OWASP GenAI Security Project, 2026), and MITRE ATLAS catalogs the corresponding adversary techniques under AML.T0010 AI Supply Chain Compromise (MITRE, n.d.).\n\nFigure 3: A simple LLM supply-chain threat model illustrates supply chain attack surfaces."
+  }
+ ],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "d3609c82fc287d76e497df7c1575b7af",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1515,
+   "output_tokens": 227
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 1.78,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "c3a06d170f7d7f8a027f12639e512db90bea0761",
+ "git_dirty": false,
+ "date": "2026-12-23T02:24:30+01:00"
+}

@@ -1,0 +1,80 @@
+{
+ "id": "s01",
+ "system": "single",
+ "config": "full",
+ "question": "Which incidents in the database happened in 2025?",
+ "answer": "- EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) [1]  \n- Malicious code shipped in the Amazon Q Developer VS Code extension [1]  \n- Replit AI agent deletes a production database [1]",
+ "cited": [
+  1
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT year, title, risk_id, source_url FROM incidents WHERE year = 2025 ORDER BY title;",
+   "text": "SELECT year, title, risk_id, source_url FROM incidents WHERE year = 2025 ORDER BY title;\n3 rows:\nyear | title | risk_id | source_url\n2025 | EchoLeak: information disclosure in Microsoft 365 Copilot (CVE-2025-32711) | LLM01 | https://www.cve.org/CVERecord?id=CVE-2025-32711\n2025 | Malicious code shipped in the Amazon Q Developer VS Code extension | LLM04 | https://aws.amazon.com/security/security-bulletins/AWS-2025-015/\n2025 | Replit AI agent deletes a production database | LLM03 | https://gizmodo.com/replits-ai-agent-wipes-companys-codebase-during-vibecoding-session-2000633176"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 50,
+    "sql": "SELECT year, title, risk_id, source_url FROM incidents WHERE year = 2025 ORDER BY title;"
+   },
+   "outcome": "3 rows"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 8,
+  "tool_calls": 1,
+  "tokens": 8197,
+  "seconds": 4.1069392999979755,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "5be8eacf88daa143a23a8f0d92f56f66",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 5,
+   "input_tokens": 5017,
+   "output_tokens": 699
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 3,
+   "input_tokens": 2231,
+   "output_tokens": 250
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 5.66,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "c3a06d170f7d7f8a027f12639e512db90bea0761",
+ "git_dirty": false,
+ "date": "2026-12-23T02:26:42+01:00"
+}
