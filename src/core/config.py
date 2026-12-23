@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     fast_model: str = "openai/gpt-oss-20b"  # routing, grading, rewriting: easy tasks, cheaper and faster
     tavily_api_key: SecretStr | None = None  # web_search (step 8); without it that one tool reports an error
 
+    # The comparison's judge (evals/gemini_judge.py, step 11b): another provider, so the system's model never grades itself
+    gemini_api_key: SecretStr | None = None
+    judge_model: str = "gemini-3.5-flash-lite"
+
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"  # EU cloud; LANGFUSE_HOST is the deprecated name
