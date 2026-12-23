@@ -216,19 +216,13 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - **The common question set** for 11b: `evals/scenarios.json`, written with the user: documents-only, SQL, web, 2- and 3-source questions, complex questions, unanswerable and out of scope; per question the expected agents/tools, the required and optional facts. Exactly 15 standalone questions. No report requests: classic RAG can't do them and they cost 15-17 requests each; step 7's tests cover them.
 
 ### Step 11b: Classic RAG vs multi-agent vs single agent
-**Start by 2026-12-24/25.**
+**Start by 2026-12-24/25.** Split (2026-12-23): **11b-1** = the runner, the judge, its check and the pilot: DONE, see the handoff and `docs/decisions.md`. **11b-2** = the other runs (the daily commands are in the handoff), grading, tables, charts, analysis.
 - Same questions and conditions for the 3 systems: classic RAG (`src.rag.pipeline.ask`), the multi-agent supervisor, the single agent with 3 tools (`research.run`). Measure: answer quality, hallucinations (LLM-as-judge with a fixed prompt stored in the repo, plus hand checks), complex questions, average time, total input / output tokens, LLM calls; for the agents also routing and tool-selection accuracy. Include the documents-only comparison and the added value of SQL and Web.
 - **Conditions (user decision, 2026-12-20):** semantic cache off for classic RAG; the same answer model and settings for all systems; documents-only comparison = every system limited to `search_documents`; input and output tokens counted separately; the rate-limit wait measured for all systems and reported apart from execution time.
 - **Judge = Gemini, not Groq (user decision, 2026-12-22):** the 11b LLM-as-judge (answer quality, hallucinations) calls Gemini through LangChain, so the system's model doesn't grade itself and the Groq quota goes to the 3 systems. When 11b starts, check Gemini's current free limits and data terms (and the current LangChain package). The critic inside the agents stays on Groq.
 - **Saved per question** (one result file per question and system, skipped if already there), so a run can stop and continue over several days of Groq quota (top of this section: one question costs 1 to 17 requests, so plan the set around ~100 requests a day per model). Cache LLM responses while developing the runner.
 - Then tables and charts (`evals/results/`), and the critical analysis for the report. Record failures as limits for the report; fix only a bug that makes the measurement wrong. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
-- **Check before running** (what the code does today, checked 2026-12-22; nothing fixed yet):
-  - Input and output tokens available separately for the 3 systems. Today: classic RAG yes; both agents **no**, `Budget` keeps only the total, so the runner must read them from each reply.
-  - Classic RAG's rate-limit wait is measured. Today: **no**, the `groq` SDK waits silently.
-  - Same answer model settings everywhere. Today: yes (same model, temperature 0.1, `reasoning_effort="low"`).
-  - The supervisor and the single agent can be limited to `search_documents`. Today: single agent easy (`open_tools` + `build_graph`); supervisor **no switch**, and its prompt still offers data and web.
-  - A run stopped by a rate limit is not saved as a result: it is run again later.
-  - All systems answer a given web question on the same day.
+- **The "check before running" list is closed by 11b-1** (`evals/run_comparison.py`): tokens, calls and waits measured the same way for the 3 systems, same answer settings (tested), documents-only runs, rate-limited runs not saved, web questions grouped on one day.
 - **Known limits to mention in the report** (from steps 6c and 7.5b):
   - The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
   - The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
@@ -319,6 +313,10 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `app.py`: the page. `st.session_state.chat` = one entry per question (`asked`, `state`, `calls`, `proposal`, `thread_id`, `error`); a waiting report also has `?run=<thread_id>` in the address. `ask` → `supervisor.run`, `decide` → `resume_once`.
 - `steps.py` (no Streamlit): **`watch(show)`** (context manager: calls `show(text)` at each step and yields the tool calls, one list per worker run; a LangChain callback, no change to the agents), **`steps(state, calls)`** (the run in order), `notices(state)` + `REASONS` (every `StopReason` in plain words), `resume_once` (`resume` behind a process-wide lock: a double click saved twice), `safe` (Markdown without images or formulas), `plain` (escaped text).
 
+**Comparison (`evals/`, step 11b-1)**
+- `run_comparison.py`: 59 runs (`ALL_RUNS`), one JSON each in `evals/results/runs/<full|docs_only>/<id>-<system>.json` + `log.jsonl` (one line per attempt). `recording()` measures every Groq answer; `attempt` runs, measures, saves; `shortage` checks the quota; `supervisor.run(docs_only=True)` for the documents-only runs.
+- `gemini_judge.py`: `JUDGE_PROMPT`, `Verdict` (the judge's answer), `score` and `summary` (code), one grade per run in `evals/results/grades/`. A changed run, prompt, schema or model is graded again.
+
 **Agents (`src/agents/`, steps 4a to 5; diagram: `docs/research_graph.md`)**
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
   - `TOOLS` = the 3 tools since step 8 (`run` = the single agent); a worker gets one. The tool the router calls is the route. On a retry, a document or web search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled (falls back to `search_documents`, else `web_search`).
@@ -334,7 +332,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 
 **Groq / keys:** `src/rag/generate.py` calls Groq through `_chat`, the agents through `src/core/llm.py`. Keys and model names come from `src/core/config.py`.
 
-**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/test_supervisor.py`: every supervisor path with real worker graphs on the in-memory server and one scripted fake per role (its `run` helper pauses and resumes with `decisions`, default reject). `tests/test_memory_guard.py` (step 9): the guardrail both ways, memory, injections in a document / web page. `tests/test_hitl.py`: every approval path (approve, edit, reject, failed save, timeout, refused decision, resume from a new event loop on SQLite, unknown/finished thread, double approval, crash while saving, budget at the limit, waiting not charged, serializer allow-list). `tests/test_ui.py` (step 10): the page with Streamlit's AppTest over offline runs. `tests/test_scenarios.py` (step 11a): checks the file `evals/scenarios.json`. `tests/conftest.py` turns tracing off for every test and holds the shared `found` / `seeded` / `db` fixtures.
+**Dependencies:** `pyproject.toml` + `uv.lock` (uv, Python 3.13). Tests: `tests/test_ingest.py`, `tests/test_pipeline.py`, `tests/test_core_config.py`, `tests/test_tracing.py`: offline, models and Groq monkeypatched. `tests/test_rag_regression.py`: `search` vs the recorded baseline, needs the built index and the models (marked `slow`: skipped by default, run with `-m slow`; also skipped without the index or after a corpus change). `tests/test_seed_data.py`: the mappings CSV vs the PDF (coverage matrix, mark counts) and the seed build. `tests/test_query.py`: forbidden queries, limits, structured errors. `tests/test_mcp_server.py`: the 3 tools through the in-memory client (fake search, temp database and reports folder), plus one `slow` test that starts the real server over HTTP. `tests/test_research_agent.py`: every path of the graph, with the real MCP server in memory and scripted `FakeLLM`s; `tests/test_budgets.py`. `tests/test_critic.py`: the critic's checks on recorded answers (`fixtures/critic_cases.json`). `tests/test_rate_limits.py`: the real ChatGroq against `tests/fake_groq.py` (429s, waits, cap, fallback). `tests/test_supervisor.py`: every supervisor path with real worker graphs on the in-memory server and one scripted fake per role (its `run` helper pauses and resumes with `decisions`, default reject). `tests/test_memory_guard.py` (step 9): the guardrail both ways, memory, injections in a document / web page. `tests/test_hitl.py`: every approval path (approve, edit, reject, failed save, timeout, refused decision, resume from a new event loop on SQLite, unknown/finished thread, double approval, crash while saving, budget at the limit, waiting not charged, serializer allow-list). `tests/test_ui.py` (step 10): the page with Streamlit's AppTest over offline runs. `tests/test_scenarios.py` (step 11a): checks the file `evals/scenarios.json`. `tests/test_run_comparison.py`, `tests/test_gemini_judge.py` (step 11b-1): the runner on the fake Groq, the judge's scores. `tests/conftest.py` turns tracing off for every test and holds the shared `found` / `seeded` / `db` fixtures.
 
 ## Commands
 ```
@@ -359,6 +357,11 @@ uv run python -m src.agents.supervisor --status <thread_id>  # show what a pause
 uv run python -m src.agents.supervisor --draw  # regenerate docs/supervisor_graph.md (a test checks it)
 uv run python -m evals.judge_eval --replay evals/results/judge-20261220-after.json  # free: the recorded judge replies through the current code checks (to measure a code-only rule)
 uv run python -m evals.judge_eval --label after  # the real judge on evals/judge_cases.json (8 cases, hand verdicts): 16 Groq requests (2 runs); results in evals/results/judge-<date>-<label>.*; run after changing the judge's prompt, model or checks
+uv run python -m evals.run_comparison    # step 11b: the next runs of the comparison, until the quota is short (needs the MCP server); once a day
+uv run python -m evals.run_comparison --status  # what is saved, missing or blocked, last quota seen; no API call
+uv run python -m evals.gemini_judge      # grade the saved runs that have no up-to-date grade (GEMINI_API_KEY; no Groq), then the averages
+uv run python -m evals.gemini_judge --summary  # only the averages, no API call
+uv run python -m evals.gemini_judge --check  # the judge on the 8 hand-checked cases + the ds01 rule case (9 Gemini requests): after changing its prompt
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
 uv run python -m tests.record_retrieval_baseline  # re-record the retrieval baseline, only after an intended corpus change
@@ -391,7 +394,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 9 (conversation memory + input guardrail + injection tests): DONE
 - Step 10 (Streamlit UI on the graph): DONE
 - Step 11a (functional tests, common question set): DONE
-- Step 11b (classic RAG vs multi-agent vs single agent, tables, charts): NEXT
+- Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
+- Step 11b-2 (the other runs, one command a day; then grading, tables, charts, analysis): NEXT
 - Step 12 (README, secrets check, report material): TODO
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
@@ -399,6 +403,22 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 11b-1 (2026-12-23): comparison runner + Gemini judge, checked and piloted. Branch `step-11b-1-comparison-runner`.**
+- Built: `evals/run_comparison.py`, `evals/gemini_judge.py` (see "Existing code"), `supervisor.run(docs_only=True)`, `gemini_api_key` / `judge_model` in `Settings`. All decisions, the judge check and the pilot table: `docs/decisions.md`, step 11b-1. `tenacity` went from 9.2.1 to 9.1.4 in the lock (user decision).
+- **Every day until nothing is missing** (6 of 59 runs saved; about 3 to 4 days):
+  1. Terminal 1: `uv run python -m src.mcp_server.server`, and leave it running.
+  2. Terminal 2: `uv run python -m evals.run_comparison`. It stops by itself when the quota is short. It can be run again later the same day (one request comes back every 14.4 min).
+  3. `uv run python -m evals.run_comparison --status`: missing runs, blocked runs, a web question answered on different days.
+  - Commit code before running: an uncommitted change marks the runs `git_dirty`. Don't change `src/`, the prompts or the models before the 59 runs are done.
+- Judge check: weak on the first run (1 of 4 must-reject approved), good after the one correction allowed: 0/41 true rejected, 1/11 false approved, 0/4 must-reject approved, ds01 rule case right. The prompt was corrected on the same 8 cases.
+- Pilot (d01, s01): calls and tokens equal Langfuse's on the 6 runs. Judge by hand: 18/18 claims, 17/18 facts.
+- **For 11b-2:** grade with `uv run python -m evals.gemini_judge` (6 of the runs are graded), then tables, charts, analysis.
+  - **For the report: the hallucination score compares with all the retrieved sources, so it does not measure wrong citations.**
+  - Read hallucination next to quality: classic RAG on s01 has 0 hallucination and quality 0 (6 real incidents, but from the documents, not the database). Show with it how many answers were left out (no claim) and how many declined.
+  - Check the judge's fact verdicts by hand at least where classic RAG answers a SQL or web question from the documents: its one error in the pilot is there (s01 fact 3, an incident named in other words, judged "missing"). Don't tune the prompt on the 15 questions.
+  - "Yes." counts as a claim. The runner's token counts include malformed replies that were asked again; the agents' `budget_used` does not.
+- Groq used: 31 requests (21 on gpt-oss-20b, 25 left at the end; 10 on gpt-oss-120b, 82 left). Gemini: 24.
 
 **Step 11a (2026-12-23): functional tests + common question set. Branch `step-11a-functional-tests`.**
 - Built: `evals/functional_tests.md` (the table for the report: "Behavior" and "Claims checked by hand" are separate columns), `evals/scenarios.json` (15 questions approved by the user, `required_facts` / `optional_facts`) + `tests/test_scenarios.py`, `test_data_agent_runs_a_join_with_filter_and_aggregation`, 4 cases in `evals/recorded_cases.json`.

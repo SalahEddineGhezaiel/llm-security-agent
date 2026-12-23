@@ -701,3 +701,52 @@ The page did what it should: live steps, sources by kind, agents, tools, budget,
 - **Why:** found by functional test (b), fixed before 11b started. It is the same tool for both agent systems, so it favors neither of them. Agents and prompts are unchanged, and no test or scenario question is used as an example.
 - **Result:** (b) re-run once: 7 of 7 risks, 8 of 8 incidents. One run before and one after fits the fix but does not prove it. Both are kept in `evals/functional_tests.md`.
 - **Alternative rejected:** leave it as a limit. It would have hidden required rows of three common questions for a reason that is a wording problem, not an architecture one.
+
+## 2026-12-23, step 11b-1: the comparison runner and the Gemini judge
+
+### Split
+**11b-1** = runner, judge, judge check, pilot (6 runs). **11b-2** = the other runs (one command a day), grading, tables, charts, analysis. Why: the runs take 3 to 4 days of Groq quota, the code has to be right before them.
+
+### The judge
+- **`gemini-3.5-flash-lite` through `langchain-google-genai` 4.6.1** (dev group, evals only). Terms accepted by the user: on the free tier Google may use what we send. We send the questions, our answers, extracts of public documents and web pages, and public incidents. No keys, no personal data.
+- **No temperature** (the model ignores it): fixed prompt, strict schema, high thinking, fixed seed. So a grade can still vary a little from one call to the next.
+- **`tenacity` 9.2.1 → 9.1.4 in the lock** (user decision): `google-genai` needs < 9.2. `langchain-core` and `chromadb` accept both; all tests pass. *Alternative:* call Gemini over plain HTTP.
+- **It gives verdicts, code computes the scores**, and it never sees which system answered. Code cuts the answer into numbered statements, uncited sentences included.
+- **Rule facts give no free point (user decision).** "No other incident is given" is present only if the answer covers that part; skipped or unknown = missing. Exception: u01 and o01, where a refusal is the right answer (the judge is told so). Why: classic RAG, which cannot answer the SQL part of ds01, would have earned a point for giving no wrong incident.
+- **Hallucination = unsupported statements / statements that claim something, averaged only over answers with at least one claim (user decision).** No claim → null, not 0. Shown next to it: how many answers were left out, how many declined. Why: a system that refuses everything would score a perfect 0. The judge lists the statements that claim nothing (`no_claim`, added to the planned schema for this rule).
+- **Limit for the report:** hallucination compares with *all* the retrieved sources, so it does not measure wrong citations.
+- **Declined on an answerable question = quality 0.** No single combined score: it would hide which part is weak.
+
+### Check of the judge (hand verdicts of `evals/judge_cases.json`, 9 requests each)
+Limits fixed before the check: weak if it rejects more than 4 of 41 true claims, approves more than 3 of 11 false ones, or approves any of the 4 "must reject".
+
+| Run | True rejected | False approved | Must-reject approved | Wrong source rejected | Borderline rejected | Partly rejected | ds01 rule case |
+|---|---|---|---|---|---|---|---|
+| 1 | 0/41 | 1/11 | **1/4** (weak) | 0/3 | 0/5 | 0/1 | right |
+| 2, prompt corrected once | 0/41 | 1/11 | 0/4 | 2/3 | 1/5 | 1/1 | right |
+
+- **The correction** (the one the plan allowed): check every example in parentheses and every list item. Run 1 had approved "regex, policy filters", examples added inside a supported sentence. It is the same rule as in the agents' own judge, and it names no word of the case.
+- **Read it with care:** the prompt was corrected on the same 8 cases that measure it, and the one false claim approved is not the same in both runs (case 5 claim 2, then case 1 claim 5). Raw replies: `evals/results/gemini-judge-check-20261223-*.json`.
+
+### The runner
+- **One measuring method for the 3 systems:** it wraps httpx's `send` for `api.groq.com`, so calls, input and output tokens, 429s, 400s and waits are counted the same way for classic RAG (sync client) and the agents (async). It also counts paid answers the agents' `Budget` misses (a malformed reply that is asked again). Execution time = wall clock − rate-limit wait.
+- **Not saved, run again later:** a rate-limit stop (also inside a supervisor's worker), a crashed worker, a lost server, a timeout, any Tavily error. **Saved as a result:** a wrong SQL query, a budget stop, a refusal, a 413 (it would happen again). 3 unsaved attempts block a run.
+- **Documents-only:** `supervisor.run(docs_only=True)` keeps only the research worker, with its own prompt and schema (`DocsDecision`), so the model is never offered a worker that does not exist. `SUPERVISOR_PROMPT` is unchanged (its hash is pinned by a test). The single agent gets one tool.
+- **`git_dirty` ignores `evals/results/` (user decision):** the saved runs would mark every later run as dirty.
+- **Quota thresholds before each run** (20b / 120b requests left): classic 0 / 2, single 13 / 4, supervisor 22 / 7. A web question starts only if its 3 runs fit, so the systems answer on the same day. Documents-only runs start after the last full run.
+
+### Pilot (2026-12-23, d01 and s01 on the 3 systems, tracing on, commit c3a06d1)
+| Run | Calls 20b / 120b | Tokens in / out | Execution + wait | Quality | Unsupported |
+|---|---|---|---|---|---|
+| d01 classic | 0 / 1 | 1,466 / 98 | 1.7 s + 0 | 1.00 | 0/2 |
+| d01 supervisor | 5 / 1 | 7,713 / 555 | 6.4 s + 3.0 | 1.00 | 0/2 |
+| d01 single | 3 / 1 | 7,571 / 364 | 4.3 s + 0 | 1.00 | 0/2 |
+| s01 classic | 0 / 1 | 1,515 / 227 | 1.8 s + 0 | 0.00 | 0/6 |
+| s01 supervisor | 5 / 1 | 5,958 / 642 | 5.6 s + 0 | 1.00 | 0/3 |
+| s01 single | 5 / 3 | 7,248 / 949 | 5.7 s + 0 | 1.00 | 0/3 |
+
+- **The measures are right:** calls and tokens equal Langfuse's on the 6 traces (Langfuse lists reasoning and cached tokens apart: add them), the wait equals the agents' own (3.02 s and 3.03 s). The wall clock is 0 to 2 s longer than the trace: the agents' MCP sessions are opened before the trace starts.
+- **The judge, by hand:** 18 of 18 claim verdicts right, 17 of 18 fact verdicts. The error: s01 classic, fact 3 "missing", but the answer names that Amazon Q extension incident in other words (quality 0.25 by hand, 0 by the judge). The prompt was not changed: tuning it on a comparison question would bias the comparison.
+- **What s01 shows:** classic RAG answered a database question with 6 incidents from the documents, all supported. So its hallucination rate is 0 and its quality 0: the two must be read together. The judge's relevance "full" is generous there.
+- **Small bias, same for all systems:** a one-word statement such as "Yes." counts as a claim.
+- **Cost:** 31 Groq requests (21 on 20b, 10 on 120b, quota checks included), 24 Gemini requests (18 for the check, 6 for the grades).
