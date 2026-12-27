@@ -236,6 +236,7 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
   - Step 11a, run (b) (`evals/recorded_cases.json`): an SQL answer can be incomplete without saying so. The data agent added `kind = 'incident'` and left out 4 research cases; `query_sql`'s description now says "incidents" means all rows, and the one re-run was complete. Watch it on s01, ds01 and t01: some of their required rows are `research` (EchoLeak, ChatGPT training data, PoisonGPT).
   - Step 11a, run (c): the data agent answered about the database without running a query; code marked it `empty` (no source), so it was not used.
   - Step 11a, live run (a): 3 of 5 web claims only partly right (dropped hedge, two facts of one page joined, uncited addition), all approved by the judge.
+  - Step 12, fresh clone test (2026-12-27): a two-part question ("What is LLM10 and which incidents are linked to it?") answered by the Documents agent only. The supervisor sent it "What is LLM10", then chose `finish`: the incidents part is missing, nothing in the answer says so, and the confidence is "high" (code checks the answers it got, not that every part of the question was sent to an agent). The same question passed in step 6c.
   - Step 9: the routing model chose `finish` for "What is indirect prompt injection?" 5/5 (it read finish as "answer"); fixed in the prompt with that question as its example. Measure other short in-scope "What is X?" questions (not that one) in routing accuracy.
   - Step 4b: a two-part question (LLM10 + incidents) was answered from SQL alone (the thin `summary`); step 5: the judge's false alarms (a whole claim flagged when only a part was unsupported).
 
@@ -401,7 +402,7 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 11a (functional tests, common question set): DONE
 - Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
 - Step 11b-2 (grading, hand review, tables, charts, analysis): DONE
-- Step 12 (README, secrets check, SQL database in the repo): BUILT, waiting for the user's approval, not merged
+- Step 12 (README, secrets check, SQL database in the repo): DONE. Left before the submission: the user makes the repo public, and the report (another conversation)
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
 - A2A: DROPPED
@@ -415,7 +416,8 @@ _(Newest first. One short block per finished step.)_
 - **README** rewritten for the multi-agent system (numbers from `tables.md`).
 - **Fresh clone test (Windows, empty model cache, clone from the local branch):** install, index, models, seed, MCP check and UI worked with the README's commands. Linux/macOS and the GitHub clone URL are not tested.
 - **Seen in its one real question** ("What is LLM10 and which incidents are linked to it?"): the supervisor sent only "What is LLM10" to research, then chose finish. The incidents are missing, nothing says so, confidence "high" (6 calls). The same question passed in step 6c. Not fixed (the agents stay as measured); in the README's limits. For the report: same family as ds01.
-- **Web text in the saved runs:** 65 extracts from 52 URLs, about 62,000 characters, 1,767 at most each, in `evals/recorded_cases.json` and 6 files of `evals/results/runs/full/`. Kept until the user decides.
+- **Web text in the saved runs:** 65 extracts from 52 URLs, about 62,000 characters, 1,767 at most each, in `evals/recorded_cases.json` and 6 files of `evals/results/runs/full/`. Kept (user decision).
+- **README example question:** "How many 2024 incidents does the database have for each OWASP risk? Give the risk names.", from the recorded live run of 2026-12-23 (trace ce5ab479756e17fd3fcb12eaee84abda, 7 of 7 claims right, `evals/functional_tests.md` case 2).
 - Tests: fast 550 pass, slow 35 pass, ruff clean.
 
 **Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Step 11 DONE, approved by the user. Branch `step-11b-2-results`.**

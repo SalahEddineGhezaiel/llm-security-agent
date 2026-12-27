@@ -106,7 +106,7 @@ uv run python -m src.mcp_server.check
 uv run python -m streamlit run src/ui/app.py --server.address localhost
 ```
 
-Open http://localhost:8501 (the first load takes up to a minute) and ask, for example: *How can indirect prompt injection be mitigated?* The free Groq plan has low limits per minute and per day, so an answer can wait for a while.
+Open http://localhost:8501 (the first load takes up to a minute) and ask, for example: *How many 2024 incidents does the database have for each OWASP risk? Give the risk names.* The free Groq plan has low limits per minute and per day, so an answer can wait for a while.
 
 Other commands:
 
