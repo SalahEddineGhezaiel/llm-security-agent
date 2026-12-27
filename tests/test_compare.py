@@ -36,9 +36,16 @@ def test_the_saved_tables_match_the_runs_the_grades_and_the_corrections():
     assert compare.report(rows) == (compare.RESULTS / "tables.md").read_text(encoding="utf-8")
 
 
-def test_documents_only_compares_the_same_7_questions():
-    ids = [sorted(r["id"] for r in g) for g in compare.docs_only(compare.load())]
-    assert ids[0] == ids[1] == ids[2] == sorted(q["id"] for q in compare.QUESTIONS if q["docs_only"])
+def test_documents_only_compares_the_same_questions_and_keeps_the_refusals_apart():
+    rows = compare.load()
+    for refusals, expected in ((False, ["d01", "d02", "d03", "d04", "d05"]), (True, ["o01", "u01"])):
+        assert [sorted(r["id"] for r in g) for g in compare.docs_only(rows, refusals)] == [expected] * 3
+
+
+def test_a_right_refusal_is_not_counted_as_a_question_it_should_answer():
+    rows = [{"category": c, "after": {"declined": True}} for c in ("documents", "unanswerable", "out_of_scope")]
+    assert compare.MEASURES["Declined a question it should answer (u01 and o01 not counted)"](rows) == 1
+    assert compare.MEASURES["Declined, in total"](rows) == 3
 
 
 def test_a_worker_that_never_called_its_tool_is_a_routing_miss():

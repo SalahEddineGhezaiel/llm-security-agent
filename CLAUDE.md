@@ -398,7 +398,7 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 10 (Streamlit UI on the graph): DONE
 - Step 11a (functional tests, common question set): DONE
 - Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
-- Step 11b-2 (grading, hand review, tables, charts, analysis): BUILT, NOT APPROVED, corrections coming: NEXT
+- Step 11b-2 (grading, hand review, tables, charts, analysis): BUILT, NOT APPROVED, first corrections applied, waiting for the user on d03 and w02: NEXT
 - Step 12 (README, secrets check, report material): TODO
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
@@ -408,7 +408,7 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 _(Newest first. One short block per finished step.)_
 
 **Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Branch `step-11b-2-results`.**
-- **Status: built, NOT approved. The user will give corrections. Everything is committed on the branch; nothing is merged or pushed.** Don't redo the runs or the grades. Apply the corrections, then ask for approval.
+- **Status: built, the user's first corrections applied (2026-12-27, listed in `docs/decisions.md`), NOT approved: waiting for the user's answer on two verdicts, d03 classic RAG (6 unsupported statements) and w02 ("43 %").** Everything is committed on the branch; nothing is merged or pushed. Don't redo the runs or the grades.
 - **Regenerate the tables and charts:** `uv run python -m evals.compare` (free, a few seconds). Never edit `tables.md` or the judge's files in `evals/results/grades/`.
 - **To change a verdict** in `grade_corrections.json`: one entry = `run`, `kind` (fact | statement), `n`, `corrected`, `reason`, optional `debatable`. To go back to the judge's verdict, delete the entry (an entry equal to the judge's verdict is an error). The 10 debatable verdicts shown to the user are the distinct `debatable` texts (9) + `debatable_kept` (1).
 - **Hand review, judgment calls written nowhere else** (the judge's verdict was kept, no correction entry):
@@ -418,11 +418,11 @@ _(Newest first. One short block per finished step.)_
   - d04 documents-only multi-agent, fact 3 stays "present" although statements 2-5, which earn it, are unsupported: quality and hallucination are judged apart (same for d03 classic).
   - t01 single, fact 4 stays "present": it calls cases of 2023-2025 "recent", but gives their years.
   - Relevance looks generous on s01 classic and ds01 single ("full"); not corrected for any run.
-  - Why the multi-agent critic rejected the 3 drafts of d03 was not looked up in Langfuse; `comparison.md` only says that it did.
+  - d03 multi-agent: the 3 drafts were rejected by `code_checks`, which reads an italic sub-heading as an uncited claim (seen in Langfuse). An agent bug, not fixed on purpose: a limit for the report.
 - `pytest -m slow` was not run in this step (no retrieval or server change).
 - Built: `evals/compare.py`, `tests/test_compare.py`, `evals/results/`: `tables.md` (generated), `grade_corrections.json` (42 corrections with reasons, and the debatable ones), `charts/` (4 PNGs), **`comparison.md`** (the analysis for the report). matplotlib added (dev). Decisions: `docs/decisions.md`, step 11b-2.
 - The 59 runs are valid (checks listed there). 53 Gemini requests, no Groq.
-- Result after correction (classic / multi-agent / single agent): quality 0.45 / 0.62 / 0.71; hallucination 14% / 3% / 11%; tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. Documents only: 0.82 / 0.57 / 0.82. All needed tools used: multi-agent 11/15, single agent 14/15.
+- Result after correction (classic / multi-agent / single agent): quality 0.45 / 0.62 / 0.71; hallucination 14% / 3% / 11%; tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. Documents only, 5 questions: 0.80 / 0.45 / 0.75. All needed tools used: multi-agent 11/15, single agent 14/15.
 - The judge was right on 342 of 384 verdicts (89%), 17 of 20 in the random sample. It accepted 24 unsupported statements.
 - **For the report:** the hand check was done by Claude, not by an independent person. If the user changes a verdict, edit `grade_corrections.json`, run `evals.compare`, then update the numbers in `comparison.md` by hand.
 - Fixed a flaky test: a fake run under 5 ms was saved as 0.0 s (`test_run_comparison.py`).

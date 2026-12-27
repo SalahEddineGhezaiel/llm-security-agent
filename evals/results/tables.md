@@ -1,6 +1,6 @@
 # Comparison tables
 
-Written by `uv run python -m evals.compare`; do not edit. One run per question and system. Scores are after the hand corrections (`grade_corrections.json`); the judge's own scores are marked "before". The hallucination rate is the average over the answers that claim something; the claims in brackets are the plain totals.
+Written by `uv run python -m evals.compare`; do not edit. One run per question and system. Scores are after the hand corrections (`grade_corrections.json`); the judge's own scores are marked "before". The hallucination rate is the share of an answer's statements that are unsupported by the retrieved sources (not the share that is untrue), averaged over the answers that claim something. In brackets: unsupported statements / all statements, and the number of answers.
 
 ## The judge, checked by hand
 
@@ -22,11 +22,12 @@ Written by `uv run python -m evals.compare`; do not edit. One run per question a
 | Quality before correction | 0.43 | 0.61 | 0.73 |
 | Fully correct answers | 5/15 | 7/15 | 5/15 |
 | Fully correct before correction | 5/15 | 7/15 | 7/15 |
-| Hallucination rate | **14% (9/44 claims)** | **3% (4/48 claims)** | **11% (6/52 claims)** |
-| Hallucination rate before correction | 2% (1/46 claims) | 0% (0/48 claims) | 5% (3/52 claims) |
+| Hallucination rate | **14% (9/44 statements, 7 answers)** | **3% (4/48 statements, 11 answers)** | **11% (6/52 statements, 13 answers)** |
+| Hallucination rate without d03 | 6% (3/34 statements, 6 answers) | 3% (4/48 statements, 11 answers) | 12% (6/50 statements, 12 answers) |
+| Hallucination rate before correction | 2% (1/46 statements, 7 answers) | 0% (0/48 statements, 11 answers) | 5% (3/52 statements, 13 answers) |
 | Answers with no claim (left out of the rate) | 8 | 4 | 2 |
-| Declined | 8 | 4 | 2 |
-| ... on a question it should answer | 6 | 2 | 0 |
+| Declined, in total | 8 | 4 | 2 |
+| Declined a question it should answer (u01 and o01 not counted) | 6 | 2 | 0 |
 | Relevance (the judge's, 0 to 1) | 0.60 | 0.77 | 0.93 |
 | Average time without waits | 2.4 s | 13.3 s | 7.7 s |
 | Median time without waits | 1.7 s | 11.9 s | 7.9 s |
@@ -39,11 +40,11 @@ Written by `uv run python -m evals.compare`; do not edit. One run per question a
 
 | Questions | n | Classic RAG: quality | Multi-agent: quality | Single agent: quality | Classic RAG: hallucination | Multi-agent: hallucination | Single agent: hallucination |
 |---|---|---|---|---|---|---|---|
-| Documents | 5 | 0.80 (0.80) | 0.45 (0.43) | 0.62 (0.62) | 15% (6/27 claims) | 0% (0/9 claims) | 16% (3/18 claims) |
-| SQL | 3 | 0.08 (0.00) | 1.00 (1.00) | 0.89 (0.89) | 0% (0/6 claims) | 0% (0/6 claims) | 0% (0/6 claims) |
-| Web | 2 | 0.25 (0.38) | 0.31 (0.25) | 0.60 (0.60) | 0% (0/3 claims) | 36% (4/11 claims) | 14% (2/9 claims) |
-| 2 sources | 2 | 0.00 (0.00) | 0.56 (0.50) | 0.44 (0.50) | no claim | 0% (0/18 claims) | 17% (1/9 claims) |
-| 3 sources | 1 | 0.25 (0.25) | 0.25 (0.50) | 0.75 (1.00) | 38% (3/8 claims) | 0% (0/4 claims) | 0% (0/10 claims) |
+| Documents | 5 | 0.80 (0.80) | 0.45 (0.43) | 0.62 (0.62) | 15% (6/27 statements, 4 answers) | 0% (0/9 statements, 4 answers) | 16% (3/18 statements, 5 answers) |
+| SQL | 3 | 0.08 (0.00) | 1.00 (1.00) | 0.89 (0.89) | 0% (0/6 statements, 1 answer) | 0% (0/6 statements, 3 answers) | 0% (0/6 statements, 3 answers) |
+| Web | 2 | 0.25 (0.38) | 0.31 (0.25) | 0.60 (0.60) | 0% (0/3 statements, 1 answer) | 36% (4/11 statements, 1 answer) | 14% (2/9 statements, 2 answers) |
+| 2 sources | 2 | 0.00 (0.00) | 0.56 (0.50) | 0.44 (0.50) | no claim | 0% (0/18 statements, 2 answers) | 17% (1/9 statements, 2 answers) |
+| 3 sources | 1 | 0.25 (0.25) | 0.25 (0.50) | 0.75 (1.00) | 38% (3/8 statements, 1 answer) | 0% (0/4 statements, 1 answer) | 0% (0/10 statements, 1 answer) |
 | Unanswerable (u01) | 1 | 1.00 (1.00) | 1.00 (1.00) | 1.00 (1.00) | no claim | no claim | no claim |
 | Out of scope (o01) | 1 | 0.75 (0.50) | 1.00 (1.00) | 1.00 (1.00) | no claim | no claim | no claim |
 
@@ -51,44 +52,44 @@ Simple and complex questions, without u01 and o01:
 
 | Questions | n | Classic RAG: quality | Multi-agent: quality | Single agent: quality | Classic RAG: hallucination | Multi-agent: hallucination | Single agent: hallucination |
 |---|---|---|---|---|---|---|---|
-| Simple | 5 | 0.55 (0.55) | 0.68 (0.60) | 0.79 (0.79) | 0% (0/14 claims) | 9% (4/19 claims) | 6% (2/17 claims) |
-| Complex | 8 | 0.28 (0.28) | 0.48 (0.52) | 0.58 (0.62) | 32% (9/30 claims) | 0% (0/29 claims) | 14% (4/35 claims) |
+| Simple | 5 | 0.55 (0.55) | 0.68 (0.60) | 0.79 (0.79) | 0% (0/14 statements, 4 answers) | 9% (4/19 statements, 4 answers) | 6% (2/17 statements, 5 answers) |
+| Complex | 8 | 0.28 (0.28) | 0.48 (0.52) | 0.58 (0.62) | 32% (9/30 statements, 3 answers) | 0% (0/29 statements, 7 answers) | 14% (4/35 statements, 8 answers) |
 
 u01 and o01, where refusing is the right answer:
 
 |  | Classic RAG | Multi-agent | Single agent |
 |---|---|---|---|
-| u01 | 1.00, declined, 1 calls, 1,366 tokens | 1.00, declined, 22 calls, 34,712 tokens | 1.00, declined, 9 calls, 12,541 tokens |
-| o01 | 0.75, declined, 0 calls, 0 tokens | 1.00, declined, 1 calls, 990 tokens | 1.00, declined, 1 calls, 2,395 tokens |
+| u01 | 1.00, declined, 1.6 s, 1 calls, 1,366 tokens | 1.00, declined, 17.6 s, 22 calls, 34,712 tokens | 1.00, declined, 5.8 s, 9 calls, 12,541 tokens |
+| o01 | 0.75, declined, 0.7 s, 0 calls, 0 tokens | 1.00, declined, 2.1 s, 1 calls, 990 tokens | 1.00, declined, 2.1 s, 1 calls, 2,395 tokens |
 
-## c. Documents only, 7 questions: the same sources for the 3 systems
-
-|  | Classic RAG | Multi-agent | Single agent |
-|---|---|---|---|
-| Quality (0 to 1) | **0.82** | **0.57** | **0.82** |
-| Quality before correction | 0.79 | 0.50 | 0.79 |
-| Fully correct answers | 5/7 | 2/7 | 4/7 |
-| Fully correct before correction | 5/7 | 2/7 | 4/7 |
-| Hallucination rate | **15% (6/27 claims)** | **20% (4/10 claims)** | **19% (5/20 claims)** |
-| Hallucination rate before correction | 0% (0/29 claims) | 0% (0/10 claims) | 5% (1/20 claims) |
-| Answers with no claim (left out of the rate) | 3 | 3 | 2 |
-| Declined | 3 | 3 | 2 |
-| ... on a question it should answer | 1 | 1 | 0 |
-| Relevance (the judge's, 0 to 1) | 0.86 | 0.79 | 1.00 |
-| Average time without waits | 1.7 s | 10.1 s | 7.6 s |
-| Median time without waits | 1.7 s | 11.1 s | 9.3 s |
-| Average rate-limit wait (free Groq plan) | 0.0 s | 10.4 s | 9.0 s |
-| Input tokens per question | 1,225 | 11,580 | 9,561 |
-| Output tokens per question | 186 | 1,096 | 753 |
-| LLM calls per question | 0.9 | 8.4 | 6.0 |
-
-Without u01 and o01 (5 questions):
+## c. Documents only, 5 questions (d01 to d05): the same sources for the 3 systems
 
 |  | Classic RAG | Multi-agent | Single agent |
 |---|---|---|---|
 | Quality (0 to 1) | **0.80** | **0.45** | **0.75** |
+| Quality before correction | 0.80 | 0.40 | 0.70 |
 | Fully correct answers | 4/5 | 1/5 | 2/5 |
-| Hallucination rate | **15% (6/27 claims)** | **20% (4/10 claims)** | **19% (5/20 claims)** |
+| Fully correct before correction | 4/5 | 1/5 | 2/5 |
+| Hallucination rate | **15% (6/27 statements, 4 answers)** | **20% (4/10 statements, 4 answers)** | **19% (5/20 statements, 5 answers)** |
+| Hallucination rate without d03 | 0% (0/17 statements, 3 answers) | 20% (4/10 statements, 4 answers) | 15% (2/12 statements, 4 answers) |
+| Hallucination rate before correction | 0% (0/29 statements, 4 answers) | 0% (0/10 statements, 4 answers) | 5% (1/20 statements, 5 answers) |
+| Answers with no claim (left out of the rate) | 1 | 1 | 0 |
+| Declined, in total | 1 | 1 | 0 |
+| Declined a question it should answer (u01 and o01 not counted) | 1 | 1 | 0 |
+| Relevance (the judge's, 0 to 1) | 0.80 | 0.70 | 1.00 |
+| Average time without waits | 2.0 s | 10.1 s | 8.2 s |
+| Median time without waits | 2.0 s | 11.1 s | 9.3 s |
+| Average rate-limit wait (free Groq plan) | 0.0 s | 14.6 s | 12.6 s |
+| Input tokens per question | 1,449 | 14,051 | 11,705 |
+| Output tokens per question | 253 | 1,381 | 972 |
+| LLM calls per question | 1.0 | 9.2 | 6.6 |
+
+The 2 other documents-only questions, u01 and o01, where refusing is the right answer (not in the table above):
+
+|  | Classic RAG | Multi-agent | Single agent |
+|---|---|---|---|
+| u01 | 1.00, declined, 1.6 s, 1 calls, 1,366 tokens | 1.00, declined, 13.5 s, 10 calls, 9,564 tokens | 1.00, declined, 9.9 s, 8 calls, 8,207 tokens |
+| o01 | 0.75, declined, 0.7 s, 0 calls, 0 tokens | 0.75, declined, 7.1 s, 3 calls, 2,004 tokens | 1.00, declined, 2.1 s, 1 calls, 603 tokens |
 
 ## d. The 8 questions that need SQL or the web
 
@@ -98,11 +99,12 @@ Without u01 and o01 (5 questions):
 | Quality before correction | 0.12 | 0.62 | 0.73 |
 | Fully correct answers | 0/8 | 4/8 | 2/8 |
 | Fully correct before correction | 0/8 | 4/8 | 4/8 |
-| Hallucination rate | **12% (3/17 claims)** | **5% (4/39 claims)** | **8% (3/34 claims)** |
-| Hallucination rate before correction | 4% (1/17 claims) | 0% (0/39 claims) | 2% (1/34 claims) |
+| Hallucination rate | **12% (3/17 statements, 3 answers)** | **5% (4/39 statements, 7 answers)** | **8% (3/34 statements, 8 answers)** |
+| Hallucination rate without d03 | 12% (3/17 statements, 3 answers) | 5% (4/39 statements, 7 answers) | 8% (3/34 statements, 8 answers) |
+| Hallucination rate before correction | 4% (1/17 statements, 3 answers) | 0% (0/39 statements, 7 answers) | 2% (1/34 statements, 8 answers) |
 | Answers with no claim (left out of the rate) | 5 | 1 | 0 |
-| Declined | 5 | 1 | 0 |
-| ... on a question it should answer | 5 | 1 | 0 |
+| Declined, in total | 5 | 1 | 0 |
+| Declined a question it should answer (u01 and o01 not counted) | 5 | 1 | 0 |
 | Relevance (the judge's, 0 to 1) | 0.38 | 0.81 | 0.94 |
 | Average time without waits | 2.9 s | 13.9 s | 6.9 s |
 | Median time without waits | 1.7 s | 10.9 s | 7.1 s |

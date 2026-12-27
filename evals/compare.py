@@ -117,7 +117,7 @@ def quality(rows: list[dict], when: str = "after") -> float:
 def rate(rows: list[dict], when: str = "after") -> str:
     rates = [r[when]["hallucination"] for r in rows if r[when]["claims"]]
     bad, claims = (sum(r[when][k] for r in rows) for k in ("unsupported", "claims"))
-    return f"{mean(rates):.0%} ({bad}/{claims} claims)" if rates else "no claim"
+    return f"{mean(rates):.0%} ({bad}/{claims} statements, {len(rates)} answer{'s' * (len(rates) > 1)})" if rates else "no claim"
 
 
 def tokens(rows: list[dict], kind: str) -> str:
@@ -130,10 +130,11 @@ MEASURES = {
     "Fully correct answers": lambda r: f"{sum(x['after']['fully_correct'] for x in r)}/{len(r)}",
     "Fully correct before correction": lambda r: f"{sum(x['before']['fully_correct'] for x in r)}/{len(r)}",
     "Hallucination rate": lambda r: f"**{rate(r)}**",
+    "Hallucination rate without d03": lambda r: rate([x for x in r if x["id"] != "d03"]),
     "Hallucination rate before correction": lambda r: rate(r, "before"),
     "Answers with no claim (left out of the rate)": lambda r: sum(not x["after"]["claims"] for x in r),
-    "Declined": lambda r: sum(x["after"]["declined"] for x in r),
-    "... on a question it should answer": lambda r: sum(x["after"]["declined"] and x["category"] not in REFUSALS for x in r),
+    "Declined, in total": lambda r: sum(x["after"]["declined"] for x in r),
+    "Declined a question it should answer (u01 and o01 not counted)": lambda r: sum(x["after"]["declined"] and x["category"] not in REFUSALS for x in r),
     "Relevance (the judge's, 0 to 1)": lambda r: f"{mean(x['after']['relevance'] for x in r):.2f}",
     "Average time without waits": lambda r: f"{mean(x['time'] for x in r):.1f} s",
     "Median time without waits": lambda r: f"{median(x['time'] for x in r):.1f} s",
@@ -152,9 +153,10 @@ def by_system(rows: list[dict]) -> list[list[dict]]:
     return [[r for r in rows if r["system"] == s] for s in SYSTEMS]
 
 
-def docs_only(rows: list[dict]) -> list[list[dict]]:
-    """Classic RAG only has the documents: its full run is its documents-only run."""
-    ids = {r["id"] for r in rows if r["config"] == "docs_only"}
+def docs_only(rows: list[dict], refusals: bool = False) -> list[list[dict]]:
+    """The 5 document questions, or u01 and o01 (refusals). Classic RAG only has the documents: its full run is its
+    documents-only run."""
+    ids = {r["id"] for r in rows if r["config"] == "docs_only" and (r["category"] in REFUSALS) == refusals}
     return [[r for r in rows if r["id"] in ids and r["system"] == s
              and r["config"] == ("full" if s == "classic" else "docs_only")] for s in SYSTEMS]
 
@@ -190,6 +192,13 @@ def routing_tables(full: list[dict]) -> list[str]:
                             "Single agent: right tools?", "Multi-agent quality", "Single agent quality"], body)
 
 
+def refused(groups: list[list[dict]]) -> list[str]:
+    return table(["", *SYSTEMS.values()], [[i, *(
+        f"{r['after']['quality']:.2f}, {'declined' if r['after']['declined'] else 'answered'}, {r['time']:.1f} s, "
+        f"{r['calls']} calls, {r['input'] + r['output']:,} tokens" for g in groups for r in g if r["id"] == i)]
+        for i in ("u01", "o01")])
+
+
 def answers(rows: list[dict]) -> list[str]:
     return table(["Run", "Quality (before)", "Unsupported / claims (before)", "Time", "Wait", "Tokens in / out", "Calls"], [
         [r["key"], f"{r['after']['quality']:.2f} ({r['before']['quality']:.2f})",
@@ -208,7 +217,8 @@ def report(rows: list[dict]) -> str:
         "# Comparison tables", "",
         ("Written by `uv run python -m evals.compare`; do not edit. One run per question and system. Scores are after the hand "
         "corrections (`grade_corrections.json`); the judge's own scores are marked \"before\". The hallucination rate is the "
-        "average over the answers that claim something; the claims in brackets are the plain totals."), "",
+        "share of an answer's statements that are unsupported by the retrieved sources (not the share that is untrue), averaged "
+        "over the answers that claim something. In brackets: unsupported statements / all statements, and the number of answers."), "",
         "## The judge, checked by hand", "", *judge_table(rows),
         "## a. Overall, 15 questions", "", *compared(by_system(full)),
         "## b. By category (quality before correction in brackets)", "",
@@ -217,14 +227,10 @@ def report(rows: list[dict]) -> str:
         *per_group(full, {"Simple": [q["id"] for q in answerable if not q["complex"]],
                           "Complex": [q["id"] for q in answerable if q["complex"]]}),
         "u01 and o01, where refusing is the right answer:", "",
-        *table(["", *SYSTEMS.values()], [[i, *(f"{r['after']['quality']:.2f}, {'declined' if r['after']['declined'] else 'answered'}, "
-                                              f"{r['calls']} calls, {r['input'] + r['output']:,} tokens"
-                                              for s in SYSTEMS for r in refusal if (r["id"], r["system"]) == (i, s))]
-                                         for i in ("u01", "o01")]),
-        "## c. Documents only, 7 questions: the same sources for the 3 systems", "", *compared(docs),
-        "Without u01 and o01 (5 questions):", "",
-        *table(["", *SYSTEMS.values()], [[m, *(MEASURES[m]([r for r in g if r["category"] not in REFUSALS]) for g in docs)]
-                                         for m in ("Quality (0 to 1)", "Fully correct answers", "Hallucination rate")]),
+        *refused(by_system(refusal)),
+        f"## c. Documents only, {len(docs[0])} questions (d01 to d05): the same sources for the 3 systems", "", *compared(docs),
+        "The 2 other documents-only questions, u01 and o01, where refusing is the right answer (not in the table above):", "",
+        *refused(docs_only(rows, refusals=True)),
         "## d. The 8 questions that need SQL or the web", "", *compared(by_system([r for r in full if r["id"] in extra])),
         "## e. Multi-agent and single agent: the right agents and tools", "", *routing_tables(full),
         "## Every run", "", *answers(rows)])
@@ -280,7 +286,7 @@ def charts(rows: list[dict], folder: Path) -> None:
     fig.savefig(folder / "tokens.png")
 
     fig, ax = plt.subplots(figsize=(7.5, 4.4))
-    for name, groups, marker, face in (("15 questions, all sources", full, "o", True), ("7 questions, documents only", docs_only(rows), "s", False)):
+    for name, groups, marker, face in (("15 questions, all sources", full, "o", True), ("5 questions, documents only", docs_only(rows), "s", False)):
         for system, g in zip(SYSTEMS, groups, strict=True):
             x, y = mean(r["input"] + r["output"] for r in g), quality(g)
             ax.scatter(x, y, s=110, marker=marker, color=COLORS[system] if face else "white", edgecolor=COLORS[system], linewidth=2, zorder=3)
