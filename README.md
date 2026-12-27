@@ -106,7 +106,7 @@ uv run python -m src.mcp_server.check
 uv run python -m streamlit run src/ui/app.py --server.address localhost
 ```
 
-Open http://localhost:8501 and ask, for example: *What is LLM10 and which incidents are linked to it?* The free Groq plan has low limits per minute and per day, so an answer can wait for a while.
+Open http://localhost:8501 (the first load takes up to a minute) and ask, for example: *How can indirect prompt injection be mitigated?* The free Groq plan has low limits per minute and per day, so an answer can wait for a while.
 
 Other commands:
 
@@ -155,7 +155,7 @@ Each live case ran once with the real models, so these results show that a behav
 | Documents alone | Pass |
 | SQL alone (join, filter, aggregation) | Partial at first (4 of 7 risks), pass after a fix of the tool description |
 | Web alone | Pass, but each of the 2 runs has 1 wrong claim |
-| Two sources (documents + SQL, documents + web) | Pass |
+| Two sources (documents + SQL, documents + web) | Pass, but not every time (see limits) |
 | Three sources | Pass, 4 claims right and 3 partly right |
 | No result | Pass: says it cannot answer |
 | Budget used up | Pass: stops cleanly and keeps the verified part |
@@ -201,7 +201,7 @@ More: [analysis](evals/results/comparison.md), [all tables](evals/results/tables
 ## Known limits
 
 - **Chaining is partial.** A result can decide which agent runs next, or that the run stops, but its content is not used to write the next search.
-- **Routing makes mistakes:** the supervisor missed a needed tool on 4 of the 15 questions.
+- **Routing makes mistakes:** the supervisor missed a needed tool on 4 of the 15 questions. It can also answer only one part of a question without saying so. Example: "What is LLM10 and which incidents are linked to it?" passed the functional test, but in a later run only the Documents agent ran, the incidents were missing, and the confidence was still "high". Check the agents and the steps shown under each answer.
 - **The critic is not perfect.** It sometimes removes true claims and accepts unsupported ones. A known bug (sub-headings in italics are read as claims without a source) made the multi-agent system refuse question d03. It was not fixed, so that the code stays the same as in the measured runs.
 - **Web answers are the weakest:** facts from two stories can be mixed, and the credibility of a site is not checked.
 - **The comparison is small,** and we wrote the questions ourselves.

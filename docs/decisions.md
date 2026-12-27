@@ -770,3 +770,10 @@ Limits fixed before the check: weak if it rejects more than 4 of 41 true claims,
 - **Verdicts confirmed by the user (2026-12-27):** the 6 unsupported statements of d03 (classic RAG) and the 6 of w02 ("43 %" and the others: 4 multi-agent, 2 single agent). The w02 source is slightly ambiguous; with the other reading the multi-agent system has 0 unsupported statements over the 15 questions. The rest of the hand review is Claude's.
 - **The d03 critic bug stays (user decision):** the agents must stay the same as in the measured runs. A full score on d03 would give the multi-agent system at most 0.65 on the 5 document questions, below classic RAG's 0.80. *Alternative:* fix it and run the comparison again, several days of Groq quota.
 - **Step 11b-2 approved by the user (2026-12-27).**
+
+## 2026-12-27, step 12: repo ready for submission
+
+- **The built SQL database is committed at `src/data/security.db`, next to its scripts** (course deliverable; replaces step 2's git-ignored `storage/security.db`). One path changed (`DB_PATH`). A test compares its content with a fresh seed, so an edited CSV without a rebuild fails. *Alternative:* a `.gitignore` exception for `storage/security.db`: no code change, but the file is far from its scripts.
+- **The README is rewritten, not extended:** the old one described the classic RAG project and linked its live demo. Its retrieval results stay in `eval/results.md`.
+- **No LICENSE file, and the commit email stays in the history** (user decisions).
+- **The routing error seen in the fresh clone test is not fixed:** the agents must stay the same as in the measured runs. It is in the README's limits.

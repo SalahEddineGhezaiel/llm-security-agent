@@ -291,7 +291,7 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 
 **Data (`src/data/`, step 2)**
 - `schema.sql`: 3 tables, a comment on every column. `owasp_llm_risks` (10 rows: id, name, summary, PDF pages), `framework_mappings` (331 rows from Appendix A of the OWASP 2026 PDF, pages 58-105, which the RAG index leaves out: each risk mapped to 9 frameworks, `ASI` `DSGAI` `ATLAS` `ATT&CK` `CWE` `NIST-600-1` `NIST-RMF` `AICM` `AIVSS`, with element id/name, `primary`/`supporting`, OWASP's one-line reason, page), `incidents` (21 real cases 2016-2025, one main `risk_id` each, fixed `technique` and `kind` lists, checked `source_url`).
-- `seed/*.csv`: the source of truth, reviewed in git. `seed.py`: `build(db_path)` rebuilds `storage/security.db` (`DB_PATH`, git-ignored) from them with foreign keys and CHECKs on. `extract_mappings.py`: one-off PDF → `framework_mappings.csv`.
+- `seed/*.csv`: the source of truth, reviewed in git. `seed.py`: `build(db_path)` rebuilds `src/data/security.db` (`DB_PATH`, committed since step 12; a test compares it with a fresh seed) from them with foreign keys and CHECKs on. `extract_mappings.py`: one-off PDF → `framework_mappings.csv`.
 - `query.py`: **`run_query(sql, max_rows=50) -> QueryResult`** (status, columns, rows, row_count, truncated, message), the interface for the Data agent and `query_sql`. Read-only file + allow-list authorizer (blocks writes, PRAGMA, ATTACH and `VACUUM INTO`) + one statement + rows capped at 200 + 2 s timeout + 1 MB value limit. Errors are SQLite's one-line message, never a traceback.
 
 **MCP server (`src/mcp_server/`, step 3)**
@@ -345,7 +345,7 @@ uv run pytest -q                          # fast tests (~12-50 s, no keys needed
 uv run pytest -q -m slow                  # only the slow tests (retrieval regression + MCP over HTTP; need the index and models): run at the end of a step
 uv run ruff check .                       # lint
 uv run python -m src.rag.ingest           # build the RAG index in storage/index (once, and after changing docs/chunking)
-uv run python -m src.data.seed           # build storage/security.db from src/data/seed/*.csv (once, and after editing a CSV)
+uv run python -m src.data.seed           # rebuild src/data/security.db (committed) from src/data/seed/*.csv: only after editing a CSV, then commit the file
 uv run python -m src.data.extract_mappings  # re-extract framework_mappings.csv from the PDF (only if the PDF changes; review the diff)
 uv run python -m src.rag.pipeline "question"  # old RAG pipeline from the terminal (needs GROQ_API_KEY)
 uv run python -c "from src.rag import search; search('warm up')"  # first run on a fresh clone, after ingest + seed: downloads both RAG models into the HF cache (the MCP server loads them offline)
@@ -401,13 +401,22 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 11a (functional tests, common question set): DONE
 - Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
 - Step 11b-2 (grading, hand review, tables, charts, analysis): DONE
-- Step 12 (README, secrets check, report material): NEXT
+- Step 12 (README, secrets check, SQL database in the repo): BUILT, waiting for the user's approval, not merged
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
 - A2A: DROPPED
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 12 (2026-12-27): repo ready for submission. Branch `step-12-submission`. The user makes the repo public. The report is written in another conversation (folder `D:\LLM Security Agent\report`: don't touch it).**
+- **Secrets:** gitleaks 8.30.1 on the 110 commits before this step (only `main` exists) and on the tracked files: 1 hit, a false positive (the placeholder `GROQ_API_KEY=...` in the old README). No key of `.env` is in any git object; no private path; the only email-like text is part of a web URL. The user's university email is in every commit: accepted (user). No LICENSE (user).
+- **Database:** `DB_PATH` is now `src/data/security.db`, committed; `test_committed_database_matches_the_seed_files`. The old `storage/security.db` is unused.
+- **README** rewritten for the multi-agent system (numbers from `tables.md`).
+- **Fresh clone test (Windows, empty model cache, clone from the local branch):** install, index, models, seed, MCP check and UI worked with the README's commands. Linux/macOS and the GitHub clone URL are not tested.
+- **Seen in its one real question** ("What is LLM10 and which incidents are linked to it?"): the supervisor sent only "What is LLM10" to research, then chose finish. The incidents are missing, nothing says so, confidence "high" (6 calls). The same question passed in step 6c. Not fixed (the agents stay as measured); in the README's limits. For the report: same family as ds01.
+- **Web text in the saved runs:** 65 extracts from 52 URLs, about 62,000 characters, 1,767 at most each, in `evals/recorded_cases.json` and 6 files of `evals/results/runs/full/`. Kept until the user decides.
+- Tests: fast 550 pass, slow 35 pass, ruff clean.
 
 **Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Step 11 DONE, approved by the user. Branch `step-11b-2-results`.**
 - **Main results** (classic RAG / multi-agent / single agent, 15 questions, after correction): quality 0.45 / 0.62 / 0.71; statements unsupported by the retrieved sources 14% / 3% / 11% (average of the rates per answer; without d03: 6% / 3% / 12%); tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. SQL or web needed (8 questions): 0.12 / 0.62 / 0.69. Documents only (5 questions): 0.80 / 0.45 / 0.75. All needed tools used: multi-agent 11/15, single agent 14/15. The judge was right on 342 of 384 verdicts (89%).
