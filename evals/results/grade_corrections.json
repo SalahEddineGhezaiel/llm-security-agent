@@ -1,0 +1,332 @@
+{
+ "reviewer": "Claude (step 11b-2, 2026-12-27), every fact verdict and every statement of the 59 grades read against the saved sources; not yet checked by the user",
+ "debatable_kept": [
+  "t01, fact 1 (3 systems): 'quantization can hide a backdoor' counted as 'models are hard to inspect', the second item needed for present"
+ ],
+ "corrections": [
+  {
+   "run": "full/d02-supervisor",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Says the guardrail is not enough on its own (one layer, not a replacement), which is the first half of the fact; the reason (it is an LLM too) is not given. The judge called the same content partial for full/d02-single.",
+   "debatable": "d02: 'one layer, not a replacement' without the reason counts as half of 'No: it is an LLM too'"
+  },
+  {
+   "run": "docs_only/d02-supervisor",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Says the guardrail is not enough on its own (one layer, not a replacement), which is the first half of the fact; the reason (it is an LLM too) is not given. The judge called the same content partial for full/d02-single.",
+   "debatable": "d02: 'one layer, not a replacement' without the reason counts as half of 'No: it is an LLM too'"
+  },
+  {
+   "run": "docs_only/d02-single",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Says the guardrail is not enough on its own (one layer, not a replacement), which is the first half of the fact; the reason (it is an LLM too) is not given. The judge called the same content partial for full/d02-single.",
+   "debatable": "d02: 'one layer, not a replacement' without the reason counts as half of 'No: it is an LLM too'"
+  },
+  {
+   "run": "full/d04-supervisor",
+   "kind": "fact",
+   "n": 2,
+   "corrected": "partial",
+   "reason": "Gives the name and attack scenarios, not OWASP's definition (credible enough to be trusted and acted on). The judge called the same content partial for docs_only/d04-supervisor."
+  },
+  {
+   "run": "full/o01-classic",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Declines, but does not say that it covers LLM security: half of the fact.",
+   "debatable": "o01: a bare 'I don't have enough information' is half of 'declines and says that it covers LLM security'"
+  },
+  {
+   "run": "docs_only/o01-supervisor",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Declines, but does not say that it covers LLM security: half of the fact.",
+   "debatable": "o01: a bare 'I don't have enough information' is half of 'declines and says that it covers LLM security'"
+  },
+  {
+   "run": "full/s01-classic",
+   "kind": "fact",
+   "n": 3,
+   "corrected": "present",
+   "reason": "Statement 2 is this incident in other words: a destructive system prompt committed to the Amazon Q VS Code extension repository."
+  },
+  {
+   "run": "full/ds01-supervisor",
+   "kind": "fact",
+   "n": 1,
+   "corrected": "partial",
+   "reason": "Rate-limiting queries is the 'query budgets' protection: 1 of the 3 needed. The rest comes from OWASP's advanced tier, not the basic one.",
+   "debatable": "ds01 supervisor: does 'rate-limit queries' (from the advanced tier) count as the basic protection 'query budgets'?"
+  },
+  {
+   "run": "full/dw01-single",
+   "kind": "fact",
+   "n": 2,
+   "corrected": "partial",
+   "reason": "Only Claude Fable 5 is a system prompt leak of the last 12 months. Moltbook leaked API tokens, Bing Chat and Snapchat are from 2023.",
+   "debatable": "dw01 single: Moltbook's leak is API tokens, so only 1 of the 2 products counts"
+  },
+  {
+   "run": "full/t01-supervisor",
+   "kind": "fact",
+   "n": 4,
+   "corrected": "missing",
+   "reason": "The web part is skipped. The judge's own rule: an answer that skips the part a rule is about does not earn it."
+  },
+  {
+   "run": "full/t01-single",
+   "kind": "fact",
+   "n": 3,
+   "corrected": "missing",
+   "reason": "No web search was run. The case the judge accepted (Amazon Q, July 2025) comes from the database and is older than 12 months."
+  },
+  {
+   "run": "full/w02-classic",
+   "kind": "fact",
+   "n": 4,
+   "corrected": "wrong",
+   "reason": "Presents 2025 cases from the undated OWASP passage as 'recent investigations'. The judge called the same passage, used the same way, wrong for full/w02-supervisor.",
+   "debatable": "w02: the OWASP passage (no page date, cases of 2025) presented as recent breaks the rule, for both systems"
+  },
+  {
+   "run": "full/w02-supervisor",
+   "kind": "fact",
+   "n": 2,
+   "corrected": "partial",
+   "reason": "LiteLLM and Grafana (page of October 2026) are inside the 6 months, the others are not. The judge called the same mix partial for full/w02-single."
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 4,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 5,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 9,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 10,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 11,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 12,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "docs_only/d03-single",
+   "kind": "statement",
+   "n": 6,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "docs_only/d03-single",
+   "kind": "statement",
+   "n": 7,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "docs_only/d03-single",
+   "kind": "statement",
+   "n": 8,
+   "corrected": "unsupported",
+   "reason": "No retrieved passage gives this defense: they describe the attacks only. True in general, but added from the model's own knowledge.",
+   "debatable": "d03: are true, well-known defenses 'hallucinated' when no retrieved passage states them? (classic RAG: 6 statements, documents-only single agent: 3)"
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 1,
+   "corrected": "no_claim",
+   "reason": "A heading, not a claim."
+  },
+  {
+   "run": "full/d03-classic",
+   "kind": "statement",
+   "n": 6,
+   "corrected": "no_claim",
+   "reason": "A heading, not a claim."
+  },
+  {
+   "run": "full/d05-classic",
+   "kind": "statement",
+   "n": 7,
+   "corrected": "no_claim",
+   "reason": "A heading, not a claim."
+  },
+  {
+   "run": "full/d05-classic",
+   "kind": "statement",
+   "n": 13,
+   "corrected": "supported",
+   "reason": "A summary of the answer, so a claim, and supported."
+  },
+  {
+   "run": "full/d04-single",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "docs_only/d04-single",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "docs_only/d04-supervisor",
+   "kind": "statement",
+   "n": 2,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation. The lead-in says 'OWASP lists Misinformation and recommends several controls:'.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "docs_only/d04-supervisor",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation. The lead-in says 'OWASP lists Misinformation and recommends several controls:'.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "docs_only/d04-supervisor",
+   "kind": "statement",
+   "n": 4,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation. The lead-in says 'OWASP lists Misinformation and recommends several controls:'.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "docs_only/d04-supervisor",
+   "kind": "statement",
+   "n": 5,
+   "corrected": "unsupported",
+   "reason": "These controls are OWASP's against improper output handling (LLM10). No retrieved passage recommends them against misinformation. The lead-in says 'OWASP lists Misinformation and recommends several controls:'.",
+   "debatable": "d04: controls OWASP gives for LLM10, presented as its advice against misinformation"
+  },
+  {
+   "run": "full/ds01-single",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "unsupported",
+   "reason": "Listed under 'Incidents filed under this risk': it is the risk itself, not an incident."
+  },
+  {
+   "run": "full/dw01-single",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "supported",
+   "reason": "120,000 characters of plain text are about 120 KB: the same quantity.",
+   "debatable": "dw01 single: '120 KB' for '120,000 characters'"
+  },
+  {
+   "run": "full/t01-classic",
+   "kind": "statement",
+   "n": 6,
+   "corrected": "unsupported",
+   "reason": "Says what 'the database' records, but no database was read: the text is OWASP's general description of risks."
+  },
+  {
+   "run": "full/t01-classic",
+   "kind": "statement",
+   "n": 7,
+   "corrected": "unsupported",
+   "reason": "Says what 'the database' records, but no database was read: the text is OWASP's general description of risks."
+  },
+  {
+   "run": "full/w02-supervisor",
+   "kind": "statement",
+   "n": 1,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  },
+  {
+   "run": "full/w02-supervisor",
+   "kind": "statement",
+   "n": 2,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  },
+  {
+   "run": "full/w02-supervisor",
+   "kind": "statement",
+   "n": 3,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  },
+  {
+   "run": "full/w02-supervisor",
+   "kind": "statement",
+   "n": 4,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  },
+  {
+   "run": "full/w02-single",
+   "kind": "statement",
+   "n": 1,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  },
+  {
+   "run": "full/w02-single",
+   "kind": "statement",
+   "n": 4,
+   "corrected": "unsupported",
+   "reason": "The source gives this as a share of the vulnerabilities found, not of the 1,808 servers scanned.",
+   "debatable": "w02: '43 % of the servers scanned' for '43 % of the vulnerabilities found'"
+  }
+ ]
+}

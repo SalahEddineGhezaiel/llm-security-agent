@@ -26,6 +26,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "langchain-google-genai==4.6.1",  # the judge of the step 11b comparison (evals only)
+    "matplotlib==3.11.2",  # the charts of the step 11b comparison (evals only)
     "pytest==9.2.0",
     "ruff>=0.17.7",
 ]
