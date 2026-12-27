@@ -13,7 +13,8 @@ import pymupdf
 import pytest
 
 from src.data.extract_mappings import PDF
-from src.data.seed import SEED_DIR, build
+from src.data.query import connect
+from src.data.seed import DB_PATH, SEED_DIR, build
 
 MATRIX_COLUMNS = ["ASI", "DSGAI", "ATLAS", "ATT&CK", "CWE", "NIST-600-1", "NIST-RMF", "AICM", "AIVSS"]
 RISKS = [f"LLM{i:02d}" for i in range(1, 11)]
@@ -119,3 +120,14 @@ def test_csv_has_one_row_per_mapping(csv_rows):
 def test_seed_builds_with_constraints(tmp_path):
     # build() turns foreign keys on, so a bad risk_id or a value outside a CHECK list fails here.
     assert build(tmp_path / "security.db") == {"owasp_llm_risks": 10, "framework_mappings": 331, "incidents": 21}
+
+
+def test_committed_database_matches_the_seed_files(tmp_path):
+    # Content, not bytes: the file header changes with the SQLite version. Fails when a CSV was edited without a rebuild.
+    build(tmp_path / "security.db")
+    dumps = []
+    for path in (DB_PATH, tmp_path / "security.db"):
+        conn = connect(path)
+        dumps.append(list(conn.iterdump()))
+        conn.close()
+    assert dumps[0] == dumps[1]

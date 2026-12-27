@@ -1,7 +1,7 @@
 """Build the SQLite database from schema.sql and the CSV files in seed/: `python -m src.data.seed`.
 
-The CSV files are the source of truth (reviewable in git); the database is a build artifact in storage/, git-ignored
-like the RAG index. Every run rebuilds it from scratch.
+The CSV files are the source of truth (reviewable in git). The built database is committed next to them (a course
+deliverable): run this again and commit the file after editing a CSV. Every run rebuilds it from scratch.
 """
 import csv
 import os
@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 SCHEMA = HERE / "schema.sql"
 SEED_DIR = HERE / "seed"
-DB_PATH = HERE.parents[1] / "storage" / "security.db"
+DB_PATH = HERE / "security.db"
 TABLES = ("owasp_llm_risks", "framework_mappings", "incidents")  # parents first, for the foreign keys
 
 

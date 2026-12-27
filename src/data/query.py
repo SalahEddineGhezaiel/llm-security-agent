@@ -1,4 +1,4 @@
-"""Read-only SQL access to storage/security.db: the layer behind the query_sql tool (step 3).
+"""Read-only SQL access to src/data/security.db: the layer behind the query_sql tool (step 3).
 
 The SQL is written by an LLM, so it is untrusted input (a prompt injection could steer it). Every limit below is
 enforced by SQLite itself, not by inspecting the query text: keyword filters are bypassed with comments, mixed case or
