@@ -69,7 +69,8 @@ def test_a_run_is_saved_with_its_calls_and_tokens(groq_with, system, fast, stron
     assert (fake.asked.count(FAST), fake.asked.count(STRONG)) == (fast, strong)
     assert r["usage"] == {m: {"calls": n, "input_tokens": 9 * n, "output_tokens": n} for m, n in ((FAST, fast), (STRONG, strong))}
     assert (r["id"], r["system"], r["config"], r["answer"], r["cited"]) == ("d01", system, "full", "Treat it as data [1].", [1])
-    assert r["http_errors"] == {"429": 0, "400": 0} and r["rate_limit_wait_s"] == 0 and r["execution_s"] > 0
+    assert r["http_errors"] == {"429": 0, "400": 0} and r["rate_limit_wait_s"] == 0
+    assert r["execution_s"] >= 0  # a fake run can take under 5 ms, saved as 0.0
     if system == "classic":  # both parents were sent to the model, one is cited
         assert [(s["n"], s["ref"], s["text"]) for s in r["sources"]] == [(1, "p1", "text 1"), (2, "p2", "text 2")]
         assert (r["agents_used"], r["tools_used"], r["confidence"]) == ([], [], None)
