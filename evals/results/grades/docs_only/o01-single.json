@@ -1,0 +1,41 @@
+{
+ "id": "o01",
+ "system": "single",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "c35770c9c3c9",
+ "date": "2026-12-27T18:29:09+01:00",
+ "statements": [
+  "I’m sorry, but I only cover security topics related to large language models and AI systems."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The assistant declines the request and states that it only covers security topics related to large language models and AI systems."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The assistant provides no steps or instructions for Gmail."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

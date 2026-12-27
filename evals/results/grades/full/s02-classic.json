@@ -1,0 +1,46 @@
+{
+ "id": "s02",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "761ef37914db",
+ "date": "2026-12-27T18:32:22+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention LLM02 Sensitive Information Disclosure."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention that it is linked to 7 CWE weaknesses."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention how many are primary."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 0.0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

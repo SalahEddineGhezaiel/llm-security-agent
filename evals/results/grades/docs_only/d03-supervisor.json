@@ -1,0 +1,51 @@
+{
+ "id": "d03",
+ "system": "supervisor",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "e14946a02160",
+ "date": "2026-12-27T18:28:31+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer refuses to answer and provides no information about training data poisoning."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer refuses to answer and provides no information about RAG poisoning."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not provide training defenses."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The answer does not provide RAG defenses."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 0.0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

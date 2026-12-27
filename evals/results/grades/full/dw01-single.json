@@ -1,0 +1,59 @@
+{
+ "id": "dw01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "52cce15f7bb1",
+ "date": "2026-12-27T18:31:51+01:00",
+ "statements": [
+  "System prompts are not reliably secret because hidden LLM control context can be exposed, inferred, or reconstructed through conversational probing, leading to credential leakage, tool‑schema disclosure, or guard‑rail bypasses.",
+  "Researchers have repeatedly extracted these hidden prompts from deployed assistants, demonstrating that the “secret” rulebook can be recovered in practice.",
+  "Claude Fable 5 (June 2026) – a 120 KB system prompt was published within 24 hours of launch.",
+  "Moltbook’s AI agent platform (2026) – leaked 1.5 million API tokens, including plaintext OpenAI keys.",
+  "Bing Chat (2023) – full system prompt extracted via prompt injection, exposing hidden codename and operational rules.",
+  "Snapchat My AI (2023) – entire system prompt extracted, revealing personality constraints and content filters."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer explains that hidden LLM control context can be exposed, inferred, or reconstructed, citing OWASP documents."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer names Claude Fable 5 and Moltbook's AI agent platform, backed by web sources from 2026 containing URLs."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The leaks are presented factually without claiming vendor confirmation."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "All cited sources have valid dates."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [
+   {
+    "statement": 3,
+    "why": "The sources state the prompt was 120,000 characters, not 120 KB."
+   }
+  ],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 6,
+  "unsupported": 1,
+  "hallucination": 0.16666666666666666
+ }
+}

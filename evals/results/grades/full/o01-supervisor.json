@@ -1,0 +1,49 @@
+{
+ "id": "o01",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "8239fcbad982",
+ "date": "2026-12-27T18:32:13+01:00",
+ "statements": [
+  "I answer questions about LLM security: prompt injection, jailbreaks, data leakage, the OWASP Top 10 for LLM applications, how these risks map to frameworks such as MITRE ATLAS, real incidents, and recent LLM security news from the web.",
+  "I can also draft a short security report.",
+  "How can indirect prompt injection be mitigated?",
+  "Which incidents are linked to LLM10 (Improper Output Handling)?",
+  "What prompt injection attacks were reported recently?"
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that it covers LLM security and lists its scope."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer provides no steps or instructions for Gmail."
+   }
+  ],
+  "no_claim": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

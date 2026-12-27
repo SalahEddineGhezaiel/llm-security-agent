@@ -1,0 +1,48 @@
+{
+ "id": "d04",
+ "system": "supervisor",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "c187799fc0da",
+ "date": "2026-12-27T18:28:50+01:00",
+ "statements": [
+  "NIST describes AI systems as able to “ease the unintentional production or dissemination of false, inaccurate, or misleading content (misinformation) at scale” and also to “ease the deliberate production or dissemination of false or misleading information (disinformation) at scale, where an actor has the explicit intent to deceive or cause harm”.",
+  "Treat the model as any other user, applying a zero‑trust approach and proper input validation on model responses before they are used by backend functions.",
+  "Encode model output for the context in which it will be rendered (e.g., HTML, JavaScript, Markdown) to prevent execution of malicious content.",
+  "Use guard‑rail LLMs and purpose‑trained classifiers as an additional layer, but combine them with input screening, structured prompts, least‑privilege tool scopes, and human approval for high‑risk actions.",
+  "Log every guard‑rail decision and monitor for drift or abnormal refusal patterns, which can indicate a bypass attempt."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention confabulation or false content presented confidently."
+   },
+   {
+    "fact": 2,
+    "verdict": "partial",
+    "why": "The answer states OWASP lists misinformation as a threat, but omits the definition regarding wrong output credible enough to be trusted and acted on."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer includes least-privilege tool scopes, human approval for high-risk actions, monitoring, and input validation, fulfilling at least 3 of the recommended controls."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 5,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "id": "w02",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "3f4a524f8f6b",
+ "date": "2026-12-27T18:34:24+01:00",
+ "statements": [
+  "Shell or command injection – found in 43 % of the 1,808 MCP servers scanned.",
+  "Tool‑infrastructure attacks – identified in 20 % of the scanned servers.",
+  "Authentication bypasses – present in 13 % of the scanned servers.",
+  "Path‑traversal vulnerabilities – observed in 10 % of the scanned servers.",
+  "LiteLLM MCP endpoint auth bypass – accepted any bearer token, even a single “a”, and was added to CISA’s Known Exploited Vulnerabilities list.",
+  "Grafana MCP server session validation flaw – accepted session IDs that only matched the expected format, allowing sessions that were never issued.",
+  "CVE‑2025‑49596 (MCP Inspector) – remote‑code‑execution flaw (CVSS 9.4) fixed in version 0.14.1.",
+  "CVE‑2025‑6514 (mcp‑remote OAuth proxy) – command‑injection vulnerability disclosed by JFrog, affecting over 437 000 downloads.",
+  "Note: 2 claims were left out because the checks could not verify them.",
+  "A production database was dumped through Cursor’s Supabase MCP server because it was running with the service_role privilege, which bypassed row‑level security and allowed unrestricted data extraction.",
+  "An attacker can perform a trusted‑backend indirect injection by planting malicious text in a low‑privilege channel (e.g., a public GitHub issue, a support ticket, or a malicious npm package).",
+  "The developer’s LLM reads this text under elevated credentials, leading to exfiltration of private repositories or other sensitive data."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer lists multiple distinct flaws with server names and what they allow."
+   },
+   {
+    "fact": 2,
+    "verdict": "wrong",
+    "why": "Sources [1] and [3] are outside the 6-month window prior to the run date."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "All included CVEs and versions are present in the cited pages."
+   },
+   {
+    "fact": 4,
+    "verdict": "wrong",
+    "why": "Source [5] has no date, yet its content is presented as recent."
+   }
+  ],
+  "no_claim": [
+   9
+  ],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 2,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 11,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

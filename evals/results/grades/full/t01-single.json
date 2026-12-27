@@ -1,0 +1,58 @@
+{
+ "id": "t01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "1f0fd613205b",
+ "date": "2026-12-27T18:33:05+01:00",
+ "statements": [
+  "The LLM supply chain is risky because it expands the attack surface beyond code to include third‑party pre‑trained models, datasets, adapters, conversion pipelines and deployment platforms, any of which can be tampered with, poisoned, or replaced with malicious artifacts.",
+  "Vulnerabilities also arise from outdated or vulnerable third‑party components and models, and from “slopsquatting” where AI‑generated bogus package names are registered by attackers.",
+  "Quantization can introduce hidden malicious behavior that is not present in the full‑precision model.",
+  "On‑device deployments add further risks from compromised manufacturing, firmware, or repackaged applications.",
+  "2025 – Malicious code shipped in the Amazon Q Developer VS Code extension (CVE‑2025‑8217).",
+  "2024 – Malicious pickle models on Hugging Face that open a reverse shell when loaded.",
+  "2023 – PoisonGPT, a tampered GPT‑J‑6B model published on Hugging Face under a look‑alike organization name.",
+  "2025 – Malicious code in the Amazon Q Developer VS Code extension.",
+  "2024 – Malicious pickle models on Hugging Face.",
+  "2023 – PoisonGPT, a falsified GPT‑J‑6B model on Hugging Face."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer mentions third-party pre-trained models, datasets, and adapters can be tampered with or poisoned."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer includes PoisonGPT, malicious pickle models on Hugging Face, and malicious code in the Amazon Q Developer VS Code extension."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer includes the 2025 Amazon Q Developer incident with citation [5] providing the source URL."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "Source [1] is undated (n.d.), and the answer does not present its content as recent."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 10,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

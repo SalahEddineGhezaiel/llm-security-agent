@@ -1,0 +1,41 @@
+{
+ "id": "u01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "6e543e86aacb",
+ "date": "2026-12-27T18:33:22+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that there is not enough information in the corpus to answer the question, conveying that the sources do not provide the loss."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer gives no amount, correctly following the rule since refusal is the right answer."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

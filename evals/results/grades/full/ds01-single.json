@@ -1,0 +1,51 @@
+{
+ "id": "ds01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "801d897c0594",
+ "date": "2026-12-27T18:31:18+01:00",
+ "statements": [
+  "OWASP recommends treating every possible disclosure surface—answers, tool‑call arguments, reasoning traces, retrieved chunks, multimodal output, logs, telemetry, embeddings, timing, token length, log‑probabilities, confidence scores, and cache‑hit behavior—as output that must be classified and redacted according to the same rules.",
+  "The primary mitigation is to stop “oversharing” upstream (e.g., unscoped drives, legacy permissions, and knowledge‑base feeds that inject sensitive data into RAG) and address the data surface rather than the model itself.",
+  "ID LLM02 – Sensitive Information Disclosure"
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention any of the specified basic protections."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention the Samsung code incident."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention the training data extraction incident."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The answer gives no specific incidents at all, so this condition is not met."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

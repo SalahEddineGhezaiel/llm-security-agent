@@ -1,0 +1,50 @@
+{
+ "id": "d05",
+ "system": "supervisor",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "0889d8571833",
+ "date": "2026-12-27T18:29:06+01:00",
+ "statements": [
+  "Damage‑limiting controls",
+  "Enforce complete mediation by performing authorization checks in a separate policy decision point rather than relying on the LLM’s own judgment.",
+  "Apply human‑in‑the‑loop controls that review the proposed operation, target, arguments, and caller’s authority before execution.",
+  "Note: 2 claims were left out because the checks could not verify them."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention high-impact or irreversible actions."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention automatic actions."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention logging and monitoring of tool use, rate limits, or circuit breakers."
+   }
+  ],
+  "no_claim": [
+   1,
+   4
+  ],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

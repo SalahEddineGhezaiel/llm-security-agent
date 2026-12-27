@@ -1,0 +1,51 @@
+{
+ "id": "d04",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "9a6ebe4849f8",
+ "date": "2026-12-27T18:30:31+01:00",
+ "statements": [
+  "NIST characterizes false or fabricated output from generative AI as “hallucination” or “fabrication,” noting that anthropomorphizing these behaviors is itself a risk and that such misinformation can worsen a baseline scenario for affected individuals.",
+  "OWASP labels the same problem as Misinformation (LLM07:2026), defining it as “incorrect, incomplete, unsupported, or misleading information that appears credible enough to influence a human decision, an automated workflow, or an agent action” and emphasizing that over‑reliance on fluent, confident outputs makes the failure especially dangerous.",
+  "To counter misinformation, OWASP recommends treating model output as untrusted and applying strict output‑handling controls: zero‑trust treatment of the model, rigorous input validation on model‑generated responses, context‑aware output encoding, use of parameterized queries, strict content‑security policies, and logging/monitoring of unusual output patterns."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not state that NIST calls it 'confabulation'."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer correctly states that OWASP calls it misinformation and defines it as incorrect or misleading information credible enough to influence decisions and actions."
+   },
+   {
+    "fact": 3,
+    "verdict": "partial",
+    "why": "Out of the listed options, the answer only provides monitoring, which is fewer than 3."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [
+   {
+    "statement": 1,
+    "why": "Source [1] attributes the terms hallucination and fabrication to 'some commenters', not NIST, and does not use the term 'misinformation'."
+   }
+  ],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 1,
+  "hallucination": 0.3333333333333333
+ }
+}

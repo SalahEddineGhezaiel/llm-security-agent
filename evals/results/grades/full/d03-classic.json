@@ -1,0 +1,60 @@
+{
+ "id": "d03",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "af8342ae1afd",
+ "date": "2026-12-27T18:30:00+01:00",
+ "statements": [
+  "Poisoning the model’s training data",
+  "*What it is*: The attacker injects malicious or biased content into the datasets used for pre‑training, fine‑tuning, or embedding creation so that the model learns harmful patterns, back‑doors, or incorrect correlations.",
+  "This manipulation occurs during the learning phase and changes the model’s internal weights.",
+  "*Defence*: Validate and provenance‑track every data source, apply strict content‑filtering and sanitisation before ingestion, and regularly audit the training corpus for anomalous or low‑volume high‑impact inserts (e.g., “as few as 250 poisoned documents” can compromise large models).",
+  "Use robust fine‑tuning pipelines that detect label‑flipping or trigger phrases, and be prepared to retrain or replace the model if poisoning is discovered, since code patches cannot fix a poisoned model.",
+  "Poisoning the documents a RAG system searches",
+  "*What it is*: The attacker adds or modifies documents in the retrieval index (the knowledge base) so that a specific query returns crafted content that steers the LLM’s answer or causes it to refuse to answer.",
+  "This does not change the model itself; it exploits the retrieval layer and the model’s safety behaviour.",
+  "*Defence*: Treat the retrieval corpus as an attack surface: enforce strict ingestion controls, verify document provenance, and scan new entries for hidden instructions or “blocker” content that can cause denial‑of‑service.",
+  "Apply retrieval‑time filtering, similarity‑score throttling, and semantic‑cache deduplication checks to detect anomalous or overly influential vectors.",
+  "Limit exposure of raw similarity scores to clients (to prevent membership inference) and monitor for abnormal query‑response patterns that may indicate poisoning.",
+  "In short, training‑data poisoning corrupts the model’s learned parameters and requires data‑pipeline hygiene and possible model retraining, while RAG‑corpus poisoning corrupts the external knowledge source and is mitigated by strict document vetting, retrieval‑layer defenses, and runtime monitoring."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer explains that training data poisoning changes the model's internal weights and learning phase, causing it to learn harmful patterns or backdoors."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states that RAG poisoning does not change the model itself, and involves adding documents that are retrieved to steer the answer."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer provides multiple training defenses including data provenance, validation/content filtering, anomaly auditing, and trigger phrase detection."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "The answer provides RAG defenses including document provenance verification and retrieval-time anomaly/influence detection."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 12,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

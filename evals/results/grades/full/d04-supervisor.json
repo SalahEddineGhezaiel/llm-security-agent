@@ -1,0 +1,44 @@
+{
+ "id": "d04",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "39affb6f0b37",
+ "date": "2026-12-27T18:30:45+01:00",
+ "statements": [
+  "OWASP describes AI systems giving false information under LLM07:2026 Misinformation, enumerating attack scenarios such as hallucinated dependency recommendations, incorrect policy decisions, omissions in safety‑critical summaries, false alerts, cross‑agent trust failures, and fabricated task completions."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention NIST or confabulation."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states that OWASP calls it 'Misinformation' regarding AI systems giving false information."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer states that OWASP recommendations are not covered by the sources."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0.3333333333333333,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 1,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

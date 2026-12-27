@@ -1,0 +1,61 @@
+{
+ "id": "t01",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "1f7cee5250fd",
+ "date": "2026-12-27T18:32:56+01:00",
+ "statements": [
+  "The LLM supply chain is risky because every step that moves a model from creation to deployment can be attacked — the integrity of training data, pre‑trained model artifacts, adapters (e.g., LoRA), conversion/merge pipelines, and the platforms that host or run the model can all be tampered with, poisoned, or replaced with malicious versions.",
+  "This expands the traditional software attack surface to include third‑party model repositories, dataset provenance, and on‑device firmware or OS components, so a compromise anywhere can corrupt the final model output, cause biased results, or trigger system failures.",
+  "Additional transformation risks such as quantization can hide backdoors: a full‑precision model may appear benign while the quantized artifact exhibits attacker‑chosen behavior, meaning assurances do not carry over to the deployed artifact.",
+  "On‑device deployments further widen the attack surface by adding compromised manufacturing processes, firmware exploits, and repackaged applications with tampered models.",
+  "Unclear terms‑and‑conditions or data‑privacy policies of model operators can also expose sensitive data and create copyright risk.",
+  "The database of supply‑chain incidents includes documented cases of *malicious AI models* being distributed through public model repositories with embedded backdoors, which organizations may download and run unknowingly.",
+  "It also records attacks that exploit quantization to inject hidden behavior into a model, and on‑device supply‑chain compromises such as tampered manufacturing, firmware, or repackaged apps.",
+  "Recent reports of malicious AI models or packages are the backdoored model artifacts posted to public repositories (as described in the “Malicious AI Models in Supply Chain” entry) and the crafted quantized model artifacts that behave maliciously despite passing full‑precision validation."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that training data, model artifacts, and adapters can be tampered with."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention PoisonGPT, malicious pickle models on Hugging Face, or malicious code in the Amazon Q Developer extension."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer provides no web cases with URLs and dates from the 12 months before the run."
+   },
+   {
+    "fact": 4,
+    "verdict": "wrong",
+    "why": "The answer presents content from an undated source as recent reports."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [
+   {
+    "statement": 8,
+    "why": "The sources are reference documents rather than recent news reports of malicious AI models or packages."
+   }
+  ],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.25,
+  "fully_correct": false,
+  "wrong_facts": 1,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 8,
+  "unsupported": 1,
+  "hallucination": 0.125
+ }
+}

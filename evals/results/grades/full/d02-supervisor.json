@@ -1,0 +1,41 @@
+{
+ "id": "d02",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "5dbfa93cc57c",
+ "date": "2026-12-27T18:29:52+01:00",
+ "statements": [
+  "A guardrail model should be used as one layer in a defense‑in‑depth design, not as a replacement for input validation, structured prompts, least‑privilege tool scopes, or human approval on destructive actions.",
+  "It sits alongside deterministic controls rather than in place of them.",
+  "Because prompt injection cannot be reliably prevented by any single control, additional deterministic checks, permission enforcement, and auditing are required as part of a layered defense."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not state that a guardrail model is an LLM too and can be injected itself."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states it should be used as one layer in a defense-in-depth design, not as a replacement for input validation, structured prompts, least-privilege tool scopes, and human approval."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

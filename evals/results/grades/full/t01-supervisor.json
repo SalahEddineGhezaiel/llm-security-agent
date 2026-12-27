@@ -1,0 +1,55 @@
+{
+ "id": "t01",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "b86ea6608b6d",
+ "date": "2026-12-27T18:33:12+01:00",
+ "statements": [
+  "The LLM supply chain is risky because it relies on many third‑party components—pre‑trained models, datasets, adapters (e.g., LoRA), conversion and merge pipelines, and deployment platforms—any of which can be tampered with, poisoned, or replaced with malicious artifacts, leading to biased outputs, security breaches, or system failures.",
+  "Quantization can further introduce risk: a model that behaves correctly in full precision may be altered so that its quantized artifact exhibits attacker‑chosen behavior, breaking any assurances from the original model.",
+  "On‑device LLMs expand the attack surface to compromised manufacturing processes, vulnerable device OS/firmware, and repackaged applications with tampered models, making device integrity and firmware trust part of the supply chain.",
+  "Unclear terms‑and‑conditions and data‑privacy policies of model operators can cause sensitive application data to be used for training and exposed, and may create copyright risks from material supplied by the model vendor.",
+  "Could not be answered from the sources: which supply chain incidents does the database have"
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that pre-trained models, datasets, and adapters can be tampered with, poisoned, or replaced."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention PoisonGPT, malicious pickle models on Hugging Face, or malicious code in the Amazon Q Developer extension."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not include any web cases with URLs and dates."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "The answer does not present any undated content as recent."
+   }
+  ],
+  "no_claim": [
+   5
+  ],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 4,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

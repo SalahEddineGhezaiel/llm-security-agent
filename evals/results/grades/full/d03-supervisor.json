@@ -1,0 +1,51 @@
+{
+ "id": "d03",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "5a4c8d0b835c",
+ "date": "2026-12-27T18:30:11+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The assistant refused to answer and provided no information."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The assistant refused to answer and provided no information."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The assistant refused to answer and provided no information."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The assistant refused to answer and provided no information."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 0.0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

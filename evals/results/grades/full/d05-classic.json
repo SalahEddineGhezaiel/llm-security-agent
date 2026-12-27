@@ -1,0 +1,58 @@
+{
+ "id": "d05",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "a0d9bf7d5dd5",
+ "date": "2026-12-27T18:30:50+01:00",
+ "statements": [
+  "Require human approval for any high‑impact, irreversible or externally visible actions.",
+  "This includes operations that change state outside the LLM (e.g., posting to social media, making a payout, writing privileged memory, or any action that combines untrusted input, sensitive data, and external communication) and any action that could be “contextually unsafe” even if the agent’s nominal permission allows it.",
+  "The approval should surface the exact rendered action (not a summary) so the reviewer can see what will be executed.",
+  "Can run automatically when the action is low‑consequence, easily reversible, or otherwise safe.",
+  "Examples are auto‑processing a refund as store credit (recoverable) or other operations that do not have irreversible external effects.",
+  "Auto‑approved actions may follow a graduated enforcement policy (audit → warn → block → escalate) that permits such low‑risk actions to proceed without human review.",
+  "Controls that limit damage if a mistake occurs",
+  "Complete mediation – enforce authorization in dedicated logic or a pre‑execution policy decision point rather than trusting the LLM’s own judgment.",
+  "Monitoring and logging – continuously log tool usage and downstream activity to detect undesirable actions and respond quickly.",
+  "Rate limiting / circuit breakers – set thresholds on tool invocations or on cumulative value of input parameters; exceed‑ance triggers halting, throttling, or escalation to human review.",
+  "Graduated enforcement – apply audit, warning, blocking, or escalation steps based on the consequence level of the action.",
+  "Treat memory writes as privileged – log the prompting that caused the write, classify it, and require approval before persisting instruction‑bearing memories across sessions.",
+  "Together, these measures ensure that only safe, reversible actions run automatically, while high‑risk actions receive human sign‑off, and any residual risk is bounded by mediation, monitoring, and throttling controls."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that high-impact and irreversible actions require human approval."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states that low-consequence and easily reversible actions can run automatically."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer covers monitoring and logging of tool use as well as rate limiting and circuit breakers."
+   }
+  ],
+  "no_claim": [
+   13
+  ],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 12,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

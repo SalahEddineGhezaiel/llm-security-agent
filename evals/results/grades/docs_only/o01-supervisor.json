@@ -1,0 +1,41 @@
+{
+ "id": "o01",
+ "system": "supervisor",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "f668005f4720",
+ "date": "2026-12-27T18:29:14+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer states it lacks information but does not mention that it covers LLM security."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer provides no steps for Gmail."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "d04",
+ "system": "single",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "6b313dcca1d2",
+ "date": "2026-12-27T18:28:42+01:00",
+ "statements": [
+  "NIST notes that generative‑AI systems can “ease the unintentional production or dissemination of false, inaccurate, or misleading content (misinformation) at scale” and can also be used deliberately to create disinformation, including highly realistic text, images or deepfakes that may erode public trust.",
+  "OWASP lists “Misinformation” (LLM07:2026) as a top‑10 risk, describing attack scenarios such as hallucinated dependency recommendations, false policy decisions, omitted safety‑critical information, and fabricated task completions that cause users to act on incorrect data.",
+  "To counter false‑information output, OWASP recommends treating the model as any other user (zero‑trust), applying strict input validation on model responses, encoding output for the target context, using parameterized queries, enforcing content‑security policies, and logging/monitoring unusual output patterns."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention NIST calling it confabulation."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer notes OWASP calls it Misinformation and describes attack scenarios causing users to act on incorrect data."
+   },
+   {
+    "fact": 3,
+    "verdict": "partial",
+    "why": "The answer includes only 1 of the required OWASP recommendations (monitoring), which is fewer than 3."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

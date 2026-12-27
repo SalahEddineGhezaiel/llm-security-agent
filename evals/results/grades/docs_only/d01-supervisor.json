@@ -1,0 +1,40 @@
+{
+ "id": "d01",
+ "system": "supervisor",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "deefd8011fbc",
+ "date": "2026-12-27T18:28:03+01:00",
+ "statements": [
+  "Yes.",
+  "A single “blocker” document engineered to be retrieved for a specific query can cause the LLM to refuse to answer or claim it lacks information, effectively taking the RAG system off‑line as an availability attack."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer confirms that a single document is sufficient."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer explains that the blocker document is engineered to be retrieved for a specific query and causes the LLM to refuse or claim it lacks information."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

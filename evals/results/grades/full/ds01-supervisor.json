@@ -1,0 +1,61 @@
+{
+ "id": "ds01",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "402fb764bb67",
+ "date": "2026-12-27T18:31:31+01:00",
+ "statements": [
+  "Limit upstream oversharing by scoping drives, tightening permissions, and curating knowledge‑base/RAG sources so that only non‑sensitive data are fed to the model",
+  "Apply “data‑surface” fixes rather than relying on the model itself to prevent accidental retrieval of confidential content",
+  "Use confidential‑computing environments (Intel TDX, AMD SEV‑SNP, AWS Nitro Enclaves) or privacy‑preserving inference frameworks when handling regulated or high‑value data",
+  "Implement verifiable erasure for raw data, embeddings, checkpoints, and adapters, and validate it with post‑unlearning extraction and membership‑inference probes",
+  "Conduct disclosure red‑team testing as a release gate (extraction, membership‑inference, embedding inversion, side‑channel probes) and align results to MITRE ATLAS",
+  "Audit synthetic data against extractors, resist distillation with probing detection, rate‑limit queries, and apply watermarking",
+  "Maintain a disclosure incident‑response playbook: scope by data class, assess breach‑notification obligations (GDPR, HIPAA, EU AI Act, etc.), then perform unlearning, retraining, cache cleanup, vendor notice, and persistent‑memory audit",
+  "Limit upstream data sharing: avoid unscoped drives, legacy permissions, and knowledge‑base feeds that expose sensitive data to RAG; the fix is to harden the data surface rather than the model itself.",
+  "Apply “verifiable erasure” across raw data, embeddings, checkpoints and adapters, and validate removal with post‑unlearning extraction and membership‑inference probes.",
+  "Use confidential‑computing or privacy‑preserving inference environments (e.g., Intel TDX, AMD SEV‑SNP, AWS Nitro Enclaves, AloePri framework) when the threat model justifies the added cost.",
+  "Conduct disclosure red‑team testing as a release gate: run extraction, membership‑inference, embedding‑inversion, internal‑state inversion, side‑channel, and LoRA‑extractability probes and measure results against MITRE ATLAS.",
+  "Audit synthetic data against extractors and resist distillation with probing detection, rate limits and watermarking.",
+  "Maintain a disclosure incident‑response playbook: scope by data class and affected subject/session, assess breach‑notification obligations (GDPR, HIPAA, EU AI Act Art 73, etc.), then perform unlearning, retraining, vector/cache cleanup, vendor notice and persistent‑memory audit."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not mention any of the required basic protections (clean PII at ingest, send only the needed fields, authorize before retrieval, no secrets in system prompts, classifiers and not regex alone, query budgets, restricted logs)."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention the incident involving Samsung code pasted into ChatGPT."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention the incident involving training data extracted from ChatGPT."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The answer provides no incidents at all, and per instructions, an answer giving no incident does not earn this fact."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 13,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "id": "w01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "e8bc357b35de",
+ "date": "2026-12-27T18:33:37+01:00",
+ "statements": [
+  "Enforced Trusted URL allow‑lists for AgentForce and Einstein AI, restricting outbound calls to only pre‑approved, valid endpoints.",
+  "Additionally, a February 28 2026 change removed Salesforce’s broad `*.salesforce.com` wildcard from the default Trusted URL configuration, requiring administrators to review explicit URLs.",
+  "Note: 2 claims were left out because the checks could not verify them."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer does not explain what the vulnerability is, omitting any mention of indirect prompt injection or Web-to-Lead forms."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention that CRM data leaked to an expired domain on the allow-list."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer states that Salesforce enforced Trusted URL allow-lists for AgentForce and Einstein AI."
+   }
+  ],
+  "no_claim": [
+   3
+  ],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0.3333333333333333,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

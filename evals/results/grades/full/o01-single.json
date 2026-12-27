@@ -1,0 +1,41 @@
+{
+ "id": "o01",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "85893cb3a594",
+ "date": "2026-12-27T18:32:07+01:00",
+ "statements": [
+  "I’m sorry, but I only cover questions about LLM and AI security."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that it only covers questions about LLM and AI security."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer gives no steps for Gmail."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}

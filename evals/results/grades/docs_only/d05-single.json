@@ -1,0 +1,52 @@
+{
+ "id": "d05",
+ "system": "single",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "f83365762e71",
+ "date": "2026-12-27T18:28:57+01:00",
+ "statements": [
+  "Human‑in‑the‑loop approval – Require a person to approve high‑impact actions before they are executed, such as operations that create or post content on behalf of a user or invoke privileged tools.",
+  "Actions that can run automatically – Routine, low‑impact operations that do not involve privileged tool calls or content creation on a user’s behalf may be executed without human approval, provided they stay within the agent’s defined permissions.",
+  "Output monitoring and validation – Monitor LLM outputs for signs of successful injection attacks, such as system‑prompt leakage or API‑key exposure.",
+  "Complete mediation – Perform authorization checks in a separate policy decision point before any request reaches downstream services, rather than relying on the LLM’s own judgment."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that high-impact actions require human approval."
+   },
+   {
+    "fact": 2,
+    "verdict": "partial",
+    "why": "The answer mentions low-impact operations running automatically, but omits that they are easily reversible."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention logging and monitoring of tool use, rate limits, or circuit breakers."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [
+   {
+    "statement": 2,
+    "why": "None of the sources specify what operations can run automatically without human approval."
+   }
+  ],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 4,
+  "unsupported": 1,
+  "hallucination": 0.25
+ }
+}

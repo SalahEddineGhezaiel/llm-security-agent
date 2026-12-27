@@ -1,0 +1,50 @@
+{
+ "id": "d03",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "548769a9ad7c",
+ "date": "2026-12-27T18:30:07+01:00",
+ "statements": [
+  "Training‑data poisoning manipulates the data used to pre‑train, fine‑tune, or create embeddings so that the model learns harmful patterns, bias, or hidden triggers.",
+  "Poisoning the documents a RAG system searches injects malicious or misleading content into the retrieval corpus, causing retrieved passages to contain hidden instructions or false information that steer the model’s output without altering the model itself."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "Statement 1 explains that training-data poisoning manipulates pre-training, fine-tuning, or embedding data so the model learns harmful patterns, bias, or hidden triggers."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "Statement 2 explains that RAG document poisoning injects content into the retrieval corpus to steer output without altering the model itself."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer claims specific mitigation techniques or tooling are not covered by sources, omitting training defenses."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The answer fails to provide RAG defenses."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0.5,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

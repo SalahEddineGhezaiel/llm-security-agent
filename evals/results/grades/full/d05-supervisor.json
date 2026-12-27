@@ -1,0 +1,49 @@
+{
+ "id": "d05",
+ "system": "supervisor",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "a29f9c32704a",
+ "date": "2026-12-27T18:31:03+01:00",
+ "statements": [
+  "Human‑in‑the‑loop approval – Require a human to approve high‑impact actions before they are executed, such as creating or posting content on behalf of a user or invoking privileged tools.",
+  "Monitor LLM outputs for signs of injection and validate them against suspicious patterns; reject or truncate unsafe responses.",
+  "Enforce complete mediation by performing authorization checks in dedicated logic or a pre‑execution policy decision point rather than relying on the LLM’s own judgment.",
+  "Note: 1 claim was left out because the checks could not verify it."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that high-impact actions require human approval."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention which actions can run automatically."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer does not mention logging and monitoring of tool use, rate limits, or circuit breakers."
+   }
+  ],
+  "no_claim": [
+   4
+  ],
+  "unsupported": [],
+  "relevance": "partial"
+ },
+ "scores": {
+  "quality": 0.3333333333333333,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.5,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

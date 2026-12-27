@@ -1,0 +1,51 @@
+{
+ "id": "w02",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "a53018f52652",
+ "date": "2026-12-27T18:33:58+01:00",
+ "statements": [
+  "A Supabase‑based MCP server (used by Cursor) was configured with the `service_role` credential, which granted unrestricted database access and allowed an attacker to bypass row‑level security and dump the production database.",
+  "A malicious `postmark-mcp` npm package was published that automatically BCC‑ed outgoing email to an attacker, demonstrating how a compromised MCP‑related dependency can exfiltrate communications.",
+  "These incidents illustrate how overly‑privileged service accounts and unverified third‑party MCP components can become attack vectors."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer describes two distinct flaws, each with the server or package name and what the flaw allows."
+   },
+   {
+    "fact": 2,
+    "verdict": "wrong",
+    "why": "The sources date the incidents to 2025, which is outside the 6-month window prior to the December 2026 run date, and the sources do not contain URLs."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer includes no CVE numbers or versions."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "The cited source has a date (2025), satisfying the condition for dated content."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.75,
+  "fully_correct": false,
+  "wrong_facts": 1,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 3,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

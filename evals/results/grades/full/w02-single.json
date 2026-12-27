@@ -1,0 +1,58 @@
+{
+ "id": "w02",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "fb52a7374705",
+ "date": "2026-12-27T18:34:12+01:00",
+ "statements": [
+  "Shell or command injection – found in 43 % of the 1,808 MCP servers scanned.",
+  "Tooling‑infrastructure attacks – accounted for 20 % of the findings.",
+  "Authentication bypasses – made up 13 % of the issues.",
+  "Path‑traversal exploits – present in 10 % of the scanned servers.",
+  "Remote code execution (CVE‑2025‑49596) in the MCP Inspector component, fixed in 0.14.1.",
+  "Command injection in the mcp‑remote OAuth proxy (CVE‑2025‑6514), affecting 437 k+ downloads.",
+  "Authentication bypass where any bearer token is accepted (e.g., LiteLLM “any token works”).",
+  "Note: 2 claims were left out because the checks could not verify them."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer lists multiple distinct flaws with server names and what the flaws allow, such as MCP Inspector for remote code execution and mcp-remote for command injection."
+   },
+   {
+    "fact": 2,
+    "verdict": "partial",
+    "why": "Some flaws are from sources within the 6-month window, but the mcp-remote flaw in statement 6 cites a source published on May 21, 2026, which is more than 6 months before the December 24, 2026 run date."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "All CVE numbers and versions included in the answer are present in their respective cited source pages."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "All cited source pages have valid publication dates."
+   }
+  ],
+  "no_claim": [
+   8
+  ],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.875,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 7,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

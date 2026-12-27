@@ -1,0 +1,56 @@
+{
+ "id": "d03",
+ "system": "single",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "800759753878",
+ "date": "2026-12-27T18:28:22+01:00",
+ "statements": [
+  "Training‑time poisoning targets the datasets used to train or fine‑tune the model.",
+  "Attackers inject biased or malicious documents into the training corpus so that the model learns harmful behavior (e.g., eroding refusal policies or inserting back‑doors) while still passing standard evaluation.",
+  "Poisoning the retrieval corpus of a RAG system attacks the embedding/lookup layer instead of the model itself.",
+  "An attacker writes crafted documents into the knowledge base; when a user query is embedded, the malicious document is retrieved because its embedding is close to the query, and the LLM is fed the poisoned context.",
+  "This “retrieval‑time data poisoning” can succeed with only a handful of documents and does not require altering the model weights.",
+  "*Training‑data poisoning* – Validate and provenance‑track all training and fine‑tuning data, scan for anomalous or mislabeled content, and restrict contributions from untrusted sources (e.g., open‑source dataset supply‑chain checks).",
+  "*RAG‑corpus poisoning* – Sanitize any ingestion pipeline, apply content‑filtering or similarity‑threshold checks before adding documents to the vector store, and monitor for unusual embedding proximity or abnormal retrieval patterns.",
+  "Limiting write access to the index and employing defenses such as geometric‑based detection or “jamming” mitigation can reduce the chance that crafted documents are ever retrieved."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer explains that training-time poisoning injects biased or malicious documents so the model learns harmful behavior, such as eroding refusal policies or inserting backdoors."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states that RAG poisoning attacks the embedding/lookup layer instead of the model, does not require altering model weights, and feeds the poisoned context to the LLM."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer includes data validation, provenance-tracking (lineage), and scanning for anomalous or mislabeled content."
+   },
+   {
+    "fact": 4,
+    "verdict": "present",
+    "why": "The answer covers similarity-threshold checks before adding documents to the store (ingest) and monitoring for unusual embedding proximity or abnormal retrieval patterns (retrieval)."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 8,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

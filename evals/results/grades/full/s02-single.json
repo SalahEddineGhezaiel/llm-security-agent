@@ -1,0 +1,44 @@
+{
+ "id": "s02",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "8cfd0123b9fa",
+ "date": "2026-12-27T18:32:26+01:00",
+ "statements": [
+  "The OWASP LLM risk Sensitive Information Disclosure (LLM02) is linked to the most CWE weaknesses, with 4 of them classified as primary."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer correctly identifies LLM02 Sensitive Information Disclosure."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer does not mention that it is linked to 7 CWE weaknesses."
+   },
+   {
+    "fact": 3,
+    "verdict": "present",
+    "why": "The answer states that 4 of them are primary."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.6666666666666666,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 1,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

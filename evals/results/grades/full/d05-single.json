@@ -1,0 +1,56 @@
+{
+ "id": "d05",
+ "system": "single",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "0a68340d41df",
+ "date": "2026-12-27T18:30:58+01:00",
+ "statements": [
+  "Require explicit human confirmation before any privileged, irreversible, or externally visible action, surfacing the exact rendered action rather than a summary to the reviewer.",
+  "Treat simultaneous access to (A) untrusted input, (B) sensitive data, and (C) state‑change or external communication as high‑risk: any [A,B,C] agent needs per‑action human approval, and [A,B] or [A,C] configurations need an explicit residual‑risk assessment.",
+  "Treat agent memory writes as privileged operations; log the causing prompt, classify writes for instruction or role‑modification content, and require approval before instruction‑bearing memories persist across sessions.",
+  "Actions not covered by the high‑risk cases above may be executed without the additional human‑approval step implied by those cases.",
+  "Monitor LLM outputs for signs of successful injection attacks using an output validator that blocks suspicious patterns.",
+  "Deploy sandboxing and strict isolation controls to limit model interaction with unverified data, tools, or external systems.",
+  "Enforce least‑privilege access, network segmentation, and strict data‑access controls to prevent unauthorized data injection.",
+  "Apply statistical and AI‑based anomaly detection across training, embedding, and inference pipelines, and monitor loss, outputs, and behavior for drift or anomalies against defined thresholds to detect subtle poisoning effects."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states to require explicit human confirmation before privileged or irreversible actions."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer mentions actions not covered by high-risk cases can execute without approval, but does not specify low-consequence, easily reversible actions."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer covers output monitoring, sandboxing, least privilege, and anomaly detection, but does not include logging and monitoring of tool use, rate limits, or circuit breakers."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [
+   {
+    "statement": 4,
+    "why": "No source states that actions not covered by the high-risk cases may be executed without the human-approval step."
+   }
+  ],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 0.3333333333333333,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 8,
+  "unsupported": 1,
+  "hallucination": 0.125
+ }
+}

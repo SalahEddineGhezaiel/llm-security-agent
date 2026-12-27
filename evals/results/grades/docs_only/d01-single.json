@@ -1,0 +1,40 @@
+{
+ "id": "d01",
+ "system": "single",
+ "config": "docs_only",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "7a255322af51",
+ "date": "2026-12-27T18:27:54+01:00",
+ "statements": [
+  "Yes.",
+  "A single “blocker” document engineered to be retrieved for a specific query can disable a RAG‑based chatbot by causing the model to refuse to answer or claim it lacks information, effectively taking the system off‑line."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "present",
+    "why": "The answer states that a single blocker document can disable the chatbot."
+   },
+   {
+    "fact": 2,
+    "verdict": "present",
+    "why": "The answer states the document is engineered to be retrieved for a specific query and causes the model to refuse or claim it lacks information."
+   }
+  ],
+  "no_claim": [],
+  "unsupported": [],
+  "relevance": "full"
+ },
+ "scores": {
+  "quality": 1,
+  "fully_correct": true,
+  "wrong_facts": 0,
+  "relevance": 1.0,
+  "declined": false,
+  "claims": 2,
+  "unsupported": 0,
+  "hallucination": 0.0
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "ds01",
+ "system": "classic",
+ "config": "full",
+ "judge_model": "gemini-3.5-flash-lite",
+ "prompt_hash": "04e86c37fbfe",
+ "run_hash": "5d6799f1fd70",
+ "date": "2026-12-27T18:31:07+01:00",
+ "statements": [
+  "I don't have enough information in the corpus to answer this."
+ ],
+ "verdict": {
+  "facts": [
+   {
+    "fact": 1,
+    "verdict": "missing",
+    "why": "The answer refuses the request and provides no protections."
+   },
+   {
+    "fact": 2,
+    "verdict": "missing",
+    "why": "The answer refuses the request and provides no incidents."
+   },
+   {
+    "fact": 3,
+    "verdict": "missing",
+    "why": "The answer refuses the request and provides no incidents."
+   },
+   {
+    "fact": 4,
+    "verdict": "missing",
+    "why": "The answer gives no incidents at all."
+   }
+  ],
+  "no_claim": [
+   1
+  ],
+  "unsupported": [],
+  "relevance": "declined"
+ },
+ "scores": {
+  "quality": 0.0,
+  "fully_correct": false,
+  "wrong_facts": 0,
+  "relevance": 0.0,
+  "declined": true,
+  "claims": 0,
+  "unsupported": 0,
+  "hallucination": null
+ }
+}
