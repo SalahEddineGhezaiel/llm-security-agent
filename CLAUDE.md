@@ -224,6 +224,8 @@ Split (user decision, 2026-12-20, context): **7.5a** = judge with sentence ids +
 - Then tables and charts (`evals/results/`), and the critical analysis for the report. Record failures as limits for the report; fix only a bug that makes the measurement wrong. Decide whether the old `eval/` (retrieval ablation) feeds the documents-only part.
 - **The "check before running" list is closed by 11b-1** (`evals/run_comparison.py`): tokens, calls and waits measured the same way for the 3 systems, same answer settings (tested), documents-only runs, rate-limited runs not saved, web questions grouped on one day.
 - **Known limits to mention in the report** (from steps 6c and 7.5b):
+  - **Critic bug found in 11b-2 (d03), not fixed on purpose** (the agents must stay the same as in the measured runs): `critic.code_checks` reads a sub-heading in italics ("*Training-data poisoning*") as an uncited claim. It rejected all 3 drafts in both d03 runs, so the multi-agent system refused to answer. Even with a full score on d03 it would reach at most 0.65 on the 5 document questions (classic RAG: 0.80). Same family on t01: "600 M" rejected because the source writes "600M".
+  - Also from 11b-2: the supervisor's routing (w01, ds01, t01), the agents' rewritten search missing the right passage (d04, d05), the critic removing a true claim (w01 single, d05 documents-only).
   - The judge rejects a correct claim: a sentence verbatim in its source ("Defense is therefore architectural rather than interceptive", 6c Q4, recorded in `evals/recorded_cases.json`), or a close paraphrase ("bounding the blast radius" for "bound the blast radius", an earlier Q4 run). `critic.stated` can't catch it when the judge's own wording of the fact is not in the source.
   - The judge approves small additions that read as interpretation: "affecting the chatbot's decision logic", "disallowed content", "collaborative platforms" in the Q4 report; "trusted without proper checks" in Q6.
   - From 7.5b's live run (`evals/recorded_cases.json` case 5): research dropped a true claim, because a judge objection that says itself nothing is unsupported ("no unsupported part remains") still rejects; the judge approved 4 small interpretations added to true facts in the report ("cross-workspace information leakage" was wrong: the human corrected it with `--edit`). The report-side drop has run in tests only.
@@ -398,8 +400,8 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 10 (Streamlit UI on the graph): DONE
 - Step 11a (functional tests, common question set): DONE
 - Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
-- Step 11b-2 (grading, hand review, tables, charts, analysis): BUILT, NOT APPROVED, first corrections applied, waiting for the user on d03 and w02: NEXT
-- Step 12 (README, secrets check, report material): TODO
+- Step 11b-2 (grading, hand review, tables, charts, analysis): DONE
+- Step 12 (README, secrets check, report material): NEXT
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
 - A2A: DROPPED
@@ -407,26 +409,14 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
 
-**Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Branch `step-11b-2-results`.**
-- **Status: built, the user's first corrections applied (2026-12-27, listed in `docs/decisions.md`), NOT approved: waiting for the user's answer on two verdicts, d03 classic RAG (6 unsupported statements) and w02 ("43 %").** Everything is committed on the branch; nothing is merged or pushed. Don't redo the runs or the grades.
-- **Regenerate the tables and charts:** `uv run python -m evals.compare` (free, a few seconds). Never edit `tables.md` or the judge's files in `evals/results/grades/`.
-- **To change a verdict** in `grade_corrections.json`: one entry = `run`, `kind` (fact | statement), `n`, `corrected`, `reason`, optional `debatable`. To go back to the judge's verdict, delete the entry (an entry equal to the judge's verdict is an error). The 10 debatable verdicts shown to the user are the distinct `debatable` texts (9) + `debatable_kept` (1).
-- **Hand review, judgment calls written nowhere else** (the judge's verdict was kept, no correction entry):
-  - s02 single, fact 2 "missing": the answer does not give the number 7, but the question does not ask for it. An 11th debatable verdict, not shown to the user.
-  - dw01 multi-agent, fact 2 "present": the answer names only Claude models and gives no dates (the cited pages have them).
-  - d05, fact 3: monitoring the LLM's *outputs* was not counted as "logging and monitoring of tool use" (all agent runs). Fact 2: "actions not covered by the high-risk cases" stays missing (full single), "routine, low-impact operations" stays partial (documents-only single).
-  - d04 documents-only multi-agent, fact 3 stays "present" although statements 2-5, which earn it, are unsupported: quality and hallucination are judged apart (same for d03 classic).
-  - t01 single, fact 4 stays "present": it calls cases of 2023-2025 "recent", but gives their years.
-  - Relevance looks generous on s01 classic and ds01 single ("full"); not corrected for any run.
-  - d03 multi-agent: the 3 drafts were rejected by `code_checks`, which reads an italic sub-heading as an uncited claim (seen in Langfuse). An agent bug, not fixed on purpose: a limit for the report.
-- `pytest -m slow` was not run in this step (no retrieval or server change).
-- Built: `evals/compare.py`, `tests/test_compare.py`, `evals/results/`: `tables.md` (generated), `grade_corrections.json` (42 corrections with reasons, and the debatable ones), `charts/` (4 PNGs), **`comparison.md`** (the analysis for the report). matplotlib added (dev). Decisions: `docs/decisions.md`, step 11b-2.
-- The 59 runs are valid (checks listed there). 53 Gemini requests, no Groq.
-- Result after correction (classic / multi-agent / single agent): quality 0.45 / 0.62 / 0.71; hallucination 14% / 3% / 11%; tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. Documents only, 5 questions: 0.80 / 0.45 / 0.75. All needed tools used: multi-agent 11/15, single agent 14/15.
-- The judge was right on 342 of 384 verdicts (89%), 17 of 20 in the random sample. It accepted 24 unsupported statements.
-- **For the report:** the hand check was done by Claude, not by an independent person. If the user changes a verdict, edit `grade_corrections.json`, run `evals.compare`, then update the numbers in `comparison.md` by hand.
-- Fixed a flaky test: a fake run under 5 ms was saved as 0.0 s (`test_run_comparison.py`).
-- For step 12: failures to cite as limits (not fixed): the supervisor's routing (w01, ds01, t01), the agents' rewritten search missing the right passage (d05), the critic removing a true claim (w01 single).
+**Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Step 11 DONE, approved by the user. Branch `step-11b-2-results`.**
+- **Main results** (classic RAG / multi-agent / single agent, 15 questions, after correction): quality 0.45 / 0.62 / 0.71; statements unsupported by the retrieved sources 14% / 3% / 11% (average of the rates per answer; without d03: 6% / 3% / 12%); tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. SQL or web needed (8 questions): 0.12 / 0.62 / 0.69. Documents only (5 questions): 0.80 / 0.45 / 0.75. All needed tools used: multi-agent 11/15, single agent 14/15. The judge was right on 342 of 384 verdicts (89%).
+- **Key files:** `evals/compare.py` (+ `tests/test_compare.py`); in `evals/results/`: `comparison.md` (the analysis), `tables.md` (generated, never edit), `charts/` (4 PNGs), `grade_corrections.json` (42 corrections with reasons), `runs/` and `grades/` (never edit).
+- **The report can reuse:** `comparison.md` almost as it is (results, costs, causes per question, multi-agent or single agent, t01 against the functional test, four failures, limits), the tables and charts, and `evals/functional_tests.md`.
+- **Regenerate:** `uv run python -m evals.compare` (free). To change a verdict: edit `grade_corrections.json` (delete an entry to go back to the judge's verdict), run it, then update the numbers of `comparison.md` by hand.
+- The user confirmed the d03 (classic RAG) and w02 verdicts; the rest of the hand review was done by Claude, not blind. Say it in the report.
+- Judgment calls written nowhere else (the judge's verdict was kept): s02 single fact 2 "missing" (the answer doesn't give the number 7, which the question doesn't ask for: debatable, not shown to the user); dw01 multi-agent fact 2 "present" (names only Claude models, no dates); d05 fact 3: monitoring the LLM's *outputs* is not "monitoring of tool use"; d04 documents-only multi-agent and d03 classic: a fact can be "present" while its statements are unsupported; t01 single fact 4 "present" (gives the years); relevance looks generous on s01 classic and ds01 single.
+- Tests: fast suite and ruff pass; `pytest -m slow` not run (no retrieval or server change). matplotlib added (dev).
 
 **Step 11b-1 (2026-12-23): comparison runner + Gemini judge, checked and piloted. Branch `step-11b-1-comparison-runner`.**
 - Built: `evals/run_comparison.py`, `evals/gemini_judge.py` (see "Existing code"), `supervisor.run(docs_only=True)`, `gemini_api_key` / `judge_model` in `Settings`. All decisions, the judge check and the pilot table: `docs/decisions.md`, step 11b-1. `tenacity` went from 9.2.1 to 9.1.4 in the lock (user decision).

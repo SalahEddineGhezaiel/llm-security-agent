@@ -14,7 +14,7 @@
 | Input / output tokens per question | **1,248 / 167** | 17,132 / 1,735 | 14,454 / 1,211 |
 | LLM calls per question | **0.9** | 11.5 | 7.6 |
 
-**Hallucination** here means *unsupported by the retrieved sources*. It does not mean untrue: some of these statements are correct, but nothing the system had read says so. The rate is the average over the answers that claim something, so it is not the total divided by the total.
+**Hallucination** here means *unsupported by the retrieved sources*. It does not mean untrue: some of these statements are correct, but nothing the system had read says so. The rate is the average of the rates per answer, over the answers that claim something. It is not the total of unsupported statements divided by the total of statements: that is why 9 of 44 gives 14% and not 20%.
 
 ![Quality by type of question](charts/quality_by_category.png)
 
@@ -24,7 +24,7 @@
 
 **We did not test where this gain comes from.** Classic RAG has neither the database nor the web, so the agents differ from it in two ways at once: more tools, and an agentic design. Separating them would need a non-agentic system with the same 3 tools.
 
-**The multi-agent system has the fewest unsupported statements,** but the evidence is weak. Classic RAG's 14% depends on one answer: without d03 it is 6%, against 3%. All 4 unsupported statements of the multi-agent system are in one answer too (w02). Its critic is not a full explanation, because the single agent has the same critic and 11%.
+**The multi-agent system has the fewest unsupported statements,** but the evidence is weak. Classic RAG's 14% depends on one answer: without d03 it is 6%, against 3%. All 4 unsupported statements of the multi-agent system are in one answer too (w02), and they depend on how one source sentence is read (see Limits). Its critic is not a full explanation, because the single agent has the same critic and 11%.
 
 ## What they do not improve
 
@@ -52,7 +52,7 @@ Classic RAG and the single agent are close (0.80 and 0.75); the multi-agent syst
 | d04 | 0.17 | 0.50 | Both runs: the searches missed NIST's "confabulation" passage and OWASP's pages 43-44. Full: 3 searches, and only OWASP's part is answered. Documents only: it filled the gap with OWASP's advice for other risks, which matches expected items but is unsupported. |
 | d05 | 0.33 | 0.00 | Both runs: the search, with the title of another document added to it, missed page 26, and the system judged its passages sufficient, so it did not search again. Documents only: the critic also removed a supported claim on human approval. |
 
-None of these causes is a measurement error: they are real behaviors of the system. d03 is a bug in the agents' code. It was not fixed, because the comparison measures the system as it was. What d03 would score without it is unknown: the drafts explain the difference well, but no passage from OWASP's prevention pages was retrieved, so the critic could still have removed some defenses.
+None of these causes is a measurement error: they are real behaviors of the system. d03 is a bug in the agents' code. It was not fixed, because the comparison measures the system as it was. What d03 would score without it is unknown: the drafts explain the difference well, but no passage from OWASP's prevention pages was retrieved, so the critic could still have removed some defenses. Even with a full score on d03, the multi-agent system would reach at most 0.65 on these 5 questions, still below classic RAG's 0.80.
 
 **The critic also removes good content.** Besides d03 and d05, it removed a true claim from the single agent's answer on w01.
 
@@ -89,10 +89,12 @@ On t01, only 2 of the 3 agents ran. The Documents agent ran twice: its first ans
 
 ## Limits
 
+- **A known bug is part of the results:** the critic's formatting rule that rejected d03. It was not fixed, because the agents must stay the same as in the measured runs.
+- **One source is slightly ambiguous (w02).** It says that researchers scanned 1,808 MCP servers, then "43% involved shell or command injection". We read 43% as a share of the vulnerabilities found; the answers say it is a share of the servers. If the answers' reading is right, the multi-agent system has 0 unsupported statements over the 15 questions, and the single agent has 4 instead of 6.
 - **15 questions, one run each.** Some categories have 1 or 2 questions. Small differences prove nothing, and another run could change them.
 - **We wrote the questions** and the expected facts, knowing what the system can do.
 - **The judge is an LLM**, and its prompt was corrected on the same 8 cases used to test it. It was right on 89% of its verdicts (342 of 384), but weak where it matters most: it accepted 24 statements that are unsupported by the retrieved sources, 8 for each system.
-- **The hand check was done by Claude, not by an independent person, and it was not blind:** Claude knew which system had written each answer, and it also helped to build the system. This can bias the corrections. Ten debatable verdicts are listed for the author to check. The relevance score was not checked.
+- **The hand check was done by Claude, not by an independent person, and it was not blind:** Claude knew which system had written each answer, and it also helped to build the system. This can bias the corrections. The author then confirmed the d03 (classic RAG) and w02 verdicts; the rest of the hand review was done by Claude alone. The debatable verdicts are marked in [grade_corrections.json](grade_corrections.json). The relevance score was not checked.
 - **Wrong citations are not measured.** A claim is compared with all the retrieved sources, not only with the one it cites.
 - **SQL and web questions are not a fair test of "agentic".** Classic RAG lacks those sources, so the result mixes the effect of the tools and of the agentic design. Only the documents-only comparison gives the 3 systems the same sources; there the agents do not win, on 5 questions.
 - **Web answers change with time.** For each web question, the 3 systems ran on the same day.
