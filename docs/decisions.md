@@ -750,3 +750,15 @@ Limits fixed before the check: weak if it rejects more than 4 of 41 true claims,
 - **What s01 shows:** classic RAG answered a database question with 6 incidents from the documents, all supported. So its hallucination rate is 0 and its quality 0: the two must be read together. The judge's relevance "full" is generous there.
 - **Small bias, same for all systems:** a one-word statement such as "Yes." counts as a claim.
 - **Cost:** 31 Groq requests (21 on 20b, 10 on 120b, quota checks included), 24 Gemini requests (18 for the check, 6 for the grades).
+
+## 2026-12-27, step 11b-2: grading, corrections, tables and analysis
+
+- **The runs are valid:** 59 files, no rate-limit stop, same models and settings, same agent code (commits c3a06d1 and 103b896 differ in no code file), each web question answered on one day by the 3 systems, no unsaved attempt. One fallback: dw01 multi-agent, 1 call answered by gpt-oss-120b instead of 20b. The longest wait (160 s, ds01 multi-agent) is under the supervisor's 240 s cap and stopped nothing.
+- **Every verdict was read, not only the negative ones and the sample of 20.** Why: the sample showed that the judge accepts unsupported claims. Correcting only the ones met by chance would favor a system. The sample is still reported alone (17/20). *Alternative:* the sample only, faster, but the hallucination rates would have stayed at 0 to 5%.
+- **The judge's files are never edited:** `evals/results/grade_corrections.json` holds 42 corrections with their reasons; `evals/compare.py` applies them to a copy and computes the scores with the judge's own `score`. A correction that changes nothing is an error.
+- **Rules used for the 3 systems:** a list item is read with its lead-in; the same content gets the same verdict in every system; a defense that no retrieved passage states is unsupported, even when true.
+- **The judge's accuracy:** 342/384 verdicts (89%). Weak point: 24 of the 171 statements it accepted are unsupported, 8 per system.
+- **Relevance is not corrected** (not asked, and not checked by hand).
+- **matplotlib 3.11.2 added to the dev group** for the 4 PNG charts. *Alternative:* altair (already there through Streamlit) needs another package to write a PNG.
+- **Main result:** agents win where SQL or the web is needed (0.12 → 0.62 and 0.69), not on documents alone (0.82, 0.57, 0.82), for 11 to 13 times the tokens. The single agent scores higher than the multi-agent system (0.71 against 0.62), mostly because of routing (14/15 against 11/15). Analysis: `evals/results/comparison.md`. The agents were not changed: these are limits for the report.
+- **Cost:** 53 Gemini requests, no Groq request.

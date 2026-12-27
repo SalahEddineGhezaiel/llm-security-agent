@@ -317,6 +317,8 @@ _(Filled in during step 0, paths updated in step 1, `src/data/` added in step 2,
 - `run_comparison.py`: 59 runs (`ALL_RUNS`), one JSON each in `evals/results/runs/<full|docs_only>/<id>-<system>.json` + `log.jsonl` (one line per attempt). `recording()` measures every Groq answer; `attempt` runs, measures, saves; `shortage` checks the quota; `supervisor.run(docs_only=True)` for the documents-only runs.
 - `gemini_judge.py`: `JUDGE_PROMPT`, `Verdict` (the judge's answer), `score` and `summary` (code), one grade per run in `evals/results/grades/`. A changed run, prompt, schema or model is graded again.
 
+- `compare.py` (step 11b-2): runs + grades + `evals/results/grade_corrections.json` → `evals/results/tables.md` and `charts/*.png`. A test checks that `tables.md` is up to date.
+
 **Agents (`src/agents/`, steps 4a to 5; diagram: `docs/research_graph.md`)**
 - `research.py`: the Research agent, an explicit `StateGraph`: `route` → `retrieve` → `grade` → (`generate` | `reformulate` → `route` | `finish`); `generate` → `critic` → (`generate` again with the feedback | `finish`). Conditional edges: `after_route`, `after_grade`, `after_reformulate`, `after_critic`. **`run(question, budget=None, server=None) -> ResearchState`** (result in `["final"]`); `build_graph(tools, fast, strong)` takes the models, so tests pass fakes.
   - `TOOLS` = the 3 tools since step 8 (`run` = the single agent); a worker gets one. The tool the router calls is the route. On a retry, a document or web search runs `state["query"]` (the reformulated question), and a router that calls no tool is overruled (falls back to `search_documents`, else `web_search`).
@@ -361,6 +363,7 @@ uv run python -m evals.run_comparison    # step 11b: the next runs of the compar
 uv run python -m evals.run_comparison --status  # what is saved, missing or blocked, last quota seen; no API call
 uv run python -m evals.gemini_judge      # grade the saved runs that have no up-to-date grade (GEMINI_API_KEY; no Groq), then the averages
 uv run python -m evals.gemini_judge --summary  # only the averages, no API call
+uv run python -m evals.compare           # free: tables.md and the 4 charts from the saved runs, grades and corrections
 uv run python -m evals.gemini_judge --check  # the judge on the 8 hand-checked cases + the ds01 rule case (9 Gemini requests): after changing its prompt
 npx -y @modelcontextprotocol/inspector@latest  # MCP Inspector UI: add server, Streamable HTTP, http://127.0.0.1:8001/mcp
 uv run python -m src.core.tracing         # check the Langfuse keys (auth_check)
@@ -395,14 +398,23 @@ uv run python -m eval.run_eval            # full eval with LLM answers (~60k Gro
 - Step 10 (Streamlit UI on the graph): DONE
 - Step 11a (functional tests, common question set): DONE
 - Step 11b-1 (comparison runner + Gemini judge, checked and piloted): DONE
-- Step 11b-2 (the other runs, one command a day; then grading, tables, charts, analysis): NEXT
-- Step 12 (README, secrets check, report material): TODO
+- Step 11b-2 (grading, hand review, tables, charts, analysis): DONE
+- Step 12 (README, secrets check, report material): NEXT
 - **Submission: 2027-01-01**
 - After the presentation (FastAPI, Docker, CI, larger red-team set, approval token): TODO
 - A2A: DROPPED
 
 ### Handoff notes
 _(Newest first. One short block per finished step.)_
+
+**Step 11b-2 (2026-12-27): grading, hand review, tables, charts, analysis. Branch `step-11b-2-results`.**
+- Built: `evals/compare.py`, `tests/test_compare.py`, `evals/results/`: `tables.md` (generated), `grade_corrections.json` (42 corrections with reasons, and the debatable ones), `charts/` (4 PNGs), **`comparison.md`** (the analysis for the report). matplotlib added (dev). Decisions: `docs/decisions.md`, step 11b-2.
+- The 59 runs are valid (checks listed there). 53 Gemini requests, no Groq.
+- Result after correction (classic / multi-agent / single agent): quality 0.45 / 0.62 / 0.71; hallucination 14% / 3% / 11%; tokens 1.4K / 18.9K / 15.7K; time 2.4 / 13.3 / 7.7 s. Documents only: 0.82 / 0.57 / 0.82. All needed tools used: multi-agent 11/15, single agent 14/15.
+- The judge was right on 342 of 384 verdicts (89%), 17 of 20 in the random sample. It accepted 24 unsupported statements.
+- **For the report:** the hand check was done by Claude, not by an independent person. If the user changes a verdict, edit `grade_corrections.json`, run `evals.compare`, then update the numbers in `comparison.md` by hand.
+- Fixed a flaky test: a fake run under 5 ms was saved as 0.0 s (`test_run_comparison.py`).
+- For step 12: failures to cite as limits (not fixed): the supervisor's routing (w01, ds01, t01), the agents' rewritten search missing the right passage (d05), the critic removing a true claim (w01 single).
 
 **Step 11b-1 (2026-12-23): comparison runner + Gemini judge, checked and piloted. Branch `step-11b-1-comparison-runner`.**
 - Built: `evals/run_comparison.py`, `evals/gemini_judge.py` (see "Existing code"), `supervisor.run(docs_only=True)`, `gemini_api_key` / `judge_model` in `Settings`. All decisions, the judge check and the pilot table: `docs/decisions.md`, step 11b-1. `tenacity` went from 9.2.1 to 9.1.4 in the lock (user decision).
