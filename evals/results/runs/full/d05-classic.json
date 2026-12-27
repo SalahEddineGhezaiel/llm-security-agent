@@ -1,0 +1,78 @@
+{
+ "id": "d05",
+ "system": "classic",
+ "config": "full",
+ "question": "Which actions should my AI agent need human approval for, which ones can run automatically, and what limits the damage if something still goes wrong?",
+ "answer": "- **Require human approval** for any **high‑impact, irreversible or externally visible actions**.  This includes operations that change state outside the LLM (e.g., posting to social media, making a payout, writing privileged memory, or any action that combines untrusted input, sensitive data, and external communication) and any action that could be “contextually unsafe” even if the agent’s nominal permission allows it [1][2][4].  The approval should surface the exact rendered action (not a summary) so the reviewer can see what will be executed [2].\n\n- **Can run automatically** when the action is **low‑consequence, easily reversible, or otherwise safe**.  Examples are auto‑processing a refund as store credit (recoverable) or other operations that do not have irreversible external effects [4].  Auto‑approved actions may follow a graduated enforcement policy (audit → warn → block → escalate) that permits such low‑risk actions to proceed without human review [4].\n\n- **Controls that limit damage if a mistake occurs**  \n  * **Complete mediation** – enforce authorization in dedicated logic or a pre‑execution policy decision point rather than trusting the LLM’s own judgment [1].  \n  * **Monitoring and logging** – continuously log tool usage and downstream activity to detect undesirable actions and respond quickly [4].  \n  * **Rate limiting / circuit breakers** – set thresholds on tool invocations or on cumulative value of input parameters; exceed‑ance triggers halting, throttling, or escalation to human review [4].  \n  * **Graduated enforcement** – apply audit, warning, blocking, or escalation steps based on the consequence level of the action [4].  \n  * **Treat memory writes as privileged** – log the prompting that caused the write, classify it, and require approval before persisting instruction‑bearing memories across sessions [2].  \n\nTogether, these measures ensure that only safe, reversible actions run automatically, while high‑risk actions receive human sign‑off, and any residual risk is bounded by mediation, monitoring, and throttling controls.",
+ "cited": [
+  1,
+  2,
+  4
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.25 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p29",
+   "text": "In delegated or multi-agent workflows, preserve the original user context and authorization scope across chained tool or agent calls, rather than relying only on the permissions of the calling agent or service identity. 6. Require user approval Use human-in-the-loop control to require a human to approve high-impact actions before they are taken. This may be implemented in a downstream system (outside the scope of the LLM application) or within the LLM tool itself. For example, an LLM-based app that creates and posts social media content on behalf of a user should include a user approval routine within the tool that implements the 'post' operation. 7. Complete mediation Implement authorization in logic rather than relying on an LLM to decide if an action is allowed or not. Enforce the complete mediation principle so that all requests made to downstream systems are validated against security policies by the tool, by an independent pre-execution policy decision point between the tool and the downstream system, or by the downstream system itself. Such policies can help manage cases"
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.14 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p11",
+   "text": "This reduces attack success in non-adaptive tests only: an attacker who knows the marking scheme can mimic it, and StruQ was bypassed under adaptive attack (Nasr et al., 2025). 7. Require explicit human confirmation before any privileged, irreversible, or externally visible action, surfacing the exact rendered action rather than a summary to the reviewer. Invisible-character smuggling can make the displayed action differ from the executed one (#5), and approval fatigue degrades reviewer judgment at volume. 8. Budget agent capabilities with the Rule of Two as a floor (Meta AI, 2025). Treat simultaneous access to (A) untrusted input, (B) sensitive data, and (C) state change or external communication as high-risk: any [A,B,C] agent needs per-action human approval, and [A,B] or [A,C] configurations need an explicit residual-risk assessment (see Scenario #8). NIST AI 100-2 E2025 and the CISA, FBI, NSA, and ACSC OT guidance (CISA et al., 2025) endorse the rule, which is silent on autonomy depth (Noma Security, 2025). 9. Treat agent memory writes as privileged operations. Log the causing prompt, classify writes for instruction or role-modification content, and require approval before instruction-bearing memories persist across sessions. A February 2025 Gemini PoC (Rehberger, 2025b) poisoned memory via"
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP LLM Prompt Injection Prevention Cheat Sheet, p.11",
+   "ref": "owasp-prompt-injection-cheatsheet.pdf#p14",
+   "text": "Grant each tool only the data and operations it needs. Require action-specific approval for high-risk operations before they run, using the AI Agent action integrity controls. Treat model output as untrusted at every downstream use. Apply the controls required by that destination, such as safe HTML rendering or parameterized database queries; output keyword filtering is not sufficient. Test these boundaries against direct and indirect injection with harmless data and instrumented tool substitutes, including attempts that contain none of the screened keywords."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p30",
+   "text": "where an agent's nominally-permitted action is contextually unsafe. A graduated enforcement policy (audit, warn, block, escalate) permits low-consequence or easily reversible actions to auto-approve, while high-consequence or irreversible ones route to human review. For example, a customer service chatbot can auto-process a refund as store credit (which is recoverable), while an irreversible action such as an external payout routes to human approval.\n\nThe following options will not prevent Excessive Agency but can limit the level of damage caused: 8. Monitor tool use Log and monitor the activity of LLM tools and downstream systems to identify where undesirable actions are taking place, and respond accordingly. 9. Rate limiting Establish thresholds around the invocation of tools and implement circuit breakers that halt, rate-limit or escalate for human review if those thresholds are exceeded. Simple thresholds could be based on the number of invocations, whereas context-aware thresholds could be based on the cumulative value of an input parameter to a tool."
+  }
+ ],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "3c83201485192a9bd7afab3635f901ee",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1100,
+   "output_tokens": 503
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 2.16,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-23T18:19:23+01:00"
+}

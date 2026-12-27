@@ -1,0 +1,120 @@
+{
+ "id": "t01",
+ "system": "single",
+ "config": "full",
+ "question": "What makes the LLM supply chain risky, which supply chain incidents does the database have, and what malicious AI models or packages have been reported recently?",
+ "answer": "The LLM supply chain is risky because it expands the attack surface beyond code to include third‑party pre‑trained models, datasets, adapters, conversion pipelines and deployment platforms, any of which can be tampered with, poisoned, or replaced with malicious artifacts [1]. Vulnerabilities also arise from outdated or vulnerable third‑party components and models, and from “slopsquatting” where AI‑generated bogus package names are registered by attackers [4]. Quantization can introduce hidden malicious behavior that is not present in the full‑precision model [2]. On‑device deployments add further risks from compromised manufacturing, firmware, or repackaged applications [2].\n\nSupply‑chain incidents recorded in the security database include:\n\n* 2025 – Malicious code shipped in the Amazon Q Developer VS Code extension (CVE‑2025‑8217) [5].\n* 2024 – Malicious pickle models on Hugging Face that open a reverse shell when loaded [5].\n* 2023 – PoisonGPT, a tampered GPT‑J‑6B model published on Hugging Face under a look‑alike organization name [5].\n\nRecent reports of malicious AI models or packages (chronologically):\n\n* 2025 – Malicious code in the Amazon Q Developer VS Code extension [5].\n* 2024 – Malicious pickle models on Hugging Face [5].\n* 2023 – PoisonGPT, a falsified GPT‑J‑6B model on Hugging Face [5].",
+ "cited": [
+  1,
+  2,
+  4,
+  5
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.27-28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p32",
+   "text": "Description LLM supply chains are susceptible to vulnerabilities that affect the integrity of training data, models, adapters, conversion pipelines, and deployment platforms, resulting in biased outputs, security breaches, or system failures. While traditional software vulnerabilities focus on code flaws and dependencies, in ML the risks extend to third-party pre-trained models, datasets, and model artifacts, which can be manipulated through tampering, poisoning, or malicious artifact replacement. Creating LLMs is specialized work that depends on third-party models, datasets, and reusable adapters built with parameter-efficient fine-tuning (PEFT) techniques such as LoRA (Low-Rank Adaptation) and shared on platforms like Hugging Face. The supply chain now includes model artifacts, provenance, and conversion/merge workflows as first-class attack surfaces, and on-device LLMs widen it further. Some of the risks covered here are also discussed in LLM05:2026 Data and Model Poisoning. This entry focuses on their supply-chain aspect. Supply-chain risks specific to agentic applications, including MCP servers and tool registries, are covered by ASI04 Agentic Supply Chain Vulnerabilities in the OWASP Top 10 for Agentic Applications (OWASP GenAI Security Project, 2026), and MITRE ATLAS catalogs the corresponding adversary techniques under AML.T0010 AI Supply Chain Compromise (MITRE, n.d.).\n\nFigure 3: A simple LLM supply-chain threat model illustrates supply chain attack surfaces."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.29 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p35",
+   "text": "Quantization is a related transformation risk: model weights can be crafted so the full-precision model evaluates benignly while the quantized artifact exhibits attacker-chosen behavior (Egashira et al., 2025), so full-precision assurances do not transfer to the deployed quantized artifact. 6. On-Device LLM Supply-Chain Vulnerabilities LLMs shipped on devices add compromised manufacturing processes, exploitation of device OS or firmware vulnerabilities, and re-packaged applications with tampered models to the attack surface, making device integrity and firmware trust part of the LLM supply chain. 7. Unclear T&Cs and Data Privacy Policies Unclear terms and conditions (T&Cs) and data privacy policies of model operators can lead to sensitive application data being used for model training and subsequent exposure, and may create copyright risk from material provided by the model supplier."
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26-27 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p31",
+   "text": "Example Attack Scenarios Scenario #1: Hijacked Email Assistant An LLM-based personal assistant app is granted access to an individual's mailbox via a tool in order to summarize the content of incoming emails. To achieve this functionality, the tool requires the ability to read messages, but the tool the system developer has chosen to use also contains functions for sending messages. The app is also vulnerable to an indirect prompt injection attack, whereby a maliciously-crafted incoming email tricks the LLM into commanding the agent to scan the user's inbox for sensitive information and forward it to the attacker's email address. This could be avoided by: • eliminating excessive functionality by using a tool that only implements mail-reading capabilities, • eliminating excessive permissions by authenticating to the user's email service via an OAuth session with a read-only scope, and/or • eliminating excessive autonomy by requiring the user to manually review and hit 'send' on every mail drafted by the LLM tool. Alternatively, the damage caused could be reduced by implementing rate limiting on the mail-sending interface.\n\nLLM04:2026 Supply Chain"
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p33",
+   "text": "Common Examples of Risk 1. Vulnerable or Outdated Third-Party Components and Models Outdated or deprecated components, including packages, serving frameworks, and models themselves, can be exploited to compromise LLM applications. This is similar to A06:2021 Vulnerable and Outdated Components with increased risks when components are used during model development, fine-tuning, or inference. LLM coding assistants add a new variant: they hallucinate plausible but nonexistent package names at scale (Spracklen et al., 2025), which attackers register in advance (\"slopsquatting\") so that unverified AI-suggested dependencies resolve to malicious code. 2. Licensing Risks AI development involves diverse software and dataset licenses that impose different usage, distribution, and commercialization requirements. If not properly managed, they create legal and compliance exposure."
+  },
+  {
+   "n": 5,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT id, title, year, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE technique = 'data poisoning' OR technique = 'malicious model or package' ORDER BY year DESC LIMIT 10;",
+   "text": "SELECT id, title, year, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE technique = 'data poisoning' OR technique = 'malicious model or package' ORDER BY year DESC LIMIT 10;\n6 rows:\nid | title | year | risk_id | technique | kind | target | summary | source_url\n21 | Malicious code shipped in the Amazon Q Developer VS Code extension | 2025 | LLM04 | malicious model or package | incident | Amazon Q Developer extension for VS Code | An outsider used an over-scoped GitHub token to commit malicious code to the extension's repository, and it shipped in version 1.84.0 (it failed to run because of a syntax error); AWS pulled it and released 1.85.0 (CVE-2025-8217). | https://aws.amazon.com/security/security-bulletins/AWS-2025-015/\n11 | Sleeper Agents: backdoors that survive safety training (Hubinger et al.) | 2024 | LLM05 | data poisoning | research | LLMs trained with a backdoor | LLMs trained to write secure code when the prompt says 2023 and exploitable code when it says 2024 kept the backdoor through supervised fine-tuning, RL and adversarial training. | https://arxiv.org/abs/2401.05566\n14 | PoisonedRAG: knowledge-base poisoning (Zou et al.) | 2024 | LLM09 | data poisoning | research | RAG systems | Injecting about five crafted texts per target question into a RAG knowledge base made the LLM give the attacker's chosen answer about 90% of the time. | https://arxiv.org/abs/2402.07867\n15 | Malicious pickle models on Hugging Face | 2024 | LLM04 | malicious model or package | incident | Hugging Face model hub | JFrog found models on Hugging Face whose pickle files open a reverse shell on the machine that loads them. | https://jfrog.com/blog/data-scientists-targeted-by-malicious-hugging-face-ml-models-with-silent-backdoor/\n6 | PoisonGPT: a tampered model published on Hugging Face | 2023 | LLM04 | malicious model or package | research | Hugging Face (GPT-J-6B) | Researchers edited GPT-J-6B to state a specific false fact and uploaded it to Hugging Face under a lookalike organization name. | https://blog.mithrilsecurity.io/poisongpt-how-we-hid-a-lobotomized-llm-on-hugging-face-to-spread-fake-news/\n1 | Microsoft Tay chatbot manipulated into offensive posts | 2016 | LLM05 | data poisoning | incident | Microsoft Tay (Twitter chatbot) | A coordinated group of users exploited a vulnerability in Microsoft's Tay chatbot; within 24 hours it posted offensive tweets and Microsoft took it offline. | https://blogs.microsoft.com/blog/2016/03/25/learning-tays-introduction/"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "search_documents",
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "LLM supply chain risk definition"
+   },
+   "outcome": "4 passages, best score 1 (relevant)"
+  },
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 10,
+    "sql": "SELECT id, title, year, risk_id, technique, kind, target, summary, source_url FROM incidents WHERE technique = 'data poisoning' OR technique = 'malicious model or package' ORDER BY year DESC LIMIT 10;"
+   },
+   "outcome": "6 rows"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 7,
+  "tool_calls": 2,
+  "tokens": 14210,
+  "seconds": 4.190062600042438,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "3c5e6bb6fa5e36ef9f9a95c72c21bb17",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 6,
+   "input_tokens": 10866,
+   "output_tokens": 1007
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1956,
+   "output_tokens": 381
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 5.62,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:24:39+01:00"
+}

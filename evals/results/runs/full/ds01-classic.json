@@ -1,0 +1,74 @@
+{
+ "id": "ds01",
+ "system": "classic",
+ "config": "full",
+ "question": "What basic protections does OWASP recommend against sensitive information disclosure, and which incidents in the database are filed under that risk?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.18-19 — LLM02:2026 Sensitive Information Disclosure",
+   "ref": "owasp-llm-top10-2026.pdf#p17",
+   "text": "Protected information includes PII, PHI, financial data, credentials, API keys, trade secrets, model weights, privileged communications, classified or export-controlled material, and biometric and genomic identifiers. Two structural failures drive most incidents. First, oversharing upstream: unscoped drives, legacy permissions, and knowledge bases feed RAG with sensitive data the model then retrieves as designed. The fix is the data surface, not the model (DSGAI01). Second, persistence: once data influences weights, embeddings, or adapters it stays extractable after source deletion, straining GDPR Article 17 and CCPA §1798.105 erasure obligations. Open-weights deployments cannot rely on rate limits, since extraction, membership inference, and inversion run offline at unbounded rates.\n\nSeverity should turn on what the recipient can learn, not on whether the leak looked like natural language. Applicable regimes include the EU AI Act (Regulation (EU) 2024/1689, high-risk obligations from August 2026), GDPR, HIPAA, CCPA/CPRA, ISO/IEC 42001, and NIST AI 600-1. This entry covers the LLM as an application component. Where it acts as an autonomous actor (cross-session memory, tool choice, multi-step exfiltration), amplified risk is owned by ASI, with deeper controls in DSGAI."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.47 — LLM08:2026 Hidden Context Exposure",
+   "ref": "owasp-llm-top10-2026.pdf#p65",
+   "text": "Common Examples of Risk 1. Exposure of Sensitive Functionality, Tool and Function Schemas The system prompt or hidden context of the application may reveal sensitive information or functionality that is intended to be kept confidential. This may include sensitive system architecture, available tools and functions, API keys, database credentials, or user tokens. While exposure of these would likely cause harm, the real risk is that sensitive credentials are placed in the hidden context in the first place. 2. Exposure of Behavioral Control Logic The context of the application includes information on internal decision-making processes that should be kept confidential. This information allows attackers to gain insights into how the application works, which they could use to exploit weaknesses or bypass controls in the application. 3. Reverse Engineering of Safety and Refusal Mechanisms System prompts can define the conditions under which a model should refuse or filter content. When these instructions are exposed through system prompt leakage, attackers gain visibility into the rules that govern refusal behavior. While a typical user may only observe responses such as \"Sorry, I can't do that,\" leakage reveals the underlying triggers, conditions, and exceptions that led to that decision. This allows attackers to craft inputs that intentionally avoid known refusal patterns or exploit gaps in enforcement, increasing the likelihood of obtaining responses that would otherwise be restricted. 4. Disclosure of Permissions and User Roles Instruction context could include directives or information related to authorization and permissions. For example, a tool description provided through an internal-facing MCP server may indicate that a user must have the developer role in order to use it, or that a user with a certain role can access a list of documents to search with RAG."
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.51 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p72",
+   "text": "token derivation enabling account takeover, CVSS 9.3), are out of scope here but compound the geometric risk: because a vector-store leak is recoverable to source documents via inversion (Risk #2), an auth bug in a vector database carries higher consequence than the same bug in a document database or key-value store. 2. Embedding Inversion Stored embeddings can be inverted to recover source text. Reported recovery rates range from roughly 50– 70% of words from sentence embeddings to 92% exact reconstruction of short 32-token inputs with the Vec2Text method (Morris et al., 2023), which trains an inversion model per encoder. ZSInvert (C. Zhang et al., 2025) and Zero2Text (Kim et al., 2026) operate zero-shot with no encoder-specific training, work in cross-domain and black-box settings, and remain effective against differential-privacy noise added at storage. Operationally: vector-database backups, embeddings shipped to third-party services, and embeddings exposed through misconfigured cloud storage should be treated as equivalent to a leak of the underlying documents. Under GDPR and similar regimes, breach notification depends on risk to data subjects, and because modern embeddings can be inverted, that risk is real. 3. Retrieval-Time Data Poisoning An attacker who can write to the corpus, via public scraping pipelines, file uploads, partner feeds, or compromised internal sources, can craft content whose embedding lands close to a target query. When a user submits that query, the attacker's content is retrieved and fed to the LLM as trusted context. Published attacks reliably achieve high success rates with a handful of poisoned documents, even in corpora of millions and against black-box systems. A successful attack requires two conditions simultaneously: the poisoned content must be retrieved (geometric) and must steer the response (generation). Defenders can intervene at either layer."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.17-18 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p16",
+   "text": "estimated 300 organizations. Anatomy: (a) trusted-surface indirect (MCP channel: issue, ticket, npm package), (b) multi-step tool-chain, (c) plain text\n\nLLM02:2026 Sensitive Information Disclosure\n\nDescription Sensitive information disclosure occurs when an LLM-integrated system exposes confidential, regulated, privileged, or proprietary data through a channel the data subject, controller, or system owner did not authorize. The channel is not only the final answer: tool-call arguments, reasoning traces, retrieved chunks, multimodal output, logs, telemetry, embeddings, and observable inference properties (timing, token length, log-probabilities, confidence, cache-hit behavior) are all disclosure surfaces. Treat each as an output subject to the same classification and redaction rules. Disclosure arises across four phases of the LLM lifecycle: 1. Training-time. A model, fine-tune, or LoRA adapter memorizes corpus content and later reproduces it verbatim or in recoverable form. Memorization scales log-linearly with capacity, duplication, and context length. Narrow adapters memorize rare examples with high fidelity, a targeted extraction surface distinct from the base model. 2. Inference-time. The model discloses live context (system prompt, RAG chunks, files, tool outputs, memory, or another session's data), often because summarization, translation, or extraction surfaces more than was asked, including visually-redacted spans. 3. Pipeline-time. Fine-tuning, distillation, synthetic-data generation, gradients, SDKs, and observability move sensitive data into derived artifacts. 4. Observation-time. Adversaries infer facts from externally measurable properties (token length under TLS, latency, log-probabilities, confidence, cache-hit signals) without receiving content."
+  }
+ ],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": "llm",
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "9efb65fbe92ad92d50259eb12f460054",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1672,
+   "output_tokens": 83
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 3.72,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:17:00+01:00"
+}

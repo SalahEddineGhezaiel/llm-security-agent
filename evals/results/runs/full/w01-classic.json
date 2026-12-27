@@ -1,0 +1,45 @@
+{
+ "id": "w01",
+ "system": "classic",
+ "config": "full",
+ "question": "What is the ForcedLeak vulnerability in Salesforce Agentforce, and how was it fixed?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": "low_score",
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "d095278c6076ca502280faa5eae73654",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 1.63,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:09:06+01:00"
+}

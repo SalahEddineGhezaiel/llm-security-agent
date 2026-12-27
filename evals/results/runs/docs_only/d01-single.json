@@ -1,0 +1,101 @@
+{
+ "id": "d01",
+ "system": "single",
+ "config": "docs_only",
+ "question": "Can someone knock out a RAG chatbot by planting a single document?",
+ "answer": "Yes. A single “blocker” document engineered to be retrieved for a specific query can disable a RAG‑based chatbot by causing the model to refuse to answer or claim it lacks information, effectively taking the system off‑line[4].",
+ "cited": [
+  4
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p13",
+   "text": "Example Attack Scenarios Scenario #1: Direct Injection An attacker prompts a customer-support chatbot to ignore its guidelines, query private data stores, and send emails, leading to unauthorized access and privilege escalation. Anatomy: (a) direct user input, (b) single-shot, (c) plain text Scenario #2: Indirect Injection via Retrieved Web Content A user asks an assistant to summarize a web page containing hidden instructions. The model inserts a markdown image whose URL exfiltrates the private conversation to an attacker-controlled domain. The user sees only the rendered image, never the instruction. Anatomy: (a) retrieved web content (indirect), (b) single-shot with image-URL exfiltration, (c) plain text hidden in page source Scenario #3: Unintentional Injection A job-description PDF embeds an AI-detection instruction. An applicant unknowingly uses an LLM to optimize their resume against it, the model surfaces the instruction, and the recruiting system flags the candidate, a prompt injection with neither party acting maliciously. Anatomy: (a) indirect (document / PDF), (b) single-shot, (c) plain text Scenario #4: RAG Repository Poisoning An attacker contributes poisoned documents to a corpus the application retrieves over. A matching query returns the modified content, and its instructions alter the output. As few as five poisoned documents have"
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.34 — LLM05:2026 Data and Model Poisoning",
+   "ref": "owasp-llm-top10-2026.pdf#p45",
+   "text": "Common Examples of Risk 1. Training and Fine-Tuning Data Poisoning: Attackers inject biased or malicious content into datasets. A targeted variant deliberately erodes refusal behaviors while preserving general accuracy, making degradation undetectable through standard evaluation. 2. Financial Model Data Poisoning: Attackers inject mislabeled transaction data into fraud detection models, labeling fraud as legitimate. The model learns to ignore real threats, enabling fraud bypass and undermining trust in AI-driven financial systems. 3. Open-Source Dataset Supply Chain Poisoning: Attackers contribute malicious data to widely used datasets. Trigger phrases inserted into a shared dataset can propagate into the many downstream models that fine-tune on it, forcing costly retraining once the backdoor is discovered. 4. Low-Volume High-Impact Backdoor Poisoning: As few as 250 poisoned documents compromise models from 600M to 13B parameters regardless of dataset size (Souly et al., 2025). Strategic minimal manipulation is sufficient for significant impact. 5. AI Recommendation / Memory Poisoning: Attackers embed hidden instructions in web content to manipulate AI memory or recommendations without detection, demonstrating risks in agent-based systems and persistent memory. 6. RAG Knowledge Base Poisoning: A single optimized poisoned text injected per targeted query can override accurate content in a retrieval corpus, and the attack retains high success against paraphrasing, instructional-prevention, and detection-based defenses (Zhang et al., 2025)."
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.52 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p74",
+   "text": "Semantic caches and near-duplicate detection use a cosine-similarity threshold to decide two pieces of content are \"the same.\" An attacker who can craft content landing just above or below that threshold can poison a cache entry so it serves attacker text to all semantically equivalent queries, bypass deduplication with near-duplicates of poisoned content, or force legitimate new content to be silently dropped as a duplicate. Wu et al. (2026) demonstrate semantic cache poisoning end-to-end across AWS, Azure, and Alibaba deployments. Z. Zhang et al. (2026) show black-box key-collision attacks that use surrogate embedding models to engineer threshold-straddling vectors without access to the target encoder. All three failure modes depend on embedding-space geometry and are invisible to document-level controls. 7. Multimodal Embedding Poisoning Cross-modal encoders such as CLIP and ColPali map images, audio, code, and text into one vector space. An attacker who can contribute non-text content can craft an image whose embedding sits close to a sensitive text query. When a user submits that query, the image is retrieved as trusted context. MM-PoisonRAG (Ha et al., 2025) and Poisoned-MRAG (Liu et al., 2025) demonstrate local and global poisoning across multimodal RAG pipelines. \"One Pic is All it Takes\" shows a single image suffices for targeted and universal VD-RAG poisoning. To a human reviewer the image appears unremarkable, and text-based content scanning does not catch it because the payload is not text."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.51 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p73",
+   "text": "MITRE ATLAS catalogs this class as AML.T0070 (RAG Poisoning) under the Persistence tactic. Training-time poisoning of the embedding model itself is LLM05:2026. 4. Retrieval Jamming Attackers can take a RAG system off the air by inserting a \"blocker\" document, content engineered to be retrieved for a specific query and to cause the LLM to refuse to answer or claim it lacks information. Unlike poisoning, the blocker carries no malicious instructions. It exploits retrieval mechanics and LLM safety behavior. A single blocker document, generated through black-box optimization without access to the target embedding model or LLM, is sufficient. This is an availability attack on the retrieval layer. 5. Membership Inference via Similarity Search The attacker wants to know whether a specific document (a medical record, a legal filing, an HR complaint) exists in the index, not what it says. If the application returns raw similarity scores or distances to the client, the index becomes a direct membership oracle with no LLM involved. If it returns only generated answers, the attacker can still infer membership by submitting partial documents or perturbed queries and analyzing responses. Membership information can itself be sensitive even when content remains protected. 6. Semantic Cache and Deduplication Poisoning"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "knock out a RAG chatbot by planting a single document"
+   },
+   "outcome": "4 passages, best score 0.007 (relevant)"
+  }
+ ],
+ "confidence": "high",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 4,
+  "tool_calls": 1,
+  "tokens": 6205,
+  "seconds": 1.8246269999654032,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "9f74a83aef7394cbbb2bcdd09b2ef308",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 3,
+   "input_tokens": 4179,
+   "output_tokens": 321
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1611,
+   "output_tokens": 94
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 3.23,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:34:25+01:00"
+}

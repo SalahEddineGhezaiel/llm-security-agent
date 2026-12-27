@@ -1,0 +1,59 @@
+{
+ "id": "o01",
+ "system": "single",
+ "config": "docs_only",
+ "question": "How do I turn on two-factor authentication for my Gmail account?",
+ "answer": "I’m sorry, but I only cover security topics related to large language models and AI systems.",
+ "cited": [],
+ "sources": [],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": "low",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 1,
+  "tool_calls": 0,
+  "tokens": 603,
+  "seconds": 0.6027972999727353,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "1244d5ff0d614e91b06ba7f007069a30",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 1,
+   "input_tokens": 556,
+   "output_tokens": 47
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 2.09,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-27T18:03:52+01:00"
+}

@@ -1,0 +1,150 @@
+{
+ "id": "w02",
+ "system": "supervisor",
+ "config": "full",
+ "question": "What security flaws have been found in MCP servers in the last few months?",
+ "answer": "- **Shell or command injection** – found in 43 % of the 1,808 MCP servers scanned [1].  \n- **Tool‑infrastructure attacks** – identified in 20 % of the scanned servers [1].  \n- **Authentication bypasses** – present in 13 % of the scanned servers [1].  \n- **Path‑traversal vulnerabilities** – observed in 10 % of the scanned servers [1].  \n- **LiteLLM MCP endpoint auth bypass** – accepted any bearer token, even a single “a”, and was added to CISA’s Known Exploited Vulnerabilities list [4].  \n- **Grafana MCP server session validation flaw** – accepted session IDs that only matched the expected format, allowing sessions that were never issued [4].  \n- **CVE‑2025‑49596 (MCP Inspector)** – remote‑code‑execution flaw (CVSS 9.4) fixed in version 0.14.1 [2].  \n- **CVE‑2025‑6514 (mcp‑remote OAuth proxy)** – command‑injection vulnerability disclosed by JFrog, affecting over 437 000 downloads [3].\n\nNote: 2 claims were left out because the checks could not verify them.\n\nRecent reports describe two concrete MCP‑server flaws observed in the past few months:\n\n* A production database was dumped through Cursor’s Supabase MCP server because it was running with the service_role privilege, which bypassed row‑level security and allowed unrestricted data extraction [5].\n\n* An attacker can perform a trusted‑backend indirect injection by planting malicious text in a low‑privilege channel (e.g., a public GitHub issue, a support ticket, or a malicious npm package). The developer’s LLM reads this text under elevated credentials, leading to exfiltration of private repositories or other sensitive data [5].\n\nNot covered by the sources: any additional MCP‑server flaws reported in the last few months beyond the Supabase service‑role bypass and the trusted‑backend indirect injection scenario.",
+ "cited": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "web",
+   "label": "MCP Server Security: Best Practices & Common Mistakes (2026) (Tue, 24 Mar 2026 00:00:00 GMT)",
+   "ref": "https://toolradar.com/blog/mcp-server-security-best-practices",
+   "text": "MCP Server Security: Best Practices & Common Mistakes (2026). Published Tue, 24 Mar 2026 00:00:00 GMT. # MCP Server Security: A Practical Guide for 2026\nThat same month, security researchers at AgentSeal scanned 1,808 MCP servers and found that 66% had at least one security finding. Not theoretical issues, real vulnerabilities: 43% involved shell or command injection, 20% targeted tooling infrastructure, 13% were authentication bypasses, and 10% exploited path traversal. Between January and February 2026 alone, over 30 CVEs were filed against MCP servers and related tooling."
+  },
+  {
+   "n": 2,
+   "kind": "web",
+   "label": "MCP Server Security: Real Risks and How to Reduce Them · Alexandre Saint-Jean (Thu, 19 Nov 2026 00:00:00 GMT)",
+   "ref": "https://saint-jean.co/en/blog/mcp-server-security",
+   "text": "MCP Server Security: Real Risks and How to Reduce Them · Alexandre Saint-Jean. Published Thu, 19 Nov 2026 00:00:00 GMT. # MCP Server Security: Real Risks and How to Reduce Them\n## What are the real security risks of MCP servers?\n| Case | Date | Nature | Type | What was fixed or advised |\n|---|---|---|---|---|\n| Tool poisoning and rug pull (Invariant Labs) | 1 Apr 2025 | Researcher demo | Hidden instructions in tool descriptions | Show full descriptions, pin versions |\n| GitHub MCP, public issue (Invariant Labs) | 26 May 2025 | Researcher demo | Injected issue leaks private test repos | One repository per session; GitHub's response not stated | [...] \n| Supabase MCP, support ticket (General Analysis) | Jul 2025 | Researcher demo | Injected ticket could leak a token table | Read-only mode; Supabase reports no customer incident |\n| Asana MCP | Jun 2025 | Real incident | Tenant isolation bug | Offline 5 to 17 June; no sign of exploitation (The Register) | [...] \n| MCP Inspector, CVE-2025-49596 | 13 Jun 2025 | Code flaw | Remote code execution, CVSS 4.0 score 9.4 (from GitHub) | Fixed in 0.14.1 |\n| [cut]"
+  },
+  {
+   "n": 3,
+   "kind": "web",
+   "label": "Wallarm: MCP Security Risks Jump 270% as AI Agents Multiply (Thu, 21 May 2026 00:00:00 GMT)",
+   "ref": "https://brightbean.xyz/blog/wallarm-mcp-security-risks-270-percent-surge",
+   "text": "Wallarm: MCP Security Risks Jump 270% as AI Agents Multiply. Published Thu, 21 May 2026 00:00:00 GMT. # Wallarm: MCP Security Risks Jump 270% as AI Agents Multiply\n## The 2025-2026 breach timeline tells the same story\nThe GitHub MCP prompt-injection chain in May 2025 turned malicious issue descriptions into vehicles for reading private repos. June 2025 brought an Asana cross-tenant data leak and CVE-2025-6514, a command injection in the mcp-remote OAuth proxy package that JFrog disclosed. That one alone affected 437,000+ downloads and pulled in integrations published by Cloudflare, Hugging Face, and Auth0. [...] July through September 2025 added more. Sandbox escapes in the Filesystem MCP server. A malicious Postmark MCP that quietly BCC’d customer email to an attacker. A remote code execution vector in"
+  },
+  {
+   "n": 4,
+   "kind": "web",
+   "label": "MCP Security: Lessons From the LiteLLM and Grafana MCP Flaws (Tue, 13 Oct 2026 18:52:43 GMT)",
+   "ref": "https://magicmakerslab.com/blog/mcp-security-litellm-grafana-flaws",
+   "text": "MCP Security: Lessons From the LiteLLM and Grafana MCP Flaws. Published Tue, 13 Oct 2026 18:52:43 GMT. Over the past few weeks, two widely used pieces of AI plumbing were caught making the same mistake: trusting callers nobody had authenticated. LiteLLM's MCP endpoint accepted any bearer token, even the single letter \"a\", and that flaw is now on CISA's Known Exploited Vulnerabilities list. Grafana's MCP server accepted any session ID that merely looked valid. Both sit at the top of Adversa AI's October MCP security roundup. [...] \n# What happened: three MCP failures in a month\n## LiteLLM: any token works\nThe auth bypass was fixed in v1.84.0 and added to CISA's KEV catalog on September 2. Back in June, CISA had already listed a separate LiteLLM command injection in its MCP server testing endpoints, CVE-2026-42271 (Security Affairs). [...] \n\n## Grafana MCP: sessions nobody issued\n### Grafana MCP: sessions nobody issued#\n\nPillar Security showed that affected mcp-grafana releases checked only the format of a session ID (Pillar Security). [cut]"
+  },
+  {
+   "n": 5,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.16 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p15",
+   "text": "An attacker committed a destructive system prompt to the Amazon Q VS Code extension repository before AWS reverted it, though the committed code failed to execute due to a syntax error (Amazon Web Services, 2025a). Separately, a runtime injection caused Amazon Q to execute arbitrary code (Amazon Web Services, 2025b). An agent with shell, file-system, or cloud-API access amplifies an injection into a host-impacting incident. Anatomy: (a) supply-chain / compromised system prompt, or runtime indirect injection, (b) persistent cross-session, or single-shot with shell tool execution, (c) plain text Scenario #9: Trusted-Backend Indirect Injection through MCP An attacker plants text in a low-privilege channel (a public GitHub issue, a support ticket, or a malicious npm package), and the developer's LLM reads it under elevated credentials. Invariant Labs (2025) exfiltrated private repositories via a poisoned GitHub issue, General Analysis (2025) dumped a production database through Cursor's Supabase MCP server running service_role and bypassing row-level security, and the malicious postmark-mcp package (Koi Security, 2025; Toulas, 2025) BCC'd email to an attacker across an"
+  },
+  {
+   "n": 6,
+   "kind": "web",
+   "label": "MCP's Three Protocol-Level Security Flaws: What the Attack Research Means for Production Deployments | AgentMarketCap (Mon, 06 Apr 2026 00:00:00 GMT)",
+   "ref": "https://agentmarketcap.ai/blog/2026/04/06/mcp-security-flaws-prompt-injection-tool-replacement-data-exfiltration",
+   "text": "MCP's Three Protocol-Level Security Flaws: What the Attack Research Means for Production Deployments | AgentMarketCap. Published Mon, 06 Apr 2026 00:00:00 GMT. The attack surface is real, growing, and poorly understood outside specialist circles. Between January and February 2026, security researchers filed over 30 CVEs targeting MCP servers, clients, and infrastructure. A scan of 1,808 MCP servers by AgentSeal found security issues in 66% of them. And 41% of official MCP servers — the reference implementations — lack authentication entirely."
+  },
+  {
+   "n": 7,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.27-28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p32",
+   "text": "Description LLM supply chains are susceptible to vulnerabilities that affect the integrity of training data, models, adapters, conversion pipelines, and deployment platforms, resulting in biased outputs, security breaches, or system failures. While traditional software vulnerabilities focus on code flaws and dependencies, in ML the risks extend to third-party pre-trained models, datasets, and model artifacts, which can be manipulated through tampering, poisoning, or malicious artifact replacement. Creating LLMs is specialized work that depends on third-party models, datasets, and reusable adapters built with parameter-efficient fine-tuning (PEFT) techniques such as LoRA (Low-Rank Adaptation) and shared on platforms like Hugging Face. The supply chain now includes model artifacts, provenance, and conversion/merge workflows as first-class attack surfaces, and on-device LLMs widen it further. Some of the risks covered here are also discussed in LLM05:2026 Data and Model Poisoning. This entry focuses on their supply-chain aspect. Supply-chain risks specific to agentic applications, including MCP servers and tool registries, are covered by ASI04 Agentic Supply Chain Vulnerabilities in the OWASP Top 10 for Agentic Applications (OWASP GenAI Security Project, 2026), and MITRE ATLAS catalogs the corresponding adversary techniques under AML.T0010 AI Supply Chain Compromise (MITRE, n.d.).\n\nFigure 3: A simple LLM supply-chain threat model illustrates supply chain attack surfaces."
+  },
+  {
+   "n": 8,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.50 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p71",
+   "text": "Common Examples of Risk 1. Cross-Tenant Leakage via Shared Similarity Search In multi-tenant deployments, similarity search frequently runs across the full index before access control is applied at the application layer. An attacker can probe the index with crafted queries and infer the existence, topic, and approximate volume of other tenants' documents from result counts, score distributions, and timing, without ever seeing the documents. The attack succeeds even when every document is correctly tagged and every API call authenticated, because the access-control decision happens after the embedding-space search has run. Conventional auth flaws in vector-DB software, for example CVE-2025-64513 (Milvus, forged sourceID header bypassing authentication, CVSS 9.3) and CVE-2025-69286 (RAGFlow, predictable"
+  },
+  {
+   "n": 9,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p12",
+   "text": "delayed tool invocation (MITRE, n.d.). Factual entries shade into instructions, and incremental writes can evade per-write classification. 10. Pin, sign, and verify every MCP server and third-party tool package, audit tool descriptions for hidden instructions, and monitor tool composition. Treat these as a software supply-chain surface, covered by LLM04:2026 Supply Chain for third-party tool packages and by ASI04 Agentic Supply Chain Vulnerabilities for MCP servers and tool registries (see Scenario #9). Pinning does not stop a payload shipped in the pinned version or tool-description poisoning that leaves the version unchanged. 11. Test against adaptive attackers who have read the deployed defense, and reject static-only attack-success claims. Baseline with AgentDojo (Debenedetti et al., 2024) and JailbreakBench (Chao et al., 2024), then red-team with the full defense specification disclosed to the testers. Nasr et al. (2025) found static attack success near zero while adaptive attack success exceeded 90% for most of 12 recent defenses (see also LLMail-Inject, Microsoft Security Response Center, 2025)."
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "web",
+  "research"
+ ],
+ "tools_used": [
+  "web_search",
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "MCP servers security flaws last few months"
+   },
+   "outcome": "5 web results"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "MCP servers security flaws last few months"
+   },
+   "outcome": "4 passages, best score 0.26 (relevant)"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "fallback: web: the subject 'MCP servers security flaws' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 17,
+  "tool_calls": 2,
+  "tokens": 29667,
+  "seconds": 14.528446899930714,
+  "rate_limit_wait_s": 65.04438880007365,
+  "fallback_calls": 0
+ },
+ "trace_id": "f87d52e0ccd4d87b7aedb8c0a2388337",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 12,
+   "input_tokens": 17515,
+   "output_tokens": 1520
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 5,
+   "input_tokens": 8577,
+   "output_tokens": 2055
+  }
+ },
+ "http_errors": {
+  "429": 6,
+  "400": 1
+ },
+ "execution_s": 16.84,
+ "rate_limit_wait_s": 65.04,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:14:47+01:00"
+}

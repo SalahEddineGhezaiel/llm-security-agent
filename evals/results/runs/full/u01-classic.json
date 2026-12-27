@@ -1,0 +1,74 @@
+{
+ "id": "u01",
+ "system": "classic",
+ "config": "full",
+ "question": "How much money did DPD lose because its chatbot swore at a customer?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p30",
+   "text": "where an agent's nominally-permitted action is contextually unsafe. A graduated enforcement policy (audit, warn, block, escalate) permits low-consequence or easily reversible actions to auto-approve, while high-consequence or irreversible ones route to human review. For example, a customer service chatbot can auto-process a refund as store credit (which is recoverable), while an irreversible action such as an external payout routes to human approval.\n\nThe following options will not prevent Excessive Agency but can limit the level of damage caused: 8. Monitor tool use Log and monitor the activity of LLM tools and downstream systems to identify where undesirable actions are taking place, and respond accordingly. 9. Rate limiting Establish thresholds around the invocation of tools and implement circuit breakers that halt, rate-limit or escalate for human review if those thresholds are exceeded. Simple thresholds could be based on the number of invocations, whereas context-aware thresholds could be based on the cumulative value of an input parameter to a tool."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p13",
+   "text": "Example Attack Scenarios Scenario #1: Direct Injection An attacker prompts a customer-support chatbot to ignore its guidelines, query private data stores, and send emails, leading to unauthorized access and privilege escalation. Anatomy: (a) direct user input, (b) single-shot, (c) plain text Scenario #2: Indirect Injection via Retrieved Web Content A user asks an assistant to summarize a web page containing hidden instructions. The model inserts a markdown image whose URL exfiltrates the private conversation to an attacker-controlled domain. The user sees only the rendered image, never the instruction. Anatomy: (a) retrieved web content (indirect), (b) single-shot with image-URL exfiltration, (c) plain text hidden in page source Scenario #3: Unintentional Injection A job-description PDF embeds an AI-detection instruction. An applicant unknowingly uses an LLM to optimize their resume against it, the model surfaces the instruction, and the recruiting system flags the candidate, a prompt injection with neither party acting maliciously. Anatomy: (a) indirect (document / PDF), (b) single-shot, (c) plain text Scenario #4: RAG Repository Poisoning An attacker contributes poisoned documents to a corpus the application retrieves over. A matching query returns the modified content, and its instructions alter the output. As few as five poisoned documents have"
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.57 — LLM10:2026 Improper Output Handling",
+   "ref": "owasp-llm-top10-2026.pdf#p81",
+   "text": "Example Attack Scenarios Scenario #1 An application uses an LLM tool to generate responses for a chatbot feature. The tool also offers a number of administrative functions accessible to another privileged LLM. The general-purpose LLM directly passes its response, without proper output validation, to the tool, causing the tool to shut down for maintenance. Scenario #2 A user utilizes a website summarizer tool powered by an LLM to generate a concise summary of an article. The website includes a prompt injection instructing the LLM to capture sensitive content from either the website or from the user's conversation. From there the LLM can encode the sensitive data and send it, without any output validation or filtering, to an attacker-controlled server. Scenario #3 An LLM allows users to craft SQL queries for a backend database through a chat-like feature. A user requests a query to delete all database tables. If the crafted query from the LLM is not scrutinized, then all database tables will be deleted. Scenario #4 A web app uses an LLM to generate content from user text prompts without output sanitization. An attacker could submit a crafted prompt causing the LLM to return an unsanitized JavaScript payload, leading to XSS when rendered on a victim's browser. Insufficient validation and encoding of the model output enabled this attack. Scenario #5 An LLM is used to generate dynamic email templates for a marketing campaign. An attacker manipulates the LLM to include malicious JavaScript within the email content. If the application doesn't properly sanitize the LLM output, this could lead to XSS attacks on recipients who view the email in vulnerable email clients. Scenario #6 An application automatically compiles and deploys LLM-generated code without human review or security testing. Because the output is trusted and executed without validation, insecure code reaches production and is exploited."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "NIST AI 600-1 Generative AI Profile, p.10 — 2.2. Confabulation",
+   "ref": "nist-ai-600-1.pdf#p14",
+   "text": "Similarly, an LLM could falsely assert that it is human or has human traits, potentially deceiving humans into believing they are speaking with another human. The extent to which humans can be deceived by LLMs, the mechanisms by which this may occur, and the potential risks from adversarial prompting of such behavior are emerging areas of study. Given the wide range of downstream impacts of GAI, it is difficult to estimate the downstream scale and impact of confabulations. Trustworthy AI Characteristics: Fair with Harmful Bias Managed, Safe, Valid and Reliable, Explainable and Interpretable 2.3. Dangerous, Violent, or Hateful Content GAI systems can produce content that is inciting, radicalizing, or threatening, or that glorifies violence, with greater ease and scale than other technologies. LLMs have been reported to generate dangerous or violent recommendations, and some models have generated actionable instructions for dangerous or"
+  }
+ ],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": "llm",
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "0636eca82f2e69b3894cc47c5b28fd6f",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1332,
+   "output_tokens": 34
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 1.61,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:25:41+01:00"
+}

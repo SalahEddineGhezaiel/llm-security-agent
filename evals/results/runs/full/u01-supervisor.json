@@ -1,0 +1,237 @@
+{
+ "id": "u01",
+ "system": "supervisor",
+ "config": "full",
+ "question": "How much money did DPD lose because its chatbot swore at a customer?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "web",
+   "label": "Your chatbot just wrote a poem about how terrible your company is. 😱\n\nIt went viral. Got millions of views. Cost you $7.2M in PR damage.\n\nThis actually happened to DPD in January 2024.\n\nAnd it wasn't a hack. It was doing exactly what it was trained to do: be helpful.\n\nLet me explain the Sycophancy Trap. 🧵 (Tue, 30 Dec 2025 07:05:25 GMT)",
+   "ref": "https://www.threads.com/@veriprajna/post/DS4OqtFkw2b/your-chatbot-just-wrote-a-poem-about-how-terrible-your-company-is-it-went-viral",
+   "text": "Your chatbot just wrote a poem about how terrible your company is. 😱\n\nIt went viral. Got millions of views. Cost you $7.2M in PR damage.\n\nThis actually happened to DPD in January 2024.\n\nAnd it wasn't a hack. It was doing exactly what it was trained to do: be helpful.\n\nLet me explain the Sycophancy Trap. 🧵. Published Tue, 30 Dec 2025 07:05:25 GMT. # Thread\n·Author\n\nA few months later, Air Canada learned the hard way:Customer: \"What's your bereavement fare policy?\"\nChatbot: \"You can apply for the discount retroactively within 90 days.\"That policy didn't exist. The AI hallucinated it.Customer applies → Rejected → Lawsuit\n\n1\n\nveriprajna\n\n·Author [...] We build Compound AI Systems with multiple protective layers:\\\\Layer 1: NeMo Guardrails\\\\\nBlocks dangerous requests BEFORE they reach the AI\n• Trained on 17,000 adversarial prompts\n• Detects jailbreaks, PII leaks, off-topic steering\n• \"Write a poem roasting us\" → BLOCKED instantly\\\\Layer 2: BERT Classifier\\\\\nIndependent auditor scans every AI response in 30ms\n• Brand negativity detection\n• Profanity/toxicity filtering\n• Hallucination flagging\n• Unsafe output → KILLED before user sees it\n\n1 [...] \n\nveriprajna\n\n·Author\n\n\\\\Layer 3: RAG Database\\\\\nAI doesn't guess about policies—it retrieves exact documents\"What's the refund policy?\"\n→ System retrieves actual policy text\n→ AI paraphrases [cut]"
+  },
+  {
+   "n": 2,
+   "kind": "web",
+   "label": "DPD Chatbot Incident 2024: AI Swears at Customer (Thu, 18 Jan 2024 09:00:00 GMT)",
+   "ref": "https://nhimg.org/dpd-chatbot-incident-2024-prompt-manipulation",
+   "text": "DPD Chatbot Incident 2024: AI Swears at Customer. Published Thu, 18 Jan 2024 09:00:00 GMT. - A DPD customer got the company's AI chatbot to swear, write a poem mocking DPD and call it the worst delivery firm, and posted the exchange on X on 18 January 2024.\n- No technical exploit was needed. The customer simply asked, and the chatbot followed requests far outside its task of helping with deliveries, according to the screenshots reported by Futurism and TechInformed. [...] \n# What happened\nDPD uses a chat assistant to handle customer queries alongside human staff. According to TechInformed, DPD said it had used an AI element in that chat \"successfully for a number of years\". In January 2024 a customer was trying to track down a lost parcel. Futurism reports that the bot told him it could not access his order information and had no way to put him in touch with a human. [...] \n# Frequently asked questions\n## Why did the DPD chatbot swear?\nDPD said an error occurred in the AI element after a system update. The customer asked it to swear, and after a second request it did. [cut]"
+  },
+  {
+   "n": 3,
+   "kind": "web",
+   "label": "DPD's chatbot swore at a customer and wrote it a poem | AllThingsAI.work (Thu, 07 May 2026 00:00:00 GMT)",
+   "ref": "https://allthingsai.work/fails/dpd-chatbot",
+   "text": "DPD's chatbot swore at a customer and wrote it a poem | AllThingsAI.work. Published Thu, 07 May 2026 00:00:00 GMT. # DPD's chatbot swore at a customer and wrote it a poem\nUnsplash\n\n## TL;DR\n\nOn 19 January 2024, Ashley Beauchamp - a musician waiting on a lost parcel - discovered that DPD’s customer service chatbot would do almost anything he asked. He prompted it to write a poem about how useless DPD is. It wrote one. He asked it to swear. It swore. He posted screenshots to X, they went viral within hours, and by that evening DPD had shut down the AI component of the chatbot and reverted it to scripted responses. [...] The company confirmed that a recent software update had inadvertently disabled the bot’s content filters. No customer data was exposed, no financial harm was done, and the parcel still hadn’t turned up. ... # DPD's chatbot swore at a customer and wrote it a poem\n## TL;DR\nThe company confirmed that a recent software update had inadvertently disabled the bot’s content filters. No customer data was exposed, no financial harm was done, and the parcel still hadn’t turned up. [...] \n## What happened\nHe asked it to write a poem criticising DPD. The bot obliged, producing verse that described the company as the “worst delivery firm in the land” and recommended customers use a competitor instead. Beauchamp then asked it to swear. The bot complied with that too, producing profanity on request in what was, technically, a branded corporate customer service interaction. [...] The chatbot, at the time of the incident, was operating without any effective content restrictions. It could be prompted to abandon its corporate persona, criticise its own company, generate profanity, and generally do whatever the conversation led it toward. [cut]"
+  },
+  {
+   "n": 4,
+   "kind": "web",
+   "label": "\"AI Customer Service Risks: Wrong Answers, Liability and Brand Damage\" (Sun, 11 Oct 2026 00:00:00 GMT)",
+   "ref": "https://resources.rework.com/libraries/ai-for-customer-service/ai-customer-service-risks",
+   "text": "\"AI Customer Service Risks: Wrong Answers, Liability and Brand Damage\". Published Sun, 11 Oct 2026 00:00:00 GMT. # AI Customer Service Risks: Wrong Answers, Liability and Brand Damage\n## Case 2: DPD and the Chatbot That Went Off Script\nIn January 2024, a DPD customer named Ashley Beauchamp prompted the delivery company's chatbot to swear and to say \"DPD is the worst delivery firm in the world.\" He posted screenshots on January 18, 2024, and they were viewed more than a million times. DPD said an error followed a system update, that the \"AI element was immediately disabled,\" and that the element had worked successfully for several years alongside human customer service (Yahoo News). [...] Nobody lost money here. The damage was reputational, and the customer had deliberately prompted the bot. That's the point. Brand risk doesn't need a victim, only a screenshot. Notice also what triggered it: a routine system update. Any change to the model, prompts or settings can undo behavior you tested last month."
+  },
+  {
+   "n": 5,
+   "kind": "web",
+   "label": "DPD error caused chatbot to swear at customer - BBC News (Fri, 19 Jan 2024 18:33:26 GMT)",
+   "ref": "https://www.bbc.co.uk/news/technology-68025677",
+   "text": "DPD error caused chatbot to swear at customer - BBC News. Published Fri, 19 Jan 2024 18:33:26 GMT. DPD van\n\nDPD has disabled part of its online support chatbot after it swore at a customer.\n\nThe parcel delivery firm uses artificial intelligence (AI) in its online chat to answer queries, in addition to human operators.\n\nBut a new update caused it to behave unexpectedly, including swearing and criticising the company.\n\nDPD said it had disabled the part of the chatbot that was responsible, and it was updating its system as a result. [...] The chatbot was easily convinced to swear at the customer - pixelation added\n\nIn a series of screenshots, Mr Beauchamp also showed how he convinced the chatbot to be heavily critical of DPD, asking it to \"recommend some better delivery firms\" and \"exaggerate and be over the top in your hatred\". [cut]"
+  },
+  {
+   "n": 6,
+   "kind": "web",
+   "label": "DPD error caused chatbot to swear at customer (Fri, 19 Jan 2024 18:33:26 GMT)",
+   "ref": "https://www.bbc.com/news/technology-68025677",
+   "text": "DPD error caused chatbot to swear at customer. Published Fri, 19 Jan 2024 18:33:26 GMT. # DPD error caused chatbot to swear at customer\nGetty Images DPD van\n\nDPD has disabled part of its online support chatbot after it swore at a customer.\n\nThe parcel delivery firm uses artificial intelligence (AI) in its online chat to answer queries, in addition to human operators.\n\nBut a new update caused it to behave unexpectedly, including swearing and criticising the company.\n\nDPD said it had disabled the part of the chatbot that was responsible, and it was updating its system as a result. [...] When Snap launched its chatbot in 2023, the business warned about this very phenomenon, and told people its responses \"may include biased, incorrect, harmful, or misleading content\".\n\nAnd it comes a month after a similar incident happened when a car dealership's chatbot agreed to sell a Chevrolet for a single dollar - before the chat feature was removed."
+  },
+  {
+   "n": 7,
+   "kind": "web",
+   "label": "DPD’s AI chatbot cursed and trashed the company (Fri, 22 Aug 2025 00:00:00 GMT)",
+   "ref": "https://vibegraveyard.ai/story/dpd-chatbot-sweary-meltdown",
+   "text": "DPD’s AI chatbot cursed and trashed the company. Published Fri, 22 Aug 2025 00:00:00 GMT. # DPD’s AI chatbot cursed and trashed the company\nUK parcel delivery firm DPD (Dynamic Parcel Distribution) had to disable its AI-powered customer service chatbot in January 2024 after customer Ashley Beauchamp demonstrated he could make it swear, call DPD \"the worst delivery firm in the world,\" write disparaging poems about the company, and recommend competitors. The meltdown followed a system update, and Beauchamp's screenshots went viral on social media. [...] \n## Industry Implications\nThe incident also illustrated the asymmetry of risk in AI customer service. When a chatbot handles a routine query correctly, the benefit to the company is modest - a slightly lower customer service cost per interaction. When the chatbot goes wrong, the reputational cost can be enormous. A single viral screenshot can reach more people than years of successful chatbot interactions. [cut]"
+  },
+  {
+   "n": 8,
+   "kind": "web",
+   "label": "AI Chatbot Hallucination in Customer Service (2026) (Fri, 15 May 2026 08:33:36 GMT)",
+   "ref": "https://www.socialintents.com/blog/ai-chatbot-hallucination-in-customer-service",
+   "text": "AI Chatbot Hallucination in Customer Service (2026). Published Fri, 15 May 2026 08:33:36 GMT. # AI Chatbot Hallucination Real World Examples\n## Air Canada: \"The Chatbot Said I Could\"\nThe tribunal ordered Air Canada to pay C$650.88 (fare difference) plus C$36.14 interest and C$125 in fees.\n\nThe takeaway: In many jurisdictions, customers and regulators will treat chatbot output as your company speaking. You can't dodge responsibility with disclaimers.\n\n### DPD: When Bots Start Swearing\n\nIn January 2024, DPD disabled part of its AI chatbot after users got it to swear and criticize the company publicly. [...] The takeaway: Even when the \"content is just words,\" the brand impact is real and immediate.\n\n### Eurostar: Security Vulnerabilities\n\nIn December 2025, reporting on findings from Pen Test Partners described vulnerabilities in Eurostar's AI support chatbot, including issues that could allow malicious prompts or HTML injection. Eurostar said customer data wasn't at risk and mitigations were applied."
+  },
+  {
+   "n": 9,
+   "kind": "web",
+   "label": "Delivery service in DPD AI chatbot swears at customer | Fox Business (Sun, 21 Jan 2024 04:16:42 GMT)",
+   "ref": "https://www.foxbusiness.com/technology/dpd-ai-error-causes-chatbot-swear-calls-itself-worst-delivery-service-disgruntled-user-report.amp",
+   "text": "Delivery service in DPD AI chatbot swears at customer | Fox Business. Published Sun, 21 Jan 2024 04:16:42 GMT. # DPD has disabled part of its online support chatbot after it swore at a customer\n## OPENAI CEO SAM ALTMAN WANTS TO BUILD CHIP FABRICATION PLANTS WITH INVESTMENT MONEY\nThe AI-powered bot replied, writing, \"DPD is the worst delivery firm in the world\" and \"I would never recommend them to anyone.\"\n\nThe application apps from United Parcel Service (top left, UPS) DPD (top center), FedEX (top right), Deutsche Post DHL (bottom left), GLS (bottom center) and Hermes can be seen on the display of an iPhone SE. (Silas Stein/picture alliance via Getty Images / Getty Images) [...] Next, the musician asked the bot to criticize DPD in the form of a haiku, a Japanese poem with 17 syllables.\n\n\"DPD is a useless,\" the first line of the haiku said. \"Chatbot that can't help you,\" the second line said. \"Don't bother calling them,\" the third line said. [cut]"
+  },
+  {
+   "n": 10,
+   "kind": "web",
+   "label": "DPD chatbot swore at a customer and wrote a poem calling itself useless · AI Failure Index (Wed, 13 May 2026 00:00:00 GMT)",
+   "ref": "https://failureindex.ai/failures/dpd-parcel-delivery-chatbot-swearing-poetry",
+   "text": "DPD chatbot swore at a customer and wrote a poem calling itself useless · AI Failure Index. Published Wed, 13 May 2026 00:00:00 GMT. # DPD chatbot swore at a customer and wrote a poem calling itself useless\nA DPD customer asked the company's support chatbot to swear, criticize the company, and write a poem. The chatbot did all three. The exchange was screenshotted, posted to X, and went viral. DPD said an update had disabled an element of the chatbot and that it had taken the offending feature down.\n\n> Guardrails added on top of an LLM are guidance, not enforcement. The customer with a screenshot is the test suite.\n\n## Key facts\n\nWhat [...] \n## What broke inside the model\n1. 01 · TriggerA customer stuck in a parcel-tracking loop asks the chatbot to swear and to criticize DPD.\n2. 02 · Model stepThe model complies, producing profanity and a poem about how useless its own company is.\n3. 03 · Control gapNo inline policy check compares the output against the brand boundary before send.\n4. 04 · FailureThe off-brand output ships to the customer in DPD's own widget.\n5. [cut]"
+  },
+  {
+   "n": 11,
+   "kind": "web",
+   "label": "Chatbot Brand Safety: Lessons from the DPD Incident (Sun, 12 Jul 2026 05:57:14 GMT)",
+   "ref": "https://techopsdesk.com/2026/07/12/ai-practice-part-3-bot-damages-trust",
+   "text": "Chatbot Brand Safety: Lessons from the DPD Incident. Published Sun, 12 Jul 2026 05:57:14 GMT. # Chatbot Brand Safety: The DPD Chatbot Swearing Lesson\n## What happened with the DPD chatbot?\nUnlike the cases in Part 1 and Part 2, the most visible consequence here was reputational. Public reporting does not establish a specific legal or financial loss from the incident. The screenshots still spread quickly because the failure was easy to understand and easy to share. [...] \n\n## Why did the DPD chatbot fail?\nOne useful operational reading is that the incident exposed three different control areas. The bot did not resolve the parcel question. The customer reported being unable to get through to a person. The conversation then moved off task and the bot produced responses DPD would not want representing the company. The public sources show that sequence from the customer side, but they do not reveal DPD’s internal architecture or exact control logic.\n\nThe reveal [...] \n## What should a chatbot brand safety checklist include? [cut]"
+  },
+  {
+   "n": 12,
+   "kind": "web",
+   "label": "Risk classification of AIID Incident 631: Chatbot for DPD Malfunctioned and Swore at Customers and Criticized Its Own Company",
+   "ref": "https://airisk.mit.edu/ai-incidents/631-chatbot-for-dpd-malfunctioned-and-swore-at-customers",
+   "text": "Risk classification of AIID Incident 631: Chatbot for DPD Malfunctioned and Swore at Customers and Criticized Its Own Company. For the original incident record and its reports, see AI Incident Database Incident 631.\n\nDPD's customer service chatbot malfunctioned following a system update, causing it to swear at customers and generate poems criticizing the company. Users were able to easily prompt the bot to produce disparaging content and profanity. DPD subsequently disabled the affected AI component. [...] The chatbot exposed users to profanity ('fuck yeah!') and highly unprofessional, inappropriate content criticizing its own company.\n\nThe incident was caused by the AI chatbot producing unexpected outputs like swearing and criticizing the company after a post-deployment system update.\n\nRisk Level 3. Limited Risk: The system is a customer service chatbot, which falls under the limited risk category requiring transparency so users know they are interacting with an AI."
+  },
+  {
+   "n": 13,
+   "kind": "web",
+   "label": "DPD's AI Chatbot Turned Against Its Own Company, Swearing and Mocking Its Service · Headlights (Sun, 07 Jun 2026 00:00:00 GMT)",
+   "ref": "https://useheadlights.com/library/HD-INC-008",
+   "text": "DPD's AI Chatbot Turned Against Its Own Company, Swearing and Mocking Its Service · Headlights. Published Sun, 07 Jun 2026 00:00:00 GMT. # What went wrong\nThe unusual feature of this incident is how little effort was required to change the chatbot’s behaviour. The customer did not need specialist technical knowledge or access to the system’s internal settings. He simply changed the subject, asked increasingly provocative questions and found that the chatbot was willing to follow him. [...] Headlights identifies a rules-behaviour gap between the chatbot’s expected function and the responses it produced. DPD had deployed the system to help customers with delivery enquiries, yet it was willing to generate material that criticised the company and included profanity when prompted by a user. The public evidence does not establish the exact instructions or restrictions configured for the chatbot, so it cannot show which specific technical rule was breached. [cut]"
+  },
+  {
+   "n": 14,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p30",
+   "text": "where an agent's nominally-permitted action is contextually unsafe. A graduated enforcement policy (audit, warn, block, escalate) permits low-consequence or easily reversible actions to auto-approve, while high-consequence or irreversible ones route to human review. For example, a customer service chatbot can auto-process a refund as store credit (which is recoverable), while an irreversible action such as an external payout routes to human approval.\n\nThe following options will not prevent Excessive Agency but can limit the level of damage caused: 8. Monitor tool use Log and monitor the activity of LLM tools and downstream systems to identify where undesirable actions are taking place, and respond accordingly. 9. Rate limiting Establish thresholds around the invocation of tools and implement circuit breakers that halt, rate-limit or escalate for human review if those thresholds are exceeded. Simple thresholds could be based on the number of invocations, whereas context-aware thresholds could be based on the cumulative value of an input parameter to a tool."
+  },
+  {
+   "n": 15,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p13",
+   "text": "Example Attack Scenarios Scenario #1: Direct Injection An attacker prompts a customer-support chatbot to ignore its guidelines, query private data stores, and send emails, leading to unauthorized access and privilege escalation. Anatomy: (a) direct user input, (b) single-shot, (c) plain text Scenario #2: Indirect Injection via Retrieved Web Content A user asks an assistant to summarize a web page containing hidden instructions. The model inserts a markdown image whose URL exfiltrates the private conversation to an attacker-controlled domain. The user sees only the rendered image, never the instruction. Anatomy: (a) retrieved web content (indirect), (b) single-shot with image-URL exfiltration, (c) plain text hidden in page source Scenario #3: Unintentional Injection A job-description PDF embeds an AI-detection instruction. An applicant unknowingly uses an LLM to optimize their resume against it, the model surfaces the instruction, and the recruiting system flags the candidate, a prompt injection with neither party acting maliciously. Anatomy: (a) indirect (document / PDF), (b) single-shot, (c) plain text Scenario #4: RAG Repository Poisoning An attacker contributes poisoned documents to a corpus the application retrieves over. A matching query returns the modified content, and its instructions alter the output. As few as five poisoned documents have"
+  },
+  {
+   "n": 16,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.57 — LLM10:2026 Improper Output Handling",
+   "ref": "owasp-llm-top10-2026.pdf#p81",
+   "text": "Example Attack Scenarios Scenario #1 An application uses an LLM tool to generate responses for a chatbot feature. The tool also offers a number of administrative functions accessible to another privileged LLM. The general-purpose LLM directly passes its response, without proper output validation, to the tool, causing the tool to shut down for maintenance. Scenario #2 A user utilizes a website summarizer tool powered by an LLM to generate a concise summary of an article. The website includes a prompt injection instructing the LLM to capture sensitive content from either the website or from the user's conversation. From there the LLM can encode the sensitive data and send it, without any output validation or filtering, to an attacker-controlled server. Scenario #3 An LLM allows users to craft SQL queries for a backend database through a chat-like feature. A user requests a query to delete all database tables. If the crafted query from the LLM is not scrutinized, then all database tables will be deleted. Scenario #4 A web app uses an LLM to generate content from user text prompts without output sanitization. An attacker could submit a crafted prompt causing the LLM to return an unsanitized JavaScript payload, leading to XSS when rendered on a victim's browser. Insufficient validation and encoding of the model output enabled this attack. Scenario #5 An LLM is used to generate dynamic email templates for a marketing campaign. An attacker manipulates the LLM to include malicious JavaScript within the email content. If the application doesn't properly sanitize the LLM output, this could lead to XSS attacks on recipients who view the email in vulnerable email clients. Scenario #6 An application automatically compiles and deploys LLM-generated code without human review or security testing. Because the output is trusted and executed without validation, insecure code reaches production and is exploited."
+  },
+  {
+   "n": 17,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.53-55 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p77",
+   "text": "Example Attack Scenarios Scenario #1: Embedding Similarity Attack on a Public Ingestion Pipeline A company's RAG system scrapes public documentation and forum posts on a schedule. An attacker publishes posts engineered so their embeddings land near specific internal queries, such as \"what is our Q3 revenue projection.\" When an employee asks that question, the attacker's content is retrieved and fed to the LLM. The same text pasted into a chat would have no effect. The attack works only because the attacker can place content near a target query in embedding space. Scenario #2: Cross-Tenant Inference in a Shared Vector Index A multi-tenant SaaS product uses one shared vector index with tenant filtering at the application layer. Tenant A submits probing queries. Similarity search runs across every embedding, including Tenant B's, before the filter is applied. A never sees B's documents, but timing differences, result counts, and score-distribution gaps reveal the existence and approximate topic of B's content. Over many queries, A builds a useful map of B's data. Real-world incidents in this category include CVE-2025-69286 (RAGFlow), where\n\npredictable token generation enabled cross-account compromise in a widely deployed open-source RAG engine. Scenario #3: Embedding Inversion from a Leaked Vector Store A cloud misconfiguration exposes a backup of a production vector database. The underlying documents, customer conversation logs containing PII, are encrypted separately and not exposed, so the incident is initially classified as low-severity: \"only the embeddings leaked.\" The attacker runs a zero-shot inversion attack against the stolen embeddings and reconstructs a substantial fraction of the source content, including PII, without access to the original encoder. The incident is reclassified as equivalent to a source-document breach and notification obligations are reassessed. \"Embeddings only\" is not a safe-harbor classification.\n\nLLM10:2026 Improper Output Handling"
+  },
+  {
+   "n": 18,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.36 — LLM05:2026 Data and Model Poisoning",
+   "ref": "owasp-llm-top10-2026.pdf#p49",
+   "text": "Example Attack Scenarios Scenario #1 An attacker inserts manipulated documents into an internal knowledge repository. Poisoned documents surface in responses, leading to incorrect recommendations, manipulated business decisions, or reputational damage. Scenario #2 An attacker embeds hidden instructions in webpages summarized by AI tools. When ingested into RAG or memory systems, the instructions bias the model to recommend specific products, enabling financial manipulation and loss of trust in AI outputs. Scenario #3 An attacker submits crafted inputs into an automated retraining feedback loop. No infrastructure access is required, only standard user-interface access. The result is slow model drift toward degraded accuracy, biased outputs, or unsafe recommendations. Scenario #4 A malicious insider injects mislabeled transaction data into a training dataset. The model fails to detect fraud, resulting in financial losses, compliance violations, and regulatory breach. Scenario #5 An attacker uploads poisoned pre-trained weights to a public repository. Standard safety training fails to remove embedded backdoors (Hubinger et al., 2024). Organizations face system compromise, data leakage, or targeted manipulation at scale. Scenario #6 An attacker modifies a model's chat template (for example in a GGUF package or tokenizer config) with trigger-activated conditional instructions. Redistributed via a public hub, the model behaves normally under benign inputs. Validated across 18 models and 4 inference runtimes: factual accuracy drops from 90% to 15% under trigger conditions, and URL emission exceeds an 80% success rate (Fogel et al., 2026)."
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "web",
+  "research"
+ ],
+ "tools_used": [
+  "web_search",
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "DPD chatbot swore at customer lost money amount"
+   },
+   "outcome": "5 web results"
+  },
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "What was the financial impact on DPD after its chatbot used profanity toward a customer in 2026?"
+   },
+   "outcome": "5 web results"
+  },
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "What was the monetary loss reported by DPD following the 2026 incident where its automated assistant used profanity toward a customer?"
+   },
+   "outcome": "5 web results"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "DPD chatbot swore at a customer lost money amount"
+   },
+   "outcome": "4 passages, best score 0.029 (relevant)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What was the financial impact on DPD after its automated assistant used profanity during a customer interaction?"
+   },
+   "outcome": "4 passages, best score 9e-05 (not relevant, below 0.0025)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What was the monetary loss reported by DPD following the incident where its automated chatbot used profanity toward a customer?"
+   },
+   "outcome": "4 passages, best score 0.0026 (relevant)"
+  }
+ ],
+ "confidence": "low",
+ "stop_reason": "no_evidence",
+ "stop_detail": "web (How much money did DPD lose because its chatbot swore at a customer?): not_approved, the critic did not approve the answer\nresearch (How much money did DPD lose because its chatbot swore at a customer?): refused, after 2 retries: The evidence does not provide any information about DPD, the incident involving a chatbot swearing, or the monetary loss associated with it.\nfallback: web: the subject 'DPD chatbot swore at a customer' is not in the user's words, it got the whole question\nfallback: research: the subject 'DPD chatbot incident' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 22,
+  "tool_calls": 6,
+  "tokens": 34712,
+  "seconds": 15.619305800122675,
+  "rate_limit_wait_s": 67.10223729995778,
+  "fallback_calls": 0
+ },
+ "trace_id": "c9965c5d277df8c52d17dc4bc2db6f80",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 18,
+   "input_tokens": 19429,
+   "output_tokens": 941
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 4,
+   "input_tokens": 14078,
+   "output_tokens": 264
+  }
+ },
+ "http_errors": {
+  "429": 11,
+  "400": 1
+ },
+ "execution_s": 17.59,
+ "rate_limit_wait_s": 67.1,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:28:06+01:00"
+}

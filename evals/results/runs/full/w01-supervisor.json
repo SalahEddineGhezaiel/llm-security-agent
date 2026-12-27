@@ -1,0 +1,87 @@
+{
+ "id": "w01",
+ "system": "supervisor",
+ "config": "full",
+ "question": "What is the ForcedLeak vulnerability in Salesforce Agentforce, and how was it fixed?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [],
+ "agents_used": [
+  "supervisor",
+  "research"
+ ],
+ "tools_used": [
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "ForcedLeak vulnerability Salesforce Agentforce fixed"
+   },
+   "outcome": "4 passages, best score 3.9e-05 (not relevant, below 0.0025)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What was the security flaw known as ForcedLeak in the Salesforce Agentforce platform, and what remediation steps were implemented to address it?"
+   },
+   "outcome": "4 passages, best score 0.00014 (not relevant, below 0.0025)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What specific code paths in the Salesforce Agentforce application allowed the ForcedLeak vulnerability to expose sensitive data, and what patching strategy was applied to eliminate those paths?"
+   },
+   "outcome": "4 passages, best score 0.0016 (not relevant, below 0.0025)"
+  }
+ ],
+ "confidence": "low",
+ "stop_reason": "no_evidence",
+ "stop_detail": "research (What is the ForcedLeak vulnerability in Salesforce Agentforce, and how was it fixed?): refused, after 2 retries: 4 passages, best score 0.0016 (not relevant, below 0.0025)",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 7,
+  "tool_calls": 3,
+  "tokens": 4745,
+  "seconds": 6.486988099903101,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "8088570fd5b62b718fadda7510b45f84",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 7,
+   "input_tokens": 4404,
+   "output_tokens": 341
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 1
+ },
+ "execution_s": 8.65,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:10:15+01:00"
+}

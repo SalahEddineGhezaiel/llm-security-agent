@@ -1,0 +1,78 @@
+{
+ "id": "t01",
+ "system": "classic",
+ "config": "full",
+ "question": "What makes the LLM supply chain risky, which supply chain incidents does the database have, and what malicious AI models or packages have been reported recently?",
+ "answer": "The LLM supply chain is risky because every step that moves a model from creation to deployment can be attacked — the integrity of training data, pre‑trained model artifacts, adapters (e.g., LoRA), conversion/merge pipelines, and the platforms that host or run the model can all be tampered with, poisoned, or replaced with malicious versions [2].  This expands the traditional software attack surface to include third‑party model repositories, dataset provenance, and on‑device firmware or OS components, so a compromise anywhere can corrupt the final model output, cause biased results, or trigger system failures [2][1].  Additional transformation risks such as quantization can hide backdoors: a full‑precision model may appear benign while the quantized artifact exhibits attacker‑chosen behavior, meaning assurances do not carry over to the deployed artifact [1].  On‑device deployments further widen the attack surface by adding compromised manufacturing processes, firmware exploits, and repackaged applications with tampered models [1].  Unclear terms‑and‑conditions or data‑privacy policies of model operators can also expose sensitive data and create copyright risk [1].\n\nThe database of supply‑chain incidents includes documented cases of *malicious AI models* being distributed through public model repositories with embedded backdoors, which organizations may download and run unknowingly [3].  It also records attacks that exploit quantization to inject hidden behavior into a model [1], and on‑device supply‑chain compromises such as tampered manufacturing, firmware, or repackaged apps [1].\n\nRecent reports of malicious AI models or packages are the backdoored model artifacts posted to public repositories (as described in the “Malicious AI Models in Supply Chain” entry) and the crafted quantized model artifacts that behave maliciously despite passing full‑precision validation [3][1].",
+ "cited": [
+  1,
+  2,
+  3
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.29 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p35",
+   "text": "Quantization is a related transformation risk: model weights can be crafted so the full-precision model evaluates benignly while the quantized artifact exhibits attacker-chosen behavior (Egashira et al., 2025), so full-precision assurances do not transfer to the deployed quantized artifact. 6. On-Device LLM Supply-Chain Vulnerabilities LLMs shipped on devices add compromised manufacturing processes, exploitation of device OS or firmware vulnerabilities, and re-packaged applications with tampered models to the attack surface, making device integrity and firmware trust part of the LLM supply chain. 7. Unclear T&Cs and Data Privacy Policies Unclear terms and conditions (T&Cs) and data privacy policies of model operators can lead to sensitive application data being used for model training and subsequent exposure, and may create copyright risk from material provided by the model supplier."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.27-28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p32",
+   "text": "Description LLM supply chains are susceptible to vulnerabilities that affect the integrity of training data, models, adapters, conversion pipelines, and deployment platforms, resulting in biased outputs, security breaches, or system failures. While traditional software vulnerabilities focus on code flaws and dependencies, in ML the risks extend to third-party pre-trained models, datasets, and model artifacts, which can be manipulated through tampering, poisoning, or malicious artifact replacement. Creating LLMs is specialized work that depends on third-party models, datasets, and reusable adapters built with parameter-efficient fine-tuning (PEFT) techniques such as LoRA (Low-Rank Adaptation) and shared on platforms like Hugging Face. The supply chain now includes model artifacts, provenance, and conversion/merge workflows as first-class attack surfaces, and on-device LLMs widen it further. Some of the risks covered here are also discussed in LLM05:2026 Data and Model Poisoning. This entry focuses on their supply-chain aspect. Supply-chain risks specific to agentic applications, including MCP servers and tool registries, are covered by ASI04 Agentic Supply Chain Vulnerabilities in the OWASP Top 10 for Agentic Applications (OWASP GenAI Security Project, 2026), and MITRE ATLAS catalogs the corresponding adversary techniques under AML.T0010 AI Supply Chain Compromise (MITRE, n.d.).\n\nFigure 3: A simple LLM supply-chain threat model illustrates supply chain attack surfaces."
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.35 — LLM05:2026 Data and Model Poisoning",
+   "ref": "owasp-llm-top10-2026.pdf#p46",
+   "text": "7. Agent / Multi-System Poisoning: Poisoned inputs in multi-agent workflows influence behavior and data access across entire AI-driven ecosystems, not just individual models. 8. Healthcare Model Poisoning: Minimal poisoning of medical training data significantly alters model outputs while passing standard evaluations, creating unsafe recommendations in safety-critical domains. 9. Malicious AI Models in Supply Chain: Attackers distribute compromised models via public repositories with embedded backdoors. Organizations downloading these models unknowingly inherit hidden triggers or system compromise."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p12",
+   "text": "delayed tool invocation (MITRE, n.d.). Factual entries shade into instructions, and incremental writes can evade per-write classification. 10. Pin, sign, and verify every MCP server and third-party tool package, audit tool descriptions for hidden instructions, and monitor tool composition. Treat these as a software supply-chain surface, covered by LLM04:2026 Supply Chain for third-party tool packages and by ASI04 Agentic Supply Chain Vulnerabilities for MCP servers and tool registries (see Scenario #9). Pinning does not stop a payload shipped in the pinned version or tool-description poisoning that leaves the version unchanged. 11. Test against adaptive attackers who have read the deployed defense, and reject static-only attack-success claims. Baseline with AgentDojo (Debenedetti et al., 2024) and JailbreakBench (Chao et al., 2024), then red-team with the full defense specification disclosed to the testers. Nasr et al. (2025) found static attack success near zero while adaptive attack success exceeded 90% for most of 12 recent defenses (see also LLMail-Inject, Microsoft Security Response Center, 2025)."
+  }
+ ],
+ "agents_used": [],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": null,
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {},
+ "trace_id": "e6f8c6a91bc3a9318ca753d83562cc27",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1126,
+   "output_tokens": 527
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 1.63,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:21:24+01:00"
+}

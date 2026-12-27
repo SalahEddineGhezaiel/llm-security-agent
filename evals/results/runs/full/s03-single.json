@@ -1,0 +1,80 @@
+{
+ "id": "s03",
+ "system": "single",
+ "config": "full",
+ "question": "Which OWASP LLM risks have only been shown by researchers, with no real incident in the database?",
+ "answer": "LLM09 – Vector and Embedding Weaknesses[1]  \nLLM10 – Improper Output Handling[1]",
+ "cited": [
+  1
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT r.id, r.name, COUNT(i.id) AS real_incidents FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' GROUP BY r.id, r.name ORDER BY r.id;",
+   "text": "SELECT r.id, r.name, COUNT(i.id) AS real_incidents FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' GROUP BY r.id, r.name ORDER BY r.id;\n10 rows:\nid | name | real_incidents\nLLM01 | Prompt Injection | 2\nLLM02 | Sensitive Information Disclosure | 1\nLLM03 | Excessive Agency | 1\nLLM04 | Supply Chain | 2\nLLM05 | Data and Model Poisoning | 1\nLLM06 | Unbounded Consumption | 1\nLLM07 | Misinformation | 2\nLLM08 | Hidden Context Exposure | 1\nLLM09 | Vector and Embedding Weaknesses | 0\nLLM10 | Improper Output Handling | 0"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 200,
+    "sql": "SELECT r.id, r.name, COUNT(i.id) AS real_incidents FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' GROUP BY r.id, r.name ORDER BY r.id;"
+   },
+   "outcome": "10 rows"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 6,
+  "tool_calls": 1,
+  "tokens": 6400,
+  "seconds": 2.1669580999878235,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "232d8d9d8ca4c1011d20ae21334c8661",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 3,
+   "input_tokens": 3583,
+   "output_tokens": 393
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 3,
+   "input_tokens": 2238,
+   "output_tokens": 186
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 3.83,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:08:04+01:00"
+}

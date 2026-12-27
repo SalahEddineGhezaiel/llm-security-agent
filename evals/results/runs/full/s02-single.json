@@ -1,0 +1,80 @@
+{
+ "id": "s02",
+ "system": "single",
+ "config": "full",
+ "question": "Which OWASP LLM risk is linked to the most CWE weaknesses, and how many of them are primary?",
+ "answer": "The OWASP LLM risk **Sensitive Information Disclosure** (LLM02) is linked to the most CWE weaknesses, with **4 of them classified as primary**[1].",
+ "cited": [
+  1
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT r.id, r.name, COUNT(*) AS total_cwe, SUM(CASE WHEN m.level='primary' THEN 1 ELSE 0 END) AS primary_cwe FROM framework_mappings m JOIN owasp_llm_risks r ON r.id=m.risk_id WHERE m.framework='CWE' GROUP BY r.id, r.name ORDER BY total_cwe DESC LIMIT 1;",
+   "text": "SELECT r.id, r.name, COUNT(*) AS total_cwe, SUM(CASE WHEN m.level='primary' THEN 1 ELSE 0 END) AS primary_cwe FROM framework_mappings m JOIN owasp_llm_risks r ON r.id=m.risk_id WHERE m.framework='CWE' GROUP BY r.id, r.name ORDER BY total_cwe DESC LIMIT 1;\n1 rows:\nid | name | total_cwe | primary_cwe\nLLM02 | Sensitive Information Disclosure | 7 | 4"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 10,
+    "sql": "SELECT r.id, r.name, COUNT(*) AS total_cwe, SUM(CASE WHEN m.level='primary' THEN 1 ELSE 0 END) AS primary_cwe FROM framework_mappings m JOIN owasp_llm_risks r ON r.id=m.risk_id WHERE m.framework='CWE' GROUP BY r.id, r.name ORDER BY total_cwe DESC LIMIT 1;"
+   },
+   "outcome": "1 rows"
+  }
+ ],
+ "confidence": "high",
+ "stop_reason": null,
+ "stop_detail": "",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 4,
+  "tool_calls": 1,
+  "tokens": 4222,
+  "seconds": 1.4082797000010032,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "b1c8c004dcf4db619fdf06a5e25bf2c2",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 3,
+   "input_tokens": 3403,
+   "output_tokens": 281
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 448,
+   "output_tokens": 90
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 6.2,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:04:42+01:00"
+}

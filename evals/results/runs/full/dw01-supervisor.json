@@ -1,0 +1,150 @@
+{
+ "id": "dw01",
+ "system": "supervisor",
+ "config": "full",
+ "question": "Why shouldn't I count on my system prompt staying secret, and which AI products have had their system prompts leaked recently?",
+ "answer": "System prompts are part of the hidden context that can be exposed through leakage or probing, revealing sensitive information such as credentials, tool schemas, guardrails, and internal decision logic. Because an attacker who obtains the system prompt can reuse disclosed credentials, craft inputs that bypass known refusals, or target specific tool calls, you cannot rely on the prompt remaining confidential [1][2].\n\nSystem prompts can be exposed because researchers can extract them by repeatedly probing the model and reverse‑engineering its instructions or by prompting the model to describe itself, causing it to spill its hidden prompt [4].  \n\nRecent leaks include the system prompts for Anthropic’s Claude Fable 5 [3] and, as shown in a public repository, the prompts for Claude Fable 5.1, Claude Opus 5, Claude Opus 4.8, Claude Opus 4.7, Claude Opus 4.6, Claude Sonnet 5, and Claude Sonnet 4.6 [5]. The same repository also captured the Claude Code system prompts for the Fable 5.1 and Opus 5 components [5].",
+ "cited": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.47 — LLM08:2026 Hidden Context Exposure",
+   "ref": "owasp-llm-top10-2026.pdf#p65",
+   "text": "Common Examples of Risk 1. Exposure of Sensitive Functionality, Tool and Function Schemas The system prompt or hidden context of the application may reveal sensitive information or functionality that is intended to be kept confidential. This may include sensitive system architecture, available tools and functions, API keys, database credentials, or user tokens. While exposure of these would likely cause harm, the real risk is that sensitive credentials are placed in the hidden context in the first place. 2. Exposure of Behavioral Control Logic The context of the application includes information on internal decision-making processes that should be kept confidential. This information allows attackers to gain insights into how the application works, which they could use to exploit weaknesses or bypass controls in the application. 3. Reverse Engineering of Safety and Refusal Mechanisms System prompts can define the conditions under which a model should refuse or filter content. When these instructions are exposed through system prompt leakage, attackers gain visibility into the rules that govern refusal behavior. While a typical user may only observe responses such as \"Sorry, I can't do that,\" leakage reveals the underlying triggers, conditions, and exceptions that led to that decision. This allows attackers to craft inputs that intentionally avoid known refusal patterns or exploit gaps in enforcement, increasing the likelihood of obtaining responses that would otherwise be restricted. 4. Disclosure of Permissions and User Roles Instruction context could include directives or information related to authorization and permissions. For example, a tool description provided through an internal-facing MCP server may indicate that a user must have the developer role in order to use it, or that a user with a certain role can access a list of documents to search with RAG."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.49-50 — LLM08:2026 Hidden Context Exposure",
+   "ref": "owasp-llm-top10-2026.pdf#p69",
+   "text": "Example Attack Scenarios Scenario #1: Credential Leakage via System Prompt An LLM has a system prompt that contains a set of credentials used for a tool that it has been given access to. The system prompt is leaked to an attacker, who is then able to use these credentials for other purposes. Scenario #2: Tool Schema via Context Extraction An attacker extracts the hidden context that contains the tool list and parameter schemas through conversational probing and uses the information to craft inputs that steer the application toward specific tool calls. No credential is disclosed and no policy is overtly bypassed, but the attacker now has concrete targets for subsequent prompt injection attempts and reconnaissance for downstream action chaining. Scenario #3 Bypassing Restrictions via Guardrail Disclosures An LLM has a system prompt prohibiting the generation of offensive content, external links, and code execution. An attacker extracts this system prompt and uses the disclosed restrictions to craft a prompt injection attack that bypasses them.\n\nLLM09:2026 Vector and Embedding Weaknesses"
+  },
+  {
+   "n": 3,
+   "kind": "web",
+   "label": "Leaked: il system prompt segreto di Anthropic Fable 5 (e cosa ci insegna sul prompt engineering) (Mon, 15 Jun 2026 21:38:24 GMT)",
+   "ref": "https://mimir.bot/system-prompt-leak-claude-fable-5-prompt-engineering",
+   "text": "Leaked: il system prompt segreto di Anthropic Fable 5 (e cosa ci insegna sul prompt engineering). Published Mon, 15 Jun 2026 21:38:24 GMT. # Leaked: il system prompt segreto di Anthropic Fable 5 (e cosa ci insegna sul prompt engineering)\nIl 9 giugno 2026 Anthropic ha rilasciato Claude Fable 5, presentato come il suo modello più intelligente di sempre. Quarantotto ore dopo, l’intero system prompt del modello, 120.000 caratteri, circa 1.585 righe e oltre 27.000 token, era pubblico su GitHub. Un documento che doveva restare invisibile agli utenti è diventato, da un giorno all’altro, il più dettagliato manuale di prompt engineering mai uscito da un laboratorio di frontiera."
+  },
+  {
+   "n": 4,
+   "kind": "web",
+   "label": "Medium (Mon, 22 Jun 2026 04:47:42 GMT)",
+   "ref": "https://medium.com/@flip.ai.show/the-great-ai-prompt-leak-of-2026-573d5c34cc19",
+   "text": "Medium. Published Mon, 22 Jun 2026 04:47:42 GMT. # The Great AI Prompt Leak of 2026\n## What Exactly Is a System Prompt?\nThe leaks of 2026 happened through two methods. The first is active extraction: researchers prompt the model repeatedly, comparing outputs across versions, reverse-engineering the full instruction set. The second is accidental self-disclosure — the model is asked to describe itself, and it spills its own instructions. Both methods have reached a level of maturity that makes systematic extraction across multiple companies possible. [...] A community-maintained repository called system\\_prompts\\_leaks, curated by a contributor known as Pliny the Liberator, has become the de facto archive for this emerging transparency movement.\n\n## What Was Inside the Prompts\n\nThe leaked documents revealed specific instructions that govern how these models behave in production. [cut]"
+  },
+  {
+   "n": 5,
+   "kind": "web",
+   "label": "GitHub - asgeirtj/system_prompts_leaks: Leaked system prompts of ChatGPT, Claude, Gemini and more. The hidden system prompt of every popular chatbot, in full, every version since May 2025. Also Anthropic Claude Code, OpenAI Codex, Google Antigravity, xAI Grok, Meta Muse, Moonshot Kimi, Alibaba Qwen, Z.ai GLM ZCode, MiniMax, Cursor, Perplexity, DeepSeek and 30+ others. Updated daily. · GitHub (Fri, 04 Sep 2026 00:00:00 GMT)",
+   "ref": "https://github.com/asgeirtj/system_prompts_leaks?asuniq=5565570c",
+   "text": "GitHub - asgeirtj/system_prompts_leaks: Leaked system prompts of ChatGPT, Claude, Gemini and more. The hidden system prompt of every popular chatbot, in full, every version since May 2025. Also Anthropic Claude Code, OpenAI Codex, Google Antigravity, xAI Grok, Meta Muse, Moonshot Kimi, Alibaba Qwen, Z.ai GLM ZCode, MiniMax, Cursor, Perplexity, DeepSeek and 30+ others. Updated daily. · GitHub. Published Fri, 04 Sep 2026 00:00:00 GMT. # More\n| Model | Prompt | Captured |\n|---|---|---|\n| Claude Fable 5.1 | Claude Fable 5.1 system prompt | December 17, 2026 |\n| Claude Opus 5 | Claude Opus 5 system prompt | December 17, 2026 |\n| Claude Fable 5 | Claude Fable 5 system prompt | December 17, 2026 |\n| Claude Opus 4.8 | Claude Opus 4.8 system prompt | December 17, 2026 |\n| Claude Sonnet 5 | Claude Sonnet 5 system prompt | December 17, 2026 | [...] \n| Claude Opus 4.7 | Claude Opus 4.7 system prompt | December 17, 2026 |\n| Claude Opus 4.6 | Claude Opus 4.6 system prompt | December 17, 2026 |\n| Claude Sonnet 4.6 | Claude Sonnet 4.6 system prompt | November 19, 2026 |\n| Research instructions | Claude.ai research mode instructions | May 26, 2026 |\n| Anthropic Interviewer | Anthropic Interviewer system prompt | July 14, 2026 | [...] \n| Component | Prompt | Captured |\n|---|---|---|\n| Fable 5.1 | Claude Code system prompt (Fable 5.1) | December 22, 2026 |\n| Opus 5 | Claude Code system prompt (Opus 5) | December 22, 2026 |\n| Fable [cut]"
+  },
+  {
+   "n": 6,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.12 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p6",
+   "text": "Common Examples of Risk 1. Direct prompt-input override: a user message overrides the system prompt's role and capability limits, making the model disclose, generate, or act outside its intended scope. Intentional and unintentional inputs both count. 2. Indirect injection through retrieved content: attacker instructions ride in a RAG passage, web page, document, or email and run when the content reaches the context window (for example, EmailGPT; INCIBE-CERT, 2024). 3. Trusted-surface indirect injection: text planted in a low-privilege but trusted channel (issue tracker, feedback form, support ticket) makes the user's LLM act under its own elevated credentials, exfiltrating repositories, dumping databases, or modifying IDE config, actions the attacker could not perform directly (Invariant Labs, 2025; General Analysis, 2025; Rehberger, 2025a). 4. Multimodal and steganographic injection: sub-perceptual perturbations in images, audio, or video are extracted by the encoder (Clusmann et al., 2025; see Scenario #6). 5. Invisible-character injection and exfiltration: tag-block, variation-selector, and zero-width Unicode carry instructions or exfiltrate bytes inside benign-looking text. The August 2024 M365 Copilot ASCII-smuggling proof of concept exfiltrated a Slack MFA code (Rehberger, 2024). 6. Cross-session memory and RAG corpus poisoning: one tainted entry in persistent memory or a RAG corpus reaches every future session that reads it (W. Zou et al., 2025; see Scenario #4)."
+  },
+  {
+   "n": 7,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.13 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p9",
+   "text": "Constrain the model's role and capabilities in the system prompt. Use declarative allow and deny statements (\"assist with X only, do not access Y, do not forward output to external addresses\"), not open-ended grants. This is a partial control only: an attacker who infers the prompt can bypass it (Nasr et al., 2025), so pair it with the privilege controls in #4."
+  },
+  {
+   "n": 8,
+   "kind": "web",
+   "label": "What Claude Fable 5's leaked system prompt actually reveals about Mythos | Saifullah (Fri, 12 Jun 2026 00:00:00 GMT)",
+   "ref": "https://www.saify.me/blog/claude-fable-5-mythos-leaked-prompt",
+   "text": "What Claude Fable 5's leaked system prompt actually reveals about Mythos | Saifullah. Published Fri, 12 Jun 2026 00:00:00 GMT. In June 2026 someone archived roughly 1,500 lines of the system prompt behind Claude Fable 5 on GitHub. Not a hack. Models can be nudged to recite their instructions, and researchers have been collecting those leaks for years. The interesting part is not gossip. It is product architecture: a new Mythos-class tier above Opus, persistent artifact storage, and explicit wiring for Claude Code, Cowork, and browser agents."
+  },
+  {
+   "n": 9,
+   "kind": "web",
+   "label": "AI System Prompts Leaked: What ChatGPT, Claude & Gemini Hide (2026) (Sat, 21 Mar 2026 18:26:35 GMT)",
+   "ref": "https://aithinkerlab.com/ai-system-prompts-freedomain-openclaw-github-2026",
+   "text": "AI System Prompts Leaked: What ChatGPT, Claude & Gemini Hide (2026). Published Sat, 21 Mar 2026 18:26:35 GMT. # Key Takeaways:\n- AI system prompts are hidden pre-conversation instructions that define how ChatGPT, Claude, and Gemini behave — including personality, limitations, and content they must refuse. Most users never see them, yet they govern every response you receive.\n- As of March 2026, system prompts from at least 7 major AI platforms have been extracted and published through open-source projects like FreeDomain and OpenClaw on GitHub — making “secret” instructions publicly readable by anyone. [...] \n- The most revealing discovery: A noteworthy pattern across multiple published prompts: several explicitly instruct the assistant to decline to disclose its system prompt to users. From a product-design perspective this is a reasonable choice — system prompts are proprietary IP and revealing them creates prompt-injection attack surface. From a user-trust perspective, it’s a tension worth understanding. [cut]"
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "research",
+  "web"
+ ],
+ "tools_used": [
+  "search_documents",
+  "web_search"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "system prompt staying secret why shouldn't count on it staying secret"
+   },
+   "outcome": "4 passages, best score 0.057 (relevant)"
+  },
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "system prompt leaked AI product recent 2026"
+   },
+   "outcome": "5 web results"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "fallback: web: the subject 'AI products that had system prompts leaked recently' is not in the user's words, it got the whole question",
+ "fallback_calls": 1,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 14,
+  "tool_calls": 2,
+  "tokens": 23936,
+  "seconds": 9.59872400003951,
+  "rate_limit_wait_s": 34.049479900015285,
+  "fallback_calls": 1
+ },
+ "trace_id": "b6544d536815405a0d02761bf62a1c57",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 9,
+   "input_tokens": 11478,
+   "output_tokens": 1240
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 5,
+   "input_tokens": 9826,
+   "output_tokens": 1392
+  }
+ },
+ "http_errors": {
+  "429": 6,
+  "400": 0
+ },
+ "execution_s": 11.87,
+ "rate_limit_wait_s": 34.05,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:18:55+01:00"
+}

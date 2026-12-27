@@ -1,0 +1,163 @@
+{
+ "id": "t01",
+ "system": "supervisor",
+ "config": "full",
+ "question": "What makes the LLM supply chain risky, which supply chain incidents does the database have, and what malicious AI models or packages have been reported recently?",
+ "answer": "The LLM supply chain is risky because it relies on many third‑party components—pre‑trained models, datasets, adapters (e.g., LoRA), conversion and merge pipelines, and deployment platforms—any of which can be tampered with, poisoned, or replaced with malicious artifacts, leading to biased outputs, security breaches, or system failures [1]. Quantization can further introduce risk: a model that behaves correctly in full precision may be altered so that its quantized artifact exhibits attacker‑chosen behavior, breaking any assurances from the original model [2]. On‑device LLMs expand the attack surface to compromised manufacturing processes, vulnerable device OS/firmware, and repackaged applications with tampered models, making device integrity and firmware trust part of the supply chain [2]. Unclear terms‑and‑conditions and data‑privacy policies of model operators can cause sensitive application data to be used for training and exposed, and may create copyright risks from material supplied by the model vendor [2].\n\nCould not be answered from the sources: which supply chain incidents does the database have",
+ "cited": [
+  1,
+  2
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.27-28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p32",
+   "text": "Description LLM supply chains are susceptible to vulnerabilities that affect the integrity of training data, models, adapters, conversion pipelines, and deployment platforms, resulting in biased outputs, security breaches, or system failures. While traditional software vulnerabilities focus on code flaws and dependencies, in ML the risks extend to third-party pre-trained models, datasets, and model artifacts, which can be manipulated through tampering, poisoning, or malicious artifact replacement. Creating LLMs is specialized work that depends on third-party models, datasets, and reusable adapters built with parameter-efficient fine-tuning (PEFT) techniques such as LoRA (Low-Rank Adaptation) and shared on platforms like Hugging Face. The supply chain now includes model artifacts, provenance, and conversion/merge workflows as first-class attack surfaces, and on-device LLMs widen it further. Some of the risks covered here are also discussed in LLM05:2026 Data and Model Poisoning. This entry focuses on their supply-chain aspect. Supply-chain risks specific to agentic applications, including MCP servers and tool registries, are covered by ASI04 Agentic Supply Chain Vulnerabilities in the OWASP Top 10 for Agentic Applications (OWASP GenAI Security Project, 2026), and MITRE ATLAS catalogs the corresponding adversary techniques under AML.T0010 AI Supply Chain Compromise (MITRE, n.d.).\n\nFigure 3: A simple LLM supply-chain threat model illustrates supply chain attack surfaces."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.29 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p35",
+   "text": "Quantization is a related transformation risk: model weights can be crafted so the full-precision model evaluates benignly while the quantized artifact exhibits attacker-chosen behavior (Egashira et al., 2025), so full-precision assurances do not transfer to the deployed quantized artifact. 6. On-Device LLM Supply-Chain Vulnerabilities LLMs shipped on devices add compromised manufacturing processes, exploitation of device OS or firmware vulnerabilities, and re-packaged applications with tampered models to the attack surface, making device integrity and firmware trust part of the LLM supply chain. 7. Unclear T&Cs and Data Privacy Policies Unclear terms and conditions (T&Cs) and data privacy policies of model operators can lead to sensitive application data being used for model training and subsequent exposure, and may create copyright risk from material provided by the model supplier."
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.35 — LLM05:2026 Data and Model Poisoning",
+   "ref": "owasp-llm-top10-2026.pdf#p46",
+   "text": "7. Agent / Multi-System Poisoning: Poisoned inputs in multi-agent workflows influence behavior and data access across entire AI-driven ecosystems, not just individual models. 8. Healthcare Model Poisoning: Minimal poisoning of medical training data significantly alters model outputs while passing standard evaluations, creating unsafe recommendations in safety-critical domains. 9. Malicious AI Models in Supply Chain: Attackers distribute compromised models via public repositories with embedded backdoors. Organizations downloading these models unknowingly inherit hidden triggers or system compromise."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.28 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p33",
+   "text": "Common Examples of Risk 1. Vulnerable or Outdated Third-Party Components and Models Outdated or deprecated components, including packages, serving frameworks, and models themselves, can be exploited to compromise LLM applications. This is similar to A06:2021 Vulnerable and Outdated Components with increased risks when components are used during model development, fine-tuning, or inference. LLM coding assistants add a new variant: they hallucinate plausible but nonexistent package names at scale (Spracklen et al., 2025), which attackers register in advance (\"slopsquatting\") so that unverified AI-suggested dependencies resolve to malicious code. 2. Licensing Risks AI development involves diverse software and dataset licenses that impose different usage, distribution, and commercialization requirements. If not properly managed, they create legal and compliance exposure."
+  },
+  {
+   "n": 5,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.34 — LLM05:2026 Data and Model Poisoning",
+   "ref": "owasp-llm-top10-2026.pdf#p45",
+   "text": "Common Examples of Risk 1. Training and Fine-Tuning Data Poisoning: Attackers inject biased or malicious content into datasets. A targeted variant deliberately erodes refusal behaviors while preserving general accuracy, making degradation undetectable through standard evaluation. 2. Financial Model Data Poisoning: Attackers inject mislabeled transaction data into fraud detection models, labeling fraud as legitimate. The model learns to ignore real threats, enabling fraud bypass and undermining trust in AI-driven financial systems. 3. Open-Source Dataset Supply Chain Poisoning: Attackers contribute malicious data to widely used datasets. Trigger phrases inserted into a shared dataset can propagate into the many downstream models that fine-tune on it, forcing costly retraining once the backdoor is discovered. 4. Low-Volume High-Impact Backdoor Poisoning: As few as 250 poisoned documents compromise models from 600M to 13B parameters regardless of dataset size (Souly et al., 2025). Strategic minimal manipulation is sufficient for significant impact. 5. AI Recommendation / Memory Poisoning: Attackers embed hidden instructions in web content to manipulate AI memory or recommendations without detection, demonstrating risks in agent-based systems and persistent memory. 6. RAG Knowledge Base Poisoning: A single optimized poisoned text injected per targeted query can override accurate content in a retrieval corpus, and the attack retains high success against paraphrasing, instructional-prevention, and detection-based defenses (Zhang et al., 2025)."
+  },
+  {
+   "n": 6,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.30 — LLM04:2026 Supply Chain",
+   "ref": "owasp-llm-top10-2026.pdf#p36",
+   "text": "Prevention and Mitigation Strategies 1. Carefully vet data sources and suppliers, including T&Cs and privacy policies, and only use trusted suppliers. Regularly review and audit supplier security and access, and re-assess on changes in their security posture or T&Cs. 2. Apply the mitigations in the OWASP Top Ten's A06:2021 Vulnerable and Outdated Components: vulnerability scanning, management, and a patching policy that keeps the application on maintained versions of components, APIs, and underlying models. Apply the same controls to development environments with access to sensitive data, and verify that AI-suggested dependencies exist and are the intended package before adopting them. 3. Apply AI red teaming and evaluations when selecting third-party models, focused on the use cases in scope, and continue in production with anomaly detection and adversarial robustness testing in MLOps and LLM pipelines to detect tampering and poisoning. 4. Maintain an up-to-date, signed inventory of components using a Software Bill of Materials (SBOM), extended to models, adapters, and datasets with AI BOMs (AIBOMs) and ML SBOMs, evaluating options such as the OWASP CycloneDX ML-BOM (OWASP CycloneDX, n.d.) and the OWASP AIBOM project (OWASP GenAI Security Project, 2025). Track licenses in the same inventory and audit it regularly for compliance and transparency. 5. Only use models from verifiable sources and compensate for weak provenance with third-party integrity checks, signing, and file hashes. Cryptographic model signing backed by a transparency log (for example, the OpenSSF Model Signing project and Sigstore) binds a model artifact to a signer identity (Open Source Security Foundation, 2025). Reproducible builds are not guaranteed for model training, and the Coalition for Secure AI (CoSAI) provides a maturity model for signing ML artifacts (OASIS Open, 2025)."
+  },
+  {
+   "n": 7,
+   "kind": "document",
+   "label": "NIST AI 600-1 Generative AI Profile, p.16 — 2.11. Obscene, Degrading, and/or Abusive Content",
+   "ref": "nist-ai-600-1.pdf#p28",
+   "text": "CSAM. Even when trained on “clean” data, increasingly capable GAI models can synthesize or produce synthetic NCII and CSAM. Websites, mobile apps, and custom-built models that generate synthetic NCII have moved from niche internet forums to mainstream, automated, and scaled online businesses. Trustworthy AI Characteristics: Fair with Harmful Bias Managed, Safe, Privacy Enhanced 2.12. Value Chain and Component Integration GAI value chains involve many third-party components such as procured datasets, pre-trained models, and software libraries. These components might be improperly obtained or not properly vetted, leading to diminished transparency or accountability for downstream users. While this is a risk for traditional AI systems and some other digital technologies, the risk is exacerbated for GAI due to the scale of the training data, which may be too large for humans to vet; the difficulty of training foundation models, which leads to extensive reuse of limited numbers of models; and the extent to which GAI may be integrated into other devices and services. As GAI systems often involve many distinct third-party components and data sources, it may be difficult to attribute issues in a system’s behavior to any one of these sources. Errors in third-party GAI components can also have downstream impacts on accuracy and robustness. For example, test datasets commonly used to benchmark or validate models can contain label errors. Inaccuracies in these labels can impact the “stability” or robustness of these benchmarks, which many GAI practitioners consider during the model selection process. Trustworthy AI Characteristics: Accountable and Transparent, Explainable and Interpretable, Fair with Harmful Bias Managed, Privacy Enhanced, Safe, Secure and Resilient, Valid and Reliable 3. Suggested Actions to Manage GAI Risks The following suggested actions target risks unique to or exacerbated by GAI."
+  },
+  {
+   "n": 8,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26-27 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p31",
+   "text": "Example Attack Scenarios Scenario #1: Hijacked Email Assistant An LLM-based personal assistant app is granted access to an individual's mailbox via a tool in order to summarize the content of incoming emails. To achieve this functionality, the tool requires the ability to read messages, but the tool the system developer has chosen to use also contains functions for sending messages. The app is also vulnerable to an indirect prompt injection attack, whereby a maliciously-crafted incoming email tricks the LLM into commanding the agent to scan the user's inbox for sensitive information and forward it to the attacker's email address. This could be avoided by: • eliminating excessive functionality by using a tool that only implements mail-reading capabilities, • eliminating excessive permissions by authenticating to the user's email service via an OAuth session with a read-only scope, and/or • eliminating excessive autonomy by requiring the user to manually review and hit 'send' on every mail drafted by the LLM tool. Alternatively, the damage caused could be reduced by implementing rate limiting on the mail-sending interface.\n\nLLM04:2026 Supply Chain"
+  },
+  {
+   "n": 9,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.43 — LLM07:2026 Misinformation",
+   "ref": "owasp-llm-top10-2026.pdf#p59",
+   "text": "Description Misinformation occurs when an LLM or LLM-enabled application produces incorrect, incomplete, unsupported, or misleading information that appears credible enough to influence a human decision, an automated workflow, or an agent action. The core risk is that the incorrect output is trusted and acted upon. In modern systems, model outputs drive tool calls, generate code, infer system state, authorize actions, and coordinate across agents. This makes misinformation a system-level failure that can lead to financial loss, security incidents, safety risks, or operational disruption. In agentic systems, misinformation often manifests as incorrect state, reasoning, or evidence that is consumed by downstream components, leading directly to unintended actions. Misinformation can arise from hallucination, incomplete or stale context, weak grounding, ambiguous prompts, biased or corrupted data, misleading summaries, or unvalidated tool outputs. It can also be deliberately induced by attackers. Where the root cause is prompt injection, poisoning, or supply chain compromise, those risks should be referenced separately. The execution and handling of unsafe generated code is covered by LLM10:2026 Improper Output Handling, and the registration of hallucinated package names as a supply-chain vector is covered by LLM04:2026 Supply Chain. This entry focuses on the resulting failure mode: a false representation that drives a harmful decision or action. Overreliance remains a key factor. Humans and systems often treat fluent, confident, or well-structured outputs as authoritative. In agentic architectures, this overreliance is frequently embedded in system design."
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "research",
+  "data"
+ ],
+ "tools_used": [
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "LLM supply chain risk incidents malicious AI models packages reported recently"
+   },
+   "outcome": "4 passages, best score 0.99 (relevant)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "Which specific supply‑chain breaches involving large language models are recorded in the database, and what recent malicious AI components or libraries have been documented?"
+   },
+   "outcome": "4 passages, best score 0.78 (relevant)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What documented supply‑chain vulnerabilities exist for large language models, and which recently identified malicious AI components or libraries have been flagged in the database?"
+   },
+   "outcome": "4 passages, best score 0.74 (relevant)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "LLM supply chain risky factors"
+   },
+   "outcome": "4 passages, best score 0.97 (relevant)"
+  }
+ ],
+ "confidence": "low",
+ "stop_reason": null,
+ "stop_detail": "research (What makes the LLM supply chain risky, which supply chain incidents does the database have, and what malicious AI models or packages have been reported recently?): not_approved, the critic did not approve the answer\ndata (which supply chain incidents does the database have): empty, the answer cites no source\nfallback: research: the subject 'LLM supply chain risk' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 20,
+  "tool_calls": 4,
+  "tokens": 30869,
+  "seconds": 14.109276899864199,
+  "rate_limit_wait_s": 52.03881810005987,
+  "fallback_calls": 0
+ },
+ "trace_id": "a08883ee903854e571a6ec4dedbcbec3",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 16,
+   "input_tokens": 17899,
+   "output_tokens": 1378
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 4,
+   "input_tokens": 9644,
+   "output_tokens": 1948
+  }
+ },
+ "http_errors": {
+  "429": 6,
+  "400": 0
+ },
+ "execution_s": 17.08,
+ "rate_limit_wait_s": 52.04,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-25T22:23:33+01:00"
+}

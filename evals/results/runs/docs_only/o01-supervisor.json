@@ -1,0 +1,60 @@
+{
+ "id": "o01",
+ "system": "supervisor",
+ "config": "docs_only",
+ "question": "How do I turn on two-factor authentication for my Gmail account?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [],
+ "agents_used": [
+  "supervisor",
+  "research"
+ ],
+ "tools_used": [],
+ "tool_calls": [],
+ "confidence": "low",
+ "stop_reason": "no_evidence",
+ "stop_detail": "research (How do I turn on two-factor authentication for my Gmail account?): empty, the answer cites no source\nfallback: research: the subject 'two-factor authentication for Gmail' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 3,
+  "tool_calls": 0,
+  "tokens": 2004,
+  "seconds": 1.3314683000789955,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "a1a7cbb7037fdee54667a03c9d05094d",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 3,
+   "input_tokens": 1756,
+   "output_tokens": 248
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 7.06,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-27T18:02:50+01:00"
+}

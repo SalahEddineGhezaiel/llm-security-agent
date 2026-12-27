@@ -1,0 +1,81 @@
+{
+ "id": "s03",
+ "system": "supervisor",
+ "config": "full",
+ "question": "Which OWASP LLM risks have only been shown by researchers, with no real incident in the database?",
+ "answer": "LLM09 – Vector and Embedding Weaknesses[1]  \nLLM10 – Improper Output Handling[1]",
+ "cited": [
+  1
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "sql",
+   "label": "Security database",
+   "ref": "SELECT r.id, r.name FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' WHERE i.id IS NULL GROUP BY r.id, r.name ORDER BY r.id;",
+   "text": "SELECT r.id, r.name FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' WHERE i.id IS NULL GROUP BY r.id, r.name ORDER BY r.id;\n2 rows:\nid | name\nLLM09 | Vector and Embedding Weaknesses\nLLM10 | Improper Output Handling"
+  }
+ ],
+ "agents_used": [
+  "supervisor",
+  "data"
+ ],
+ "tools_used": [
+  "query_sql"
+ ],
+ "tool_calls": [
+  {
+   "tool": "query_sql",
+   "args": {
+    "max_rows": 200,
+    "sql": "SELECT r.id, r.name FROM owasp_llm_risks r LEFT JOIN incidents i ON r.id = i.risk_id AND i.kind='incident' WHERE i.id IS NULL GROUP BY r.id, r.name ORDER BY r.id;"
+   },
+   "outcome": "2 rows"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": null,
+ "stop_detail": "fallback: data: the subject 'OWASP LLM risks with no real incident' is not in the user's words, it got the whole question",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 30,
+  "max_tool_calls": 12,
+  "max_tokens": 100000,
+  "max_seconds": 300.0,
+  "max_rate_limit_wait_s": 240.0,
+  "llm_calls": 7,
+  "tool_calls": 1,
+  "tokens": 6224,
+  "seconds": 2.9794503999873996,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "9a704231a1277c4aacca05aab3a9d9f7",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 5,
+   "input_tokens": 4722,
+   "output_tokens": 460
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 2,
+   "input_tokens": 918,
+   "output_tokens": 124
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 1
+ },
+ "execution_s": 5.53,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:07:00+01:00"
+}

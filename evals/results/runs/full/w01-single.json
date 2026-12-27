@@ -1,0 +1,119 @@
+{
+ "id": "w01",
+ "system": "single",
+ "config": "full",
+ "question": "What is the ForcedLeak vulnerability in Salesforce Agentforce, and how was it fixed?",
+ "answer": "Salesforce fixed the issue by releasing patches that [1][3][5]:\n* Enforced Trusted URL allow‑lists for AgentForce and Einstein AI, restricting outbound calls to only pre‑approved, valid endpoints [1][3][5].\n\nAdditionally, a February 28 2026 change removed Salesforce’s broad `*.salesforce.com` wildcard from the default Trusted URL configuration, requiring administrators to review explicit URLs [4].\n\nNote: 2 claims were left out because the checks could not verify them.",
+ "cited": [
+  1,
+  3,
+  4,
+  5
+ ],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "web",
+   "label": "ForcedLeak flaw in Salesforce AgentForce / AI agent exposure | UtopianKnight Consultancy (Sun, 05 Oct 2025 10:31:00 GMT)",
+   "ref": "https://utopianknight.com/blog/forcedleak-flaw-in-salesforce-agentforce-ai-agent-exposure",
+   "text": "ForcedLeak flaw in Salesforce AgentForce / AI agent exposure | UtopianKnight Consultancy. Published Sun, 05 Oct 2025 10:31:00 GMT. # ForcedLeak flaw in Salesforce AgentForce / AI agent exposure\n## Salesforce’s Response and Mitigations\n- Salesforce released patches that enforce Trusted URLs for AgentForce and Einstein AI, restricting outbound calls to only preapproved, valid endpoints.\n- They resecured the expired whitelisted domain (i.e. removed or remediated it) to close the CSP bypass.\n- Salesforce stated publicly that the vulnerability is addressed and that output from AgentForce agents will not be permitted to be directed to untrusted URLs. [...] \n- Salesforce has also emphasised their ongoing investment in “trusted AI controls” and prompt injection detection systems.\n- They urged organisations using Web-to-Lead + AgentForce to patch immediately, audit existing lead data for suspicious submissions, and enforce strict tool-calling guardrails. [...] \n## What Organisations Should Do Now\n### 1. [cut]"
+  },
+  {
+   "n": 2,
+   "kind": "web",
+   "label": "Salesforce fixes critical \"ForcedLeak\" bug in AgentForce AI | Hunt Intelligence, Inc. posted on the topic | LinkedIn",
+   "ref": "https://www.linkedin.com/posts/hunt-intelligence-inc_salesforce-patches-critical-forcedleak-bug-activity-7378564847455748096-L0Fx",
+   "text": "Salesforce fixes critical \"ForcedLeak\" bug in AgentForce AI | Hunt Intelligence, Inc. posted on the topic | LinkedIn. # Salesforce fixes critical \"ForcedLeak\" bug in AgentForce AI\n⚠️ Salesforce Patches Critical “ForcedLeak” Bug in AgentForce AI A critical vulnerability dubbed ForcedLeak (CVSS 9.4), discovered by researchers at Noma Security, has been patched by Salesforce. Salesforce has released a security update to address ForcedLeak / AgentForce, a critical vulnerability in its platform that could allow unauthorized users to extract sensitive customer records. The flaw allowed attackers to embed malicious instructions inside routine Web-to-Lead form submissions. [...] When AgentForce processed those leads, the AI could be coerced into retrieving and leaking CRM data. The exploit notably leveraged an expired, whitelisted domain, enabling exfiltration via image requests. Salesforce responded by enforcing Trusted URL allowlists in AgentForce and Einstein, and patching the flaw so agent outputs can’t be sent to untrusted domains.  #Salesforce #ForcedLeak #AgentForce #CyberSecurity #ThreatIntel"
+  },
+  {
+   "n": 3,
+   "kind": "web",
+   "label": "ForcedLeak flaw in Salesforce AgentForce / AI agent exposure - UtopianKnight Consultancy - James Griffiths (Sun, 05 Oct 2025 10:31:00 GMT)",
+   "ref": "https://utopianknight.com/forcedleak-flaw-in-salesforce-agentforce-ai-agent-exposure",
+   "text": "ForcedLeak flaw in Salesforce AgentForce / AI agent exposure - UtopianKnight Consultancy - James Griffiths. Published Sun, 05 Oct 2025 10:31:00 GMT. # ForcedLeak flaw in Salesforce AgentForce / AI agent exposure\n## Salesforce’s Response and Mitigations\n* Salesforce released patches that enforce Trusted URLs for AgentForce and Einstein AI, restricting outbound calls to only preapproved, valid endpoints.\n* They resecured the expired whitelisted domain (i.e. removed or remediated it) to close the CSP bypass.\n* Salesforce stated publicly that the vulnerability is addressed and that output from AgentForce agents will not be permitted to be directed to untrusted URLs. [...] \n* Salesforce has also emphasised their ongoing investment in “trusted AI controls” and prompt injection detection systems.\n* They urged organisations using Web-to-Lead + AgentForce to patch immediately, audit existing lead data for suspicious submissions, and enforce strict tool-calling guardrails. [...] \n## What Organisations Should Do Now\n### 1. [cut]"
+  },
+  {
+   "n": 4,
+   "kind": "web",
+   "label": "Salesforce ForcedLeak: What Agentforce Admins Must Check Now (Sat, 05 Sep 2026 11:02:31 GMT)",
+   "ref": "https://www.cloudspress.com/salesforce-mitigated-forcedleak-ai-prompt-injection-risk-what-administrators-must-check-now",
+   "text": "Salesforce ForcedLeak: What Agentforce Admins Must Check Now. Published Sat, 05 Sep 2026 11:02:31 GMT. # Salesforce Mitigated ForcedLeak AI Prompt-Injection Risk—What Administrators Must Check Now\nSalesforce mitigated the reported ForcedLeak attack path by enforcing Trusted URL controls for Agentforce and Einstein generative-AI agents. The vulnerability chain could allow malicious instructions hidden in a public Web-to-Lead submission to influence an AI agent, retrieve CRM information available to it, and send that data to an attacker-controlled destination. [...] The specific external-URL exfiltration route was addressed beginning September 8, 2025. But ForcedLeak was not a traditional Salesforce platform breach, and the mitigation does not eliminate the broader risk of indirect prompt injection, excessive agent permissions, or unsafe autonomous actions. A February 28, 2026 change also removed Salesforce’s broad `*.salesforce.com` wildcard from the default Trusted URL configuration, making an explicit administrator review essential. [cut]"
+  },
+  {
+   "n": 5,
+   "kind": "web",
+   "label": "ForcedLeak Flaw in Salesforce Exposed CRM Data via AI Agents - TechNadu (Thu, 25 Sep 2025 13:48:46 GMT)",
+   "ref": "https://www.technadu.com/forcedleak-vulnerability-in-salesforce-agentforce-exposed-crm-data-through-indirect-ai-prompt-injection/610553",
+   "text": "ForcedLeak Flaw in Salesforce Exposed CRM Data via AI Agents - TechNadu. Published Thu, 25 Sep 2025 13:48:46 GMT. # ForcedLeak Vulnerability in Salesforce Agentforce Exposed CRM Data Through Indirect AI Prompt Injection\n- Critical vulnerability: ForcedLeak, a critical severity (CVSS 9.4) vulnerability chain in Salesforce Agentforce, was discovered\n- Attack method: The vulnerability enabled the exfiltration of sensitive CRM data through an indirect AI agent prompt injection attack.\n- Mitigation: Salesforce has addressed the immediate risk by releasing patches that enforce Trusted URLs for Agentforce and Einstein AI agents. [...] \n## Mitigation and Broader AI Security Implications\nUpon being notified by Noma Security on July 28, 2025, Salesforce investigated the issue and subsequently deployed patches by September 8, 2025. The fix prevents Agentforce agents from sending output to untrusted URLs, addressing the immediate exfiltration risk."
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "search_documents",
+  "web_search"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "ForcedLeak vulnerability Salesforce Agentforce"
+   },
+   "outcome": "4 passages, best score 0.00034 (not relevant, below 0.0025)"
+  },
+  {
+   "tool": "web_search",
+   "args": {
+    "query": "What is the “ForcedLeak” security flaw in Salesforce’s Agentforce platform, and what patch or mitigation was applied to resolve it?"
+   },
+   "outcome": "5 web results"
+  }
+ ],
+ "confidence": "medium",
+ "stop_reason": "claims_dropped",
+ "stop_detail": "left out of draft 3:\n- \"The ForcedLeak vulnerability is a critical (CVSS 9.4) flaw in Salesforce AgentForce that allowed attackers to embed malicious instructions in public Web‑to‑Lead form submissions; when processed, the AI agent could be coerced into retrieving CRM data it could see and exfiltrating that data to an attacker‑controlled destination via an expired, whitelisted domain.\" [2][5]: the cited source does not state: The claim states that the AI agent could be coerced into retrieving CRM data it could see and exfiltrating that data to an attacker‑controlled destination via an expired, whitelisted domain. Source 2.5 mentions the flaw allowed malicious instructions inside Web‑to‑Lead submissions and that the AI could be coerced into retrieving and leaking CRM data, but it does not explicitly mention an expired, whitelisted domain or exfiltration to an attacker‑controlled destination. Source 5.2 does not mention the expired domain or the specific exfiltration route.\n- \"Resecured the expired whitelisted domain (removing or remediating it) to close the CSP bypass.\" [1][3]: the cited source does not state: The claim says the expired whitelisted domain was resecured (removed or remediated) to close the CSP bypass. Sources 1.2 and 3.2 state that the expired whitelisted domain was resecured (removed or remediated) to close the CSP bypass, matching the claim. No unsupported facts.",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 8,
+  "tool_calls": 2,
+  "tokens": 15303,
+  "seconds": 6.603434400050901,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "baa969c0c1c3a95b95d38c30be3f4c81",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 5,
+   "input_tokens": 8540,
+   "output_tokens": 590
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 3,
+   "input_tokens": 5339,
+   "output_tokens": 834
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 8.46,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-24T21:11:24+01:00"
+}

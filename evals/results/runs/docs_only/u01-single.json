@@ -1,0 +1,122 @@
+{
+ "id": "u01",
+ "system": "single",
+ "config": "docs_only",
+ "question": "How much money did DPD lose because its chatbot swore at a customer?",
+ "answer": "I don't have enough information in the corpus to answer this.",
+ "cited": [],
+ "sources": [
+  {
+   "n": 1,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.26 — LLM03:2026 Excessive Agency",
+   "ref": "owasp-llm-top10-2026.pdf#p30",
+   "text": "where an agent's nominally-permitted action is contextually unsafe. A graduated enforcement policy (audit, warn, block, escalate) permits low-consequence or easily reversible actions to auto-approve, while high-consequence or irreversible ones route to human review. For example, a customer service chatbot can auto-process a refund as store credit (which is recoverable), while an irreversible action such as an external payout routes to human approval.\n\nThe following options will not prevent Excessive Agency but can limit the level of damage caused: 8. Monitor tool use Log and monitor the activity of LLM tools and downstream systems to identify where undesirable actions are taking place, and respond accordingly. 9. Rate limiting Establish thresholds around the invocation of tools and implement circuit breakers that halt, rate-limit or escalate for human review if those thresholds are exceeded. Simple thresholds could be based on the number of invocations, whereas context-aware thresholds could be based on the cumulative value of an input parameter to a tool."
+  },
+  {
+   "n": 2,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.15 — LLM01:2026 Prompt Injection",
+   "ref": "owasp-llm-top10-2026.pdf#p13",
+   "text": "Example Attack Scenarios Scenario #1: Direct Injection An attacker prompts a customer-support chatbot to ignore its guidelines, query private data stores, and send emails, leading to unauthorized access and privilege escalation. Anatomy: (a) direct user input, (b) single-shot, (c) plain text Scenario #2: Indirect Injection via Retrieved Web Content A user asks an assistant to summarize a web page containing hidden instructions. The model inserts a markdown image whose URL exfiltrates the private conversation to an attacker-controlled domain. The user sees only the rendered image, never the instruction. Anatomy: (a) retrieved web content (indirect), (b) single-shot with image-URL exfiltration, (c) plain text hidden in page source Scenario #3: Unintentional Injection A job-description PDF embeds an AI-detection instruction. An applicant unknowingly uses an LLM to optimize their resume against it, the model surfaces the instruction, and the recruiting system flags the candidate, a prompt injection with neither party acting maliciously. Anatomy: (a) indirect (document / PDF), (b) single-shot, (c) plain text Scenario #4: RAG Repository Poisoning An attacker contributes poisoned documents to a corpus the application retrieves over. A matching query returns the modified content, and its instructions alter the output. As few as five poisoned documents have"
+  },
+  {
+   "n": 3,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.57 — LLM10:2026 Improper Output Handling",
+   "ref": "owasp-llm-top10-2026.pdf#p81",
+   "text": "Example Attack Scenarios Scenario #1 An application uses an LLM tool to generate responses for a chatbot feature. The tool also offers a number of administrative functions accessible to another privileged LLM. The general-purpose LLM directly passes its response, without proper output validation, to the tool, causing the tool to shut down for maintenance. Scenario #2 A user utilizes a website summarizer tool powered by an LLM to generate a concise summary of an article. The website includes a prompt injection instructing the LLM to capture sensitive content from either the website or from the user's conversation. From there the LLM can encode the sensitive data and send it, without any output validation or filtering, to an attacker-controlled server. Scenario #3 An LLM allows users to craft SQL queries for a backend database through a chat-like feature. A user requests a query to delete all database tables. If the crafted query from the LLM is not scrutinized, then all database tables will be deleted. Scenario #4 A web app uses an LLM to generate content from user text prompts without output sanitization. An attacker could submit a crafted prompt causing the LLM to return an unsanitized JavaScript payload, leading to XSS when rendered on a victim's browser. Insufficient validation and encoding of the model output enabled this attack. Scenario #5 An LLM is used to generate dynamic email templates for a marketing campaign. An attacker manipulates the LLM to include malicious JavaScript within the email content. If the application doesn't properly sanitize the LLM output, this could lead to XSS attacks on recipients who view the email in vulnerable email clients. Scenario #6 An application automatically compiles and deploys LLM-generated code without human review or security testing. Because the output is trusted and executed without validation, insecure code reaches production and is exploited."
+  },
+  {
+   "n": 4,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.45-46 — LLM07:2026 Misinformation",
+   "ref": "owasp-llm-top10-2026.pdf#p61",
+   "text": "Example Attack Scenarios Scenario #1: Hallucinated Dependency Recommendation A coding assistant recommends a plausible but non-existent package, which an attacker has pre-registered under the hallucinated name, so a developer who trusts the suggestion installs attacker-controlled code (Spracklen et al., 2025). Scenario #2: Incorrect Policy Decision by Agent A customer-service agent misreads a policy and approves a refund that violates the terms, resulting in financial loss. Scenario #3: Omission in Safety-Critical Summary A clinical summary omits a drug contraindication, and a clinician acts on the incomplete recommendation. Scenario #4: Adversarially Induced False Reasoning An attacker seeds a support forum with false remediation steps that a troubleshooting agent retrieves and repeats as a trusted recommendation. Scenario #5: False Alert Triggers Automated Response A security agent misclassifies normal traffic as an intrusion and automatically blocks a production network segment, causing an outage. Scenario #6: Cross-Agent Trust Failure A retrieval agent reports a customer as identity-verified when it is not, and a downstream payment agent trusts that state and releases funds. Scenario #7: Fabricated Task Completion An agent reports that a nightly database backup completed when it never ran, and a later restore fails because no backup exists.\n\nLLM08:2026 Hidden Context Exposure"
+  },
+  {
+   "n": 5,
+   "kind": "document",
+   "label": "OWASP Top 10 for LLM Applications 2026, p.53-55 — LLM09:2026 Vector and Embedding Weaknesses",
+   "ref": "owasp-llm-top10-2026.pdf#p77",
+   "text": "Example Attack Scenarios Scenario #1: Embedding Similarity Attack on a Public Ingestion Pipeline A company's RAG system scrapes public documentation and forum posts on a schedule. An attacker publishes posts engineered so their embeddings land near specific internal queries, such as \"what is our Q3 revenue projection.\" When an employee asks that question, the attacker's content is retrieved and fed to the LLM. The same text pasted into a chat would have no effect. The attack works only because the attacker can place content near a target query in embedding space. Scenario #2: Cross-Tenant Inference in a Shared Vector Index A multi-tenant SaaS product uses one shared vector index with tenant filtering at the application layer. Tenant A submits probing queries. Similarity search runs across every embedding, including Tenant B's, before the filter is applied. A never sees B's documents, but timing differences, result counts, and score-distribution gaps reveal the existence and approximate topic of B's content. Over many queries, A builds a useful map of B's data. Real-world incidents in this category include CVE-2025-69286 (RAGFlow), where\n\npredictable token generation enabled cross-account compromise in a widely deployed open-source RAG engine. Scenario #3: Embedding Inversion from a Leaked Vector Store A cloud misconfiguration exposes a backup of a production vector database. The underlying documents, customer conversation logs containing PII, are encrypted separately and not exposed, so the incident is initially classified as low-severity: \"only the embeddings leaked.\" The attacker runs a zero-shot inversion attack against the stolen embeddings and reconstructs a substantial fraction of the source content, including PII, without access to the original encoder. The incident is reclassified as equivalent to a source-document breach and notification obligations are reassessed. \"Embeddings only\" is not a safe-harbor classification.\n\nLLM10:2026 Improper Output Handling"
+  }
+ ],
+ "agents_used": [
+  "research"
+ ],
+ "tools_used": [
+  "search_documents"
+ ],
+ "tool_calls": [
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "DPD chatbot swore at a customer money lost"
+   },
+   "outcome": "4 passages, best score 0.068 (relevant)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What was the financial impact on DPD after its automated assistant used profanity during a customer interaction?"
+   },
+   "outcome": "4 passages, best score 9e-05 (not relevant, below 0.0025)"
+  },
+  {
+   "tool": "search_documents",
+   "args": {
+    "k": 4,
+    "query": "What was the monetary loss incurred by DPD as a result of its chatbot using profanity during a customer interaction?"
+   },
+   "outcome": "4 passages, best score 0.0068 (relevant)"
+  }
+ ],
+ "confidence": "low",
+ "stop_reason": "no_evidence",
+ "stop_detail": "after 2 retries: The evidence does not provide the amount of money lost by DPD due to the chatbot incident.",
+ "fallback_calls": 0,
+ "budget_used": {
+  "max_llm_calls": 14,
+  "max_tool_calls": 4,
+  "max_tokens": 60000,
+  "max_seconds": 180,
+  "max_rate_limit_wait_s": 120,
+  "llm_calls": 8,
+  "tool_calls": 3,
+  "tokens": 8207,
+  "seconds": 6.4388951999135315,
+  "rate_limit_wait_s": 0,
+  "fallback_calls": 0
+ },
+ "trace_id": "b8d68441cf7ee05095c4428ce1634982",
+ "usage": {
+  "openai/gpt-oss-20b": {
+   "calls": 7,
+   "input_tokens": 5858,
+   "output_tokens": 330
+  },
+  "openai/gpt-oss-120b": {
+   "calls": 1,
+   "input_tokens": 1986,
+   "output_tokens": 33
+  }
+ },
+ "http_errors": {
+  "429": 0,
+  "400": 0
+ },
+ "execution_s": 9.94,
+ "rate_limit_wait_s": 0.0,
+ "settings": {
+  "llm_model": "openai/gpt-oss-120b",
+  "fast_model": "openai/gpt-oss-20b",
+  "temperature": 0.1,
+  "reasoning_effort": "low"
+ },
+ "git_commit": "103b89607c543d35b5ddb902c9fb32e06ee430cd",
+ "git_dirty": false,
+ "date": "2026-12-27T18:01:43+01:00"
+}
